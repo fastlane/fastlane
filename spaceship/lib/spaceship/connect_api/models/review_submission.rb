@@ -70,27 +70,30 @@ module Spaceship
         return resp.to_models.first
       end
 
+      # True when every active item explicitly has no app store version (e.g. only custom product pages).
       def items_only?(client: nil)
-        client ||= Spaceship::ConnectAPI
-        resp = client.get_review_submission_items(review_submission_id: id, includes: "appStoreVersion,appCustomProductPageVersion")
+        items = active_review_items(client: client)
+        return false if items.nil? || items.empty?
 
-        items = []
-        resp.all_pages.each do |page|
-          data = page.body["data"] if page.body.kind_of?(Hash)
-          return false unless data.kind_of?(Array)
-
-          items.concat(data)
-        end
-
-        return false if items.empty?
-
-        # Inspect raw relationship linkage so an omitted relationship is not
-        # mistaken for an explicit null, without inflating unsupported item types.
         return items.all? do |item|
-          relationships = item["relationships"] if item.kind_of?(Hash)
-          app_store_version = relationships["appStoreVersion"] if relationships.kind_of?(Hash)
+          relationship = app_store_version_relationship(item)
+          relationship.kind_of?(Hash) && relationship.key?("data") && relationship["data"].nil?
+        end
+      end
 
-          app_store_version.kind_of?(Hash) && app_store_version.key?("data") && app_store_version["data"].nil?
+      def includes_app_store_version?(client: nil)
+        items = active_review_items(client: client)
+        return false if items.nil?
+
+        return items.any? do |item|
+          relationship = app_store_version_relationship(item)
+          next false unless relationship.kind_of?(Hash)
+
+          linkage = relationship["data"]
+          next false unless linkage.kind_of?(Hash) && linkage["type"] == "appStoreVersions"
+
+          version_id = linkage["id"]
+          version_id.kind_of?(String) && !version_id.empty?
         end
       end
 
@@ -104,6 +107,30 @@ module Spaceship
         client ||= Spaceship::ConnectAPI
         threads = fetch_resolution_center_threads(client: client)
         threads.first.fetch_messages(client: client)
+      end
+
+      private
+
+      def active_review_items(client:)
+        client ||= Spaceship::ConnectAPI
+        response = client.get_review_submission_items(review_submission_id: id, includes: "appStoreVersion")
+
+        return response.all_pages.flat_map do |page|
+          items = page.body["data"] if page.body.kind_of?(Hash)
+          return nil unless items.kind_of?(Array)
+
+          # Apple can retain an item's version linkage after removing it from review.
+          items.reject do |item|
+            attributes = item["attributes"] if item.kind_of?(Hash)
+            attributes.kind_of?(Hash) && attributes["state"] == "REMOVED"
+          end
+        end
+      end
+
+      def app_store_version_relationship(item)
+        # Keep raw linkage so an omitted relationship is distinguishable from explicit null.
+        relationships = item["relationships"] if item.kind_of?(Hash)
+        return relationships["appStoreVersion"] if relationships.kind_of?(Hash)
       end
     end
   end

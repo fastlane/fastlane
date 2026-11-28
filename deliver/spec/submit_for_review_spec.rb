@@ -90,34 +90,29 @@ describe Deliver::SubmitForReview do
           end.to raise_error("Cannot submit for review - A review submission is already in progress")
         end
 
-        [
-          Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::WAITING_FOR_REVIEW,
-          Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::IN_REVIEW
-        ].each do |state|
-          it "creates an isolated app-version submission with an items-only submission in #{state}" do
-            options = {
-              platform: Spaceship::ConnectAPI::Platform::IOS
-            }
+        it 'creates an isolated app-version submission alongside an items-only submission' do
+          options = {
+            platform: Spaceship::ConnectAPI::Platform::IOS
+          }
 
-            items_only_submission = double('items_only_submission', state: state)
+          items_only_submission = double('items_only_submission')
 
-            expect(app).to receive(:get_edit_app_store_version).and_return(edit_version)
-            expect(review_submitter).to receive(:select_build).and_return(selected_build)
-            expect(selected_build).to receive(:uses_non_exempt_encryption).and_return(false)
+          expect(app).to receive(:get_edit_app_store_version).and_return(edit_version)
+          expect(review_submitter).to receive(:select_build).and_return(selected_build)
+          expect(selected_build).to receive(:uses_non_exempt_encryption).and_return(false)
 
-            expect(app).to receive(:get_in_progress_review_submissions).and_return([items_only_submission])
-            expect(items_only_submission).to receive(:items_only?).and_return(true)
-            expect(items_only_submission).not_to receive(:add_app_store_version_to_review_items)
-            expect(items_only_submission).not_to receive(:submit_for_review)
+          expect(app).to receive(:get_in_progress_review_submissions).and_return([items_only_submission])
+          expect(items_only_submission).to receive(:items_only?).and_return(true)
+          expect(items_only_submission).not_to receive(:add_app_store_version_to_review_items)
+          expect(items_only_submission).not_to receive(:submit_for_review)
 
-            expect(app).to receive(:get_ready_review_submission).and_return(nil)
-            expect(app).to receive(:create_review_submission).and_return(submission)
-            expect(submission).to receive(:add_app_store_version_to_review_items).with(app_store_version_id: edit_version.id)
-            expect(Spaceship::ConnectAPI::AppStoreVersion).to receive(:get).and_return(ready_for_review_version)
-            expect(submission).to receive(:submit_for_review)
+          expect(app).to receive(:get_ready_review_submission).and_return(nil)
+          expect(app).to receive(:create_review_submission).and_return(submission)
+          expect(submission).to receive(:add_app_store_version_to_review_items).with(app_store_version_id: edit_version.id)
+          expect(Spaceship::ConnectAPI::AppStoreVersion).to receive(:get).and_return(ready_for_review_version)
+          expect(submission).to receive(:submit_for_review)
 
-            review_submitter.submit!(options)
-          end
+          review_submitter.submit!(options)
         end
 
         it 'checks every in-progress review submission' do
@@ -162,7 +157,7 @@ describe Deliver::SubmitForReview do
               { "state" => Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::WAITING_FOR_REVIEW }
             )
             request = stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/reviewSubmissions/items-only-submission/items").
-                      with(query: { "include" => "appStoreVersion,appCustomProductPageVersion" }).
+                      with(query: { "include" => "appStoreVersion" }).
                       to_return(
                         status: 200,
                         body: {
@@ -172,7 +167,7 @@ describe Deliver::SubmitForReview do
                             "relationships" => {
                               "appStoreVersion" => { "data" => nil },
                               "appCustomProductPageVersion" => {
-                                "data" => { "type" => "appCustomProductPageVersions", "id" => "page-version" }
+                                "links" => { "related" => "https://appstoreconnect.apple.com/iris/v1/reviewSubmissionItems/page-item/appCustomProductPageVersion" }
                               }
                             }
                           }]

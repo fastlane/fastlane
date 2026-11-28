@@ -108,6 +108,14 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
     describe '#items_only?' do
       let(:client) { double('connect_api_client') }
       let(:review_submission) { Spaceship::ConnectAPI::ReviewSubmission.new("123456789", []) }
+      let(:removed_version_item) do
+        {
+          "attributes" => { "state" => "REMOVED" },
+          "relationships" => {
+            "appStoreVersion" => { "data" => { "type" => "appStoreVersions", "id" => "app-version" } }
+          }
+        }
+      end
 
       def response_with_items(items)
         double('response', body: { "data" => items })
@@ -120,21 +128,15 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
           "relationships" => {
             "appStoreVersion" => { "data" => nil },
             "appCustomProductPageVersion" => {
-              "data" => { "type" => "appCustomProductPageVersions", "id" => "page-version" }
+              "links" => { "related" => "https://appstoreconnect.apple.com/iris/v1/reviewSubmissionItems/page-item/appCustomProductPageVersion" }
             }
           }
         }
         request = stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/reviewSubmissions/123456789/items").
-                  with(query: { "include" => "appStoreVersion,appCustomProductPageVersion" }).
+                  with(query: { "include" => "appStoreVersion" }).
                   to_return(
                     status: 200,
-                    body: {
-                      "data" => [item],
-                      "included" => [{
-                        "type" => "appCustomProductPageVersions",
-                        "id" => "page-version"
-                      }]
-                    }.to_json,
+                    body: { "data" => [item] }.to_json,
                     headers: { 'Content-Type' => 'application/json' }
                   )
 
@@ -144,9 +146,9 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
 
       it 'checks app store version linkage on every response page' do
         first_url = "https://appstoreconnect.apple.com/iris/v1/reviewSubmissions/123456789/items"
-        next_url = "#{first_url}?cursor=next&include=appStoreVersion%2CappCustomProductPageVersion"
+        next_url = "#{first_url}?cursor=next&include=appStoreVersion"
         first_request = stub_request(:get, first_url).
-                        with(query: { "include" => "appStoreVersion,appCustomProductPageVersion" }).
+                        with(query: { "include" => "appStoreVersion" }).
                         to_return(
                           status: 200,
                           body: {
@@ -194,7 +196,7 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
         }
         response = double('paginated_response')
 
-        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion,appCustomProductPageVersion").and_return(response)
+        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion").and_return(response)
         expect(response).to receive(:all_pages).and_return([response_with_items([item])])
 
         expect(review_submission.items_only?(client: client)).to eq(true)
@@ -219,8 +221,27 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
           response_with_items([app_version_item])
         ]
 
-        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion,appCustomProductPageVersion").and_return(response)
+        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion").and_return(response)
         expect(response).to receive(:all_pages).and_return(pages)
+
+        expect(review_submission.items_only?(client: client)).to eq(false)
+      end
+
+      it 'ignores a removed app version when a product page is still in review' do
+        page_item = {
+          "relationships" => { "appStoreVersion" => { "data" => nil } }
+        }
+        response = Spaceship::ConnectAPI::Response.new(body: { "data" => [page_item, removed_version_item] })
+        allow(client).to receive(:get_review_submission_items)
+          .with(review_submission_id: review_submission.id, includes: "appStoreVersion").and_return(response)
+
+        expect(review_submission.items_only?(client: client)).to eq(true)
+      end
+
+      it 'returns false when all review items have been removed' do
+        response = Spaceship::ConnectAPI::Response.new(body: { "data" => [removed_version_item] })
+        allow(client).to receive(:get_review_submission_items)
+          .with(review_submission_id: review_submission.id, includes: "appStoreVersion").and_return(response)
 
         expect(review_submission.items_only?(client: client)).to eq(false)
       end
@@ -235,7 +256,7 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
         }
         response = double('paginated_response')
 
-        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion,appCustomProductPageVersion").and_return(response)
+        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion").and_return(response)
         expect(response).to receive(:all_pages).and_return([response_with_items([ambiguous_item])])
 
         expect(review_submission.items_only?(client: client)).to eq(false)
@@ -251,7 +272,7 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
         }
         response = double('paginated_response')
 
-        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion,appCustomProductPageVersion").and_return(response)
+        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion").and_return(response)
         expect(response).to receive(:all_pages).and_return([response_with_items([ambiguous_item])])
 
         expect(review_submission.items_only?(client: client)).to eq(false)
@@ -261,7 +282,7 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
         response = double('paginated_response')
         malformed_page = double('response', body: nil)
 
-        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion,appCustomProductPageVersion").and_return(response)
+        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion").and_return(response)
         expect(response).to receive(:all_pages).and_return([malformed_page])
 
         expect(review_submission.items_only?(client: client)).to eq(false)
@@ -270,10 +291,39 @@ describe Spaceship::ConnectAPI::ReviewSubmission do
       it 'returns false when the submission has no items' do
         response = double('paginated_response')
 
-        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion,appCustomProductPageVersion").and_return(response)
+        expect(client).to receive(:get_review_submission_items).with(review_submission_id: "123456789", includes: "appStoreVersion").and_return(response)
         expect(response).to receive(:all_pages).and_return([response_with_items([])])
 
         expect(review_submission.items_only?(client: client)).to eq(false)
+      end
+    end
+
+    describe '#includes_app_store_version?' do
+      let(:client) { double('connect_api_client') }
+      let(:review_submission) { Spaceship::ConnectAPI::ReviewSubmission.new("123456789", {}) }
+      let(:version_relationship) { { "data" => { "type" => "appStoreVersions", "id" => "app-version" } } }
+
+      it 'recognizes an app store version on a later page' do
+        first_page = double('page', body: { "data" => [{ "relationships" => { "appStoreVersion" => { "data" => nil } } }] })
+        version_item = { "relationships" => { "appStoreVersion" => version_relationship } }
+        next_page = double('page', body: { "data" => [version_item] })
+        response = double('response', all_pages: [first_page, next_page])
+        allow(client).to receive(:get_review_submission_items)
+          .with(review_submission_id: review_submission.id, includes: "appStoreVersion").and_return(response)
+
+        expect(review_submission.includes_app_store_version?(client: client)).to eq(true)
+      end
+
+      it 'ignores the linkage of an app store version removed from review' do
+        removed_item = {
+          "attributes" => { "state" => "REMOVED" },
+          "relationships" => { "appStoreVersion" => version_relationship }
+        }
+        response = Spaceship::ConnectAPI::Response.new(body: { "data" => [removed_item] })
+        allow(client).to receive(:get_review_submission_items)
+          .with(review_submission_id: review_submission.id, includes: "appStoreVersion").and_return(response)
+
+        expect(review_submission.includes_app_store_version?(client: client)).to eq(false)
       end
     end
   end

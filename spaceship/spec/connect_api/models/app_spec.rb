@@ -197,6 +197,23 @@ describe Spaceship::ConnectAPI::App do
       expect(submission).to eq(first_submission)
     end
 
+    it 'includes cancelling reviews when requested' do
+      app = Spaceship::ConnectAPI::App.new("123456789-app", [])
+      platform = Spaceship::ConnectAPI::Platform::IOS
+      client = double('connect_api_client')
+      response = double('response', all_pages: [])
+
+      expect(client).to receive(:get_review_submissions).with(
+        app_id: app.id,
+        filter: { state: "WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES,CANCELING", platform: platform },
+        includes: nil,
+        limit: nil,
+        sort: nil
+      ).and_return(response)
+
+      app.get_in_progress_review_submissions(client: client, platform: platform, include_canceling: true)
+    end
+
     it '#create_review_submission' do
       ConnectAPIStubbing::Tunes.stub_create_review_submission
 

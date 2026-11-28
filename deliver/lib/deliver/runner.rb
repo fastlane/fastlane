@@ -261,15 +261,18 @@ module Deliver
       app = Deliver.cache[:app]
       platform = Spaceship::ConnectAPI::Platform.map(options[:platform])
 
-      submission = app.get_in_progress_review_submission(platform: platform)
+      # Require app-version linkage before cancelling a submission.
+      submission = app.get_in_progress_review_submissions(platform: platform).find(&:includes_app_store_version?)
       if submission
         submission.cancel_submission
         UI.message("Review submission cancellation has been requested")
 
-        # An app version won't get removed from review instantly
-        # Polling until there is no longer an in-progress version
-        loop do
-          break if app.get_in_progress_review_submission(platform: platform).nil?
+        # Give the cancelled submission time to leave review.
+        10.downto(0) do |retries_remaining|
+          in_progress = app.get_in_progress_review_submissions(platform: platform, include_canceling: true)
+          break unless in_progress.any? { |review| review.id == submission.id }
+
+          UI.user_error!("Timed out waiting for the review submission cancellation to take effect.") if retries_remaining.zero?
           UI.message("Waiting for cancellation to take effect...")
           sleep(15)
         end

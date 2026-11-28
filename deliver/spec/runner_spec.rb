@@ -364,4 +364,74 @@ describe Deliver::Runner do
       runner.upload_metadata
     end
   end
+
+  describe :reject_version_if_possible do
+    let(:app) { double('app') }
+    let(:items_only_submission) { double('items_only_submission', id: 'page-review', includes_app_store_version?: false) }
+    let(:app_version_submission) { double('app_version_submission', id: 'version-review', includes_app_store_version?: true) }
+    let(:api_platform) { Spaceship::ConnectAPI::Platform::IOS }
+
+    before do
+      allow(Deliver).to receive(:cache).and_return({ app: app })
+      allow(runner).to receive(:sleep)
+    end
+
+    it 'cancels the app-version review and leaves an items-only review running' do
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform)
+        .and_return([items_only_submission, app_version_submission])
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform, include_canceling: true)
+        .twice.and_return([items_only_submission, app_version_submission], [items_only_submission])
+      expect(items_only_submission).not_to receive(:cancel_submission)
+      expect(app_version_submission).to receive(:cancel_submission)
+      expect(runner).to receive(:sleep).with(15).once
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does nothing when only an items-only review is in progress' do
+      expect(app).to receive(:get_in_progress_review_submissions).once.and_return([items_only_submission])
+      expect(items_only_submission).not_to receive(:cancel_submission)
+      expect(runner).not_to receive(:sleep)
+
+      runner.reject_version_if_possible
+    end
+
+    it 'fails if the app-version review stays in progress after cancellation' do
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform).and_return([app_version_submission])
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform, include_canceling: true)
+        .exactly(11).times.and_return([app_version_submission])
+      expect(app_version_submission).to receive(:cancel_submission)
+      expect(runner).to receive(:sleep).with(15).exactly(10).times
+
+      expect { runner.reject_version_if_possible }.to raise_error(
+        FastlaneCore::Interface::FastlaneError,
+        'Timed out waiting for the review submission cancellation to take effect.'
+      )
+    end
+
+    it 'does not cancel a review with missing app-version linkage' do
+      submission = Spaceship::ConnectAPI::ReviewSubmission.new('unknown-review', {})
+      response = Spaceship::ConnectAPI::Response.new(body: {
+        'data' => [{ 'type' => 'reviewSubmissionItems', 'id' => 'unknown-item' }]
+      })
+      allow(Spaceship::ConnectAPI).to receive(:get_review_submission_items)
+        .with(review_submission_id: submission.id, includes: 'appStoreVersion').and_return(response)
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform).and_return([submission])
+      expect(submission).not_to receive(:cancel_submission)
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does nothing when no review is in progress' do
+      expect(app).to receive(:get_in_progress_review_submissions).once.and_return([])
+      expect(runner).not_to receive(:sleep)
+
+      runner.reject_version_if_possible
+    end
+  end
 end
