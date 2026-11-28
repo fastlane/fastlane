@@ -250,5 +250,38 @@ describe Match do
         end.to raise_error(FastlaneCore::Interface::FastlaneError, "Enterprise account nuke cancelled")
       end
     end
+
+    describe "prepare_list with additional_cert_types developer_id_installer" do
+      let(:nuke) { Match::Nuke.new }
+
+      before do
+        nuke.type = "distribution"
+        nuke.params = { additional_cert_types: ["developer_id_installer"] }
+        nuke.storage = double("storage")
+        allow(nuke.storage).to receive(:list_files).and_return([])
+        allow(Spaceship::ConnectAPI::Profile).to receive(:all).and_return([])
+        allow(Spaceship::ConnectAPI::Certificate).to receive(:all).and_return([])
+      end
+
+      it "lists the Developer ID Installer certificates and their files" do
+        installer_cert = double("installer_cert")
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+        allow(Spaceship::ConnectAPI::Certificate).to receive(:all).with(filter: { certificateType: "DEVELOPER_ID_INSTALLER" }).and_return([installer_cert])
+        allow(nuke.storage).to receive(:list_files).with(file_name: "developer_id_installer", file_ext: "cer").and_return(["/tmp/certs/developer_id_installer/3333333333.cer"])
+
+        nuke.prepare_list
+
+        expect(nuke.certs).to eq([installer_cert])
+        expect(nuke.files).to eq(["/tmp/certs/developer_id_installer/3333333333.cer"])
+      end
+
+      it "stops before deleting anything when logged in with an API key" do
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(double("token"))
+
+        expect do
+          nuke.prepare_list
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, /does not allow accessing DEVELOPER_ID_INSTALLER with the API Key/)
+      end
+    end
   end
 end

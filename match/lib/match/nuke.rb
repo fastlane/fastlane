@@ -385,6 +385,12 @@ module Match
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_INSTALLER_DISTRIBUTION
         ]
+      when :developer_id_installer
+        # Same limit as cert, which can't create these with an API key
+        UI.user_error!("As of 2021-11-09, the App Store Connect API does not allow accessing DEVELOPER_ID_INSTALLER with the API Key. Log in with your Apple ID to nuke developer_id_installer certificates.") unless Spaceship::ConnectAPI.token.nil?
+        return [
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER
+        ]
       when :distribution
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_APP_DISTRIBUTION,
