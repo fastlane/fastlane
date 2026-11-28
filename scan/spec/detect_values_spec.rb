@@ -39,6 +39,13 @@ describe Scan do
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
         end
       end
+
+      it 'resolves a relative :derived_data_path from the current directory, not the package directory' do
+        options = { package_path: "./scan/examples/package/", derived_data_path: "./dd" }
+        Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+
+        expect(Scan.config[:derived_data_path]).to eq(File.join(Dir.pwd, "dd"))
+      end
     end
 
     describe 'test without building' do
