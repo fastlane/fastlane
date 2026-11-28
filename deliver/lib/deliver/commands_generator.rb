@@ -190,6 +190,7 @@ module Deliver
           platform = Spaceship::ConnectAPI::Platform.map(options[:platform])
           if options[:use_live_version]
             v = app.get_live_app_store_version(platform: platform)
+            UI.user_error!("Could not find a live version on App Store Connect. Try using '--use_live_version false'") if v.nil?
           else
             v = app.get_latest_app_store_version(platform: platform)
           end
