@@ -70,7 +70,6 @@ module Spaceship
         return resp.to_models.first
       end
 
-      # True when every active item explicitly has no app store version (e.g. only custom product pages).
       def items_only?(client: nil)
         items = active_review_items(client: client)
         return false if items.nil? || items.empty?
