@@ -66,15 +66,17 @@ module Match
       if (self.certs + self.profiles + self.files).count > 0
         unless params[:skip_confirmation]
           UI.error("---")
-
           UI.error("Warning: This is a destructive action")
-          UI.error("This command deletes all specified certificates and provisioning profiles from match storage")
-          UI.error("and deletes them from the Apple Developer Portal.") unless self.safe_remove_certs
-
-          remove_or_revoke_message = self.safe_remove_certs ? "delete" : "delete and revoke"
-          UI.error("Are you sure you want to completely #{remove_or_revoke_message} all the")
+          if self.safe_remove_certs
+            UI.error("The provisioning profiles listed above will be deleted from the Apple Developer Portal and from match storage;")
+            UI.error("the certificates will be removed from match storage without being revoked.")
+          else
+            UI.error("The certificates listed above will be revoked and the provisioning profiles deleted on the Apple Developer Portal,")
+            UI.error("and both will be deleted from match storage.")
+          end
+          remove_or_revoke_message = self.safe_remove_certs ? "remove" : "revoke"
+          UI.error("Are you sure you want to completely delete and #{remove_or_revoke_message} all the")
           UI.error("certificates and delete provisioning profiles listed above? (y/n)")
-
           UI.error("Warning: By nuking distribution, both App Store and Ad Hoc profiles will be deleted") if self.type == "distribution"
           UI.error("Warning: The :app_identifier value will be ignored - this will delete all profiles for all your apps!") if had_app_identifier
           UI.error("---")
