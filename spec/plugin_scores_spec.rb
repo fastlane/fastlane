@@ -136,36 +136,40 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
     end
 
     describe "#append_github_data" do
-      def fetch_github_data
+      let(:contributors_url) { "#{api_url}/contributors?per_page=1&anon=1" }
+
+      def fetch_github_data(homepage: "https://github.com/fastlane/fastlane-plugin-example/")
         build_score(plugin_hash) do |score|
-          score.homepage = "https://github.com/fastlane/fastlane-plugin-example/"
-          score.cache[score.name] = { cache_version: described_class::CACHE_VERSION }
+          score.homepage = homepage
+          score.cache[score.name] = { github_stars: 99, github_contributors: 3 }
           allow(score).to receive(:puts)
-          allow(score).to receive(:sleep)
           score.append_github_data
           yield(score)
         end
       end
 
-      def stub_repo(private:)
+      def stub_repo(private: false)
         stub_request(:get, api_url).to_return(status: 200, body: { "private" => private, "stargazers_count" => 7 }.to_json)
       end
 
+      def stub_contributors(**response)
+        stub_request(:get, contributors_url).to_return(**response)
+      end
+
       it "marks a public repo" do
-        stub_repo(private: false)
-        stub_request(:get, "#{api_url}/stats/contributors").to_return(status: 200, body: [{}, {}].to_json)
+        stub_repo
+        stub_contributors(status: 200, body: [{}].to_json)
 
         fetch_github_data do |score|
           expect(score.data[:public_github_repo]).to be(true)
           expect(score.cache[score.name][:public_github_repo]).to be(true)
           expect(score.data[:github_stars]).to eq(7)
-          expect(score.data[:github_contributors]).to eq(2)
         end
       end
 
       it "marks a private repo as not public" do
         stub_repo(private: true)
-        stub_request(:get, "#{api_url}/stats/contributors").to_return(status: 200, body: [].to_json)
+        stub_contributors(status: 200, body: [{}].to_json)
 
         fetch_github_data do |score|
           expect(score.data[:public_github_repo]).to be(false)
@@ -173,12 +177,22 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         end
       end
 
-      it "marks a missing repo as not public" do
+      it "marks a missing repo as not public and clears its cached stats" do
         stub_request(:get, api_url).to_return(status: 404, body: { "message" => "Not Found" }.to_json)
 
         fetch_github_data do |score|
           expect(score.data[:public_github_repo]).to be(false)
-          expect(a_request(:get, "#{api_url}/stats/contributors")).not_to have_been_made
+          expect(score.cache[score.name]).to include(public_github_repo: false, github_stars: 0, github_contributors: 0)
+          expect(a_request(:get, contributors_url)).not_to have_been_made
+        end
+      end
+
+      it "drops a trailing .git from the homepage" do
+        stub_repo
+        stub_contributors(status: 200, body: [{}].to_json)
+
+        fetch_github_data(homepage: "https://github.com/fastlane/fastlane-plugin-example.git") do |score|
+          expect(score.data[:public_github_repo]).to be(true)
         end
       end
 
@@ -188,33 +202,40 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
       end
 
-      it "raises when contributor stats fail" do
-        stub_repo(private: false)
-        stub_request(:get, "#{api_url}/stats/contributors").to_return(status: 403, body: "{}")
+      it "raises when the contributors request fails" do
+        stub_repo
+        stub_contributors(status: 403, body: "{}")
 
         expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
       end
 
-      it "polls contributor stats while GitHub returns 202" do
-        stub_repo(private: false)
-        stub_request(:get, "#{api_url}/stats/contributors").
-          to_return({ status: 202, body: "{}" }, { status: 202, body: "{}" }, { status: 200, body: [{}, {}, {}].to_json })
+      it "counts contributors from the last page link" do
+        stub_repo
+        link = '<https://api.github.com/repositories/1/contributors?per_page=1&anon=1&page=2>; rel="next", ' \
+               '<https://api.github.com/repositories/1/contributors?per_page=1&anon=1&page=49>; rel="last"'
+        stub_contributors(status: 200, body: [{}].to_json, headers: { "Link" => link })
 
         fetch_github_data do |score|
-          expect(score).to have_received(:sleep).with(10).twice
-          expect(score.data[:github_contributors]).to eq(3)
-          expect(score.cache[score.name][:cache_version]).to eq(described_class::CACHE_VERSION)
+          expect(score.data[:github_contributors]).to eq(49)
+          expect(score.cache[score.name][:github_contributors]).to eq(49)
         end
       end
 
-      it "counts no contributors and refetches next run when the stats never become ready" do
-        stub_repo(private: false)
-        stub_request(:get, "#{api_url}/stats/contributors").to_return(status: 202, body: "{}")
+      it "counts a single contributor without a page link" do
+        stub_repo
+        stub_contributors(status: 200, body: [{ "type" => "Anonymous" }].to_json)
 
         fetch_github_data do |score|
-          expect(score).to have_received(:sleep).exactly(12).times
+          expect(score.data[:github_contributors]).to eq(1)
+        end
+      end
+
+      it "counts no contributors for a repo without commits" do
+        stub_repo
+        stub_contributors(status: 204, body: "")
+
+        fetch_github_data do |score|
           expect(score.data[:github_contributors]).to eq(0)
-          expect(score.cache[score.name]).not_to have_key(:cache_version)
         end
       end
     end

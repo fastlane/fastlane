@@ -277,27 +277,40 @@ module Fastlane
             # e.g. https://api.github.com/repos/fastlane/fastlane
             url = self.homepage.gsub("github.com/", "api.github.com/repos/")
             url = url[0..-2] if url.end_with?("/") # what is this, 2001? We got to remove the trailing `/` otherwise GitHub will fail
-            puts("Fetching #{url}")
-            conn = Faraday.new(url: url) do |builder|
-              # The order below IS important
-              # See bug here https://github.com/lostisland/faraday_middleware/issues/105
-              builder.response(:follow_redirects)
-              builder.adapter(Faraday.default_adapter)
-            end
-            conn.headers[:authorization] = Faraday::Utils.basic_header_from(ENV["GITHUB_USER_NAME"], ENV["GITHUB_API_TOKEN"])
-            response = conn.get('')
+            url = url.delete_suffix(".git") # git can clone it, but the API returns 404
+            response = github_get(url)
             if response.status == 404
               puts("GitHub repo not found (404) for #{self.name}: #{self.homepage}")
-              self.data[:public_github_repo] = false
-              return
+              # Overwrite the cached stats too, they are from before the repo went away
+              return store_github_data({}, 0, false)
             end
             # e.g. a rate limit (403) still has a JSON body, which must not be cached as a repo with no stars
             raise "GitHub returned #{response.status} for #{url}" unless response.success?
 
             repo_details = JSON.parse(response.body)
-            self.data[:public_github_repo] = (repo_details["private"] == false)
 
-            url += "/stats/contributors"
+            # Unlike /stats/contributors, this never answers 202 and counts commit authors without a GitHub account
+            response = github_get("#{url}/contributors", per_page: 1, anon: 1)
+            raise "GitHub returned #{response.status} for #{url}/contributors" unless response.success?
+
+            # With one contributor per page, the last page number is the contributor count
+            last_page = response.headers["link"].to_s[/page=(\d+)>; rel="last"/, 1]
+            contributors = if last_page
+                             last_page.to_i
+                           elsif response.status == 200
+                             JSON.parse(response.body).count
+                           else
+                             0 # 204 means the repo has no commits
+                           end
+
+            store_github_data(repo_details, contributors, repo_details["private"] == false)
+          rescue => ex
+            puts("Error fetching GitHub data for #{self.name}: #{self.homepage}")
+            puts(ex)
+            raise ex
+          end
+
+          def github_get(url, params = {})
             puts("Fetching #{url}")
             conn = Faraday.new(url: url) do |builder|
               # The order below IS important
@@ -305,29 +318,17 @@ module Fastlane
               builder.response(:follow_redirects)
               builder.adapter(Faraday.default_adapter)
             end
-
             conn.headers[:authorization] = Faraday::Utils.basic_header_from(ENV["GITHUB_USER_NAME"], ENV["GITHUB_API_TOKEN"])
+            conn.get('', params)
+          end
 
-            # GitHub may return 202 while it generates contributor stats, so poll until ready
-            max_attempts = 12
-            attempt = 1
-            response = conn.get('')
-            while attempt <= max_attempts && response.status == 202
-              puts("Contributors stats not ready (202). Attempt #{attempt}/#{max_attempts}, retrying in 10s...")
-              sleep(10)
-              response = conn.get('')
-              attempt += 1
-            end
-            raise "GitHub returned #{response.status} for #{url}" unless response.success?
-
-            # 204 means the repo has no commits
-            contributor_details = response.status == 200 ? JSON.parse(response.body) : []
-
+          def store_github_data(repo_details, contributors, public_github_repo)
             self.data[:github_stars] = repo_details["stargazers_count"].to_i
             self.data[:github_subscribers] = repo_details["subscribers_count"].to_i
             self.data[:github_issues] = repo_details["open_issues_count"].to_i
             self.data[:github_forks] = repo_details["forks_count"].to_i
-            self.data[:github_contributors] = contributor_details.count
+            self.data[:github_contributors] = contributors
+            self.data[:public_github_repo] = public_github_repo
 
             cache_data = self.cache[self.name]
 
@@ -337,12 +338,6 @@ module Fastlane
             cache_data[:github_forks] = self.data[:github_forks]
             cache_data[:github_contributors] = self.data[:github_contributors]
             cache_data[:public_github_repo] = self.data[:public_github_repo]
-            # Contributor stats that never became ready are fetched again on the next run
-            cache_data.delete(:cache_version) if response.status == 202
-          rescue => ex
-            puts("Error fetching GitHub data for #{self.name}: #{self.homepage}")
-            puts(ex)
-            raise ex
           end
         end
 
