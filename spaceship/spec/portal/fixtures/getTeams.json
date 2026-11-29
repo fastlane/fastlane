@@ -6,53 +6,27 @@
   "teamAddresses": [],
   "teams": [
     {
-      "teamId": "E3XWH3A9EA",
-      "name": "bFAN Sports",
+      "teamId": "XXXXXXXXXX",
+      "name": "Example Team",
       "status": "active",
-      "phone": "1-800-000-0000",
+      "phone": "+1 555 0100",
       "address": {
-        "city": "Paris",
-        "state": "Paris",
-        "country": "France",
-        "countryCode": "FR",
-        "postalCode": "75016",
-        "team": {
-          "extendedTeamAttributes": {},
-          "xcodeFreeOnly": false,
-          "score": 0
-        },
-        "streetAddress1": "6 Rue Claude Farrère"
+        "city": "Example City",
+        "state": "CA",
+        "country": "United States",
+        "countryCode": "US",
+        "postalCode": "00000",
+        "streetAddress1": "1 Example Street"
       },
       "entityType": "c",
       "paymentPlatform": 1,
       "agent": {
-        "personId": 11479239097,
-        "firstName": "John",
-        "lastName": "Doe",
-        "email": "info@bfansports.com",
+        "personId": 1234567890,
+        "firstName": "Jane",
+        "lastName": "Example",
+        "email": "jane@example.com",
         "developerStatus": "active",
-        "cipsAccess": true,
-        "satoriBypass": false,
-        "eligibleForSatori": false,
-        "enrollmentOnApp": false,
-        "paymentPlatform": null,
-        "fssRecommendation": null,
-        "fssDate": null,
-        "fssNameProcessed": null,
-        "fssConvKitStatus": null,
-        "fssConvKitScore": null,
-        "fssRiskingHonorFlag": false,
-        "fssRiskingOverrideAction": null,
-        "fssRiskingOverrideDate": null,
-        "showFssRiskingOverrideApprove": false,
-        "showFssRiskingOverrideReject": false,
-        "showFssRiskingOverrideReset": false,
-        "fssRiskingErrors": null,
-        "isIDVerificationRequired": false,
-        "isCountryUpdateRequired": false,
-        "hcmStatus": null,
-        "hcmStatusModifiedDate": null,
-        "teamMemberId": "7UH2ND2MMQ"
+        "teamMemberId": "YYYYYYYYYY"
       },
       "program": {
         "type": "ad19",
@@ -65,8 +39,8 @@
       "userRoles": [
         "Admin"
       ],
-      "teamMemberId": "W7KVBW875V",
-      "adminCount": 3,
+      "teamMemberId": "ZZZZZZZZZZ",
+      "adminCount": 1,
       "memberCount": 0,
       "serverCount": 0,
       "nextDeviceResetDate": 1698364799000,
