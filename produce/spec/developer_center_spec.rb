@@ -174,6 +174,20 @@ describe Produce::DeveloperCenter do
       instance.enable_portal_unsupported_services
     end
 
+    it "enables them after #run creates the app (session login)" do
+      config_with(enable_services: { increased_memory_limit: "on" })
+      allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+      instance = Produce::DeveloperCenter.new
+      allow(instance).to receive(:login)
+      allow(instance).to receive(:enable_services).and_return({})
+      allow(instance).to receive(:app_exists?).and_return(false, true)
+      allow(instance).to receive(:wait_for_bundle_id).and_return(double("bundle_id"))
+      allow(Spaceship).to receive_message_chain(:app, :create!).and_return(double("app", name: "Example App", app_id: "APPID12345"))
+      expect(Produce::Service).to receive(:enable)
+
+      instance.run
+    end
+
     it "skips services marked off on a just-created app — everything starts off" do
       instance = instance_with({ enable_services: { increased_memory_limit: "off" } })
       expect(Produce::Service).not_to receive(:enable)
