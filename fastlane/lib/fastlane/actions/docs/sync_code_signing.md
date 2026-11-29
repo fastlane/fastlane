@@ -182,6 +182,18 @@ Example content (for more advanced setups check out the [fastlane section](#fast
 s3_bucket("ios-certificates")
 ```
 
+#### Storage plugins
+
+A [plugin](https://docs.fastlane.tools/plugins/create-plugin/) can add a storage mode: it registers a storage class implementing `Match::Storage::Interface`, an encryption backend (a block returning `nil` for none), and the options its storage reads.
+
+```ruby-skip-tests
+Match::Storage.register_backend(type: "my_storage", storage_class: MyStorage)
+Match::Encryption.register_backend(type: "my_storage") { nil }
+Match::Options.append_option(FastlaneCore::ConfigItem.new(key: :my_storage_bucket, description: "...", optional: true))
+```
+
+Plugins are loaded with your `Fastfile`, so use the new `storage_mode` with the _match_ action in a lane: `fastlane match` does not load plugins.
+
 ### Multiple teams
 
 _match_ can store the codesigning files for multiple development teams:
@@ -218,9 +230,9 @@ fastlane match development
 This will create a new certificate and provisioning profile (if required) and store them in your selected storage.
 If you previously ran _match_ with the configured storage it will automatically install the existing profiles from your storage.
 
-The provisioning profiles are installed in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` (`~/Library/MobileDevice/Provisioning Profiles` for Xcode versions prior to 16.0) while the certificates and private keys are installed in your Keychain.
+The provisioning profiles are installed in `~/Library/Developer/Xcode/UserData/Provisioning Profiles` while the certificates and private keys are installed in your Keychain.
 
-> fastlane relies on the system's default Xcode version to determine the current version. The path where provisioning profiles are stored changed in Xcode 16. If you use the `xcode_select` or `xcodes` actions and you have Xcode 15 and 16 installed in your system, please make sure to execute them before invoking the `sync_code_signing` action.  
+> fastlane checks the Xcode version when it starts. If your system's default Xcode is older than 16, select a newer one with `sudo xcode-select -s` or `DEVELOPER_DIR` before running fastlane: the `xcode_select` and `xcodes` actions run too late.
 
 To get a more detailed output of what _match_ is doing use
 
