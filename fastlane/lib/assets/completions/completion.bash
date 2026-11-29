@@ -4,6 +4,8 @@ _fastlane_complete() {
   COMPREPLY=()
   local word="${COMP_WORDS[COMP_CWORD]}"
   local completions=""
+  local dir file imported_file
+  local imported_files=("Fastfile")
 
   # look for Fastfile either in this directory or fastlane/ then grab the lane names
   if [[ -e "Fastfile" ]]; then
@@ -15,13 +17,12 @@ _fastlane_complete() {
   else
     return 1
   fi
-  local imported_files=('Fastfile')
-  # parse imports and grab lane names
-  imported_files+=($(cd $dir && sed -En "s/^[ 	]*import\([\"']([^\"']+)[\"']\)[ 	]*$/\1/p" "Fastfile"))
-  for imported_file in "${imported_files[@]}"; do
-    if [[ -e "$dir/$imported_file" ]]; then
+  # add the files the Fastfile imports with import("...") or import('...')
+  while IFS= read -r imported_file; do imported_files+=("$imported_file"); done < <(sed -En "s/^[ 	]*import\([\"']([^\"']+)[\"']\)[ 	]*$/\1/p" "$dir/Fastfile")
+  for file in "${imported_files[@]}"; do
+    if [[ -f "$dir/$file" ]]; then
       # parse 'beta' out of 'lane :beta do', etc
-      completions+=$(cd $dir && sed -En 's/^[ 	]*lane +:([^ 	]+).*$/\1/p' "$imported_file")
+      completions="${completions:+$completions }$(sed -En 's/^[ 	]*lane +:([^ 	]+).*$/\1/p' "$dir/$file")"
     fi
   done
   completions="$completions update_fastlane"
