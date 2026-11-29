@@ -120,16 +120,16 @@ module Fastlane
             [
               FastlanePluginRating.new(key: :contributors,
                                description: "The more contributors a project has, the more likely it is it stays alive",
-                                     value: self.data[:github_contributors].to_i * 6),
+                                     value: log_score(self.data[:github_contributors], 30)),
               FastlanePluginRating.new(key: :subscribers,
                                description: "More subscribers = more popular project",
-                                     value: self.data[:github_subscribers].to_i * 3),
+                                     value: log_score(self.data[:github_subscribers], 20)),
               FastlanePluginRating.new(key: :stars,
                                description: "More stars = more popular project",
-                                     value: self.data[:github_stars].to_i),
+                                     value: log_score(self.data[:github_stars], 30)),
               FastlanePluginRating.new(key: :forks,
                                description: "More forks = more people seem to use/modify this project",
-                                     value: self.data[:github_forks].to_i * 5),
+                                     value: log_score(self.data[:github_forks], 30)),
               FastlanePluginRating.new(key: :has_mit_license,
                                description: "fastlane is MIT licensed, it's good to have plugins use MIT too",
                                      value: (self.data[:has_mit_license] ? 20 : -50)),
@@ -139,6 +139,12 @@ module Fastlane
               FastlanePluginRating.new(key: :age,
                                description: "Project that have been around for longer tend to be more stable",
                                      value: self.data[:age_in_days].to_i / 60),
+              FastlanePluginRating.new(key: :recently_updated,
+                               description: "A commit in the last year (or two) means the plugin is still maintained",
+                                     value: recently_updated_score(self.data[:last_commit])),
+              FastlanePluginRating.new(key: :archived,
+                               description: "An archived repo no longer gets fixes",
+                                     value: (self.data[:github_archived] ? -100 : 0)),
               FastlanePluginRating.new(key: :major_release,
                                description: "Post 1.0 releases are great",
                                      value: (self.data[:major_release] ? 30 : 0)),
@@ -146,8 +152,8 @@ module Fastlane
                                description: "Lots of open issues are not a good sign usually, unless the project is really popular",
                                      value: (self.data[:github_issues].to_i * -1)),
               FastlanePluginRating.new(key: :downloads,
-                               description: "More downloads = more users, counted per order of magnitude so they don't outweigh everything else",
-                                     value: downloads_score(self.data[:downloads])),
+                               description: "More downloads = more users have been using the plugin for a while",
+                                     value: log_score(self.data[:downloads], 40)),
               FastlanePluginRating.new(key: :tests,
                                description: "The more tests a plugin has, the better",
                                      value: [self.data[:tests].to_i * 3, 80].min),
@@ -157,9 +163,22 @@ module Fastlane
             ]
           end
 
-          # 20 points per order of magnitude (100 downloads = 40, 10k = 80), capped at 100 points from 100k downloads
-          def downloads_score(count)
-            [(Math.log10(count.to_i.clamp(0..) + 1) * 20).round, 100].min
+          # Points per order of magnitude (e.g. 30 points: 9 = 30, 99 = 60, 999 = 90), so no single count outweighs everything else
+          def log_score(count, points_per_magnitude)
+            (Math.log10(count.to_i.clamp(0..) + 1) * points_per_magnitude).round
+          end
+
+          def recently_updated_score(last_commit)
+            return 0 unless last_commit
+
+            days = (Date.today - last_commit).to_i
+            if days < 365
+              40
+            elsif days < 730
+              20
+            else
+              0
+            end
           end
 
           # Only a GitHub repo that is private or gone is penalized, plugins hosted elsewhere are not rated
@@ -204,6 +223,7 @@ module Fastlane
             if self.data[:sha] == cache_data[:sha] && cache_data[:cache_version] == CACHE_VERSION
               self.data[:initial_commit] = cache_data[:initial_commit]
               self.data[:age_in_days] = (DateTime.now - self.data[:initial_commit]).to_i
+              self.data[:last_commit] = cache_data[:last_commit]
               self.data[:readme_score] = cache_data[:readme_score]
               self.data[:tests] = cache_data[:tests]
               self.data[:actions] = cache_data[:actions]
@@ -214,6 +234,7 @@ module Fastlane
               self.data[:github_issues] = cache_data[:github_issues]
               self.data[:github_forks] = cache_data[:github_forks]
               self.data[:github_contributors] = cache_data[:github_contributors]
+              self.data[:github_archived] = cache_data[:github_archived]
               self.data[:public_github_repo] = cache_data[:public_github_repo]
 
               return true
@@ -234,6 +255,7 @@ module Fastlane
                 # Taken from https://github.com/CocoaPods/cocoadocs.org/blob/master/classes/stats_generator.rb
                 self.data[:initial_commit] = DateTime.parse(`git rev-list --all|tail -n1|xargs git show|grep -v diff|head -n3|tail -1|cut -f2-8 -d' '`.strip).to_date
                 self.data[:age_in_days] = (DateTime.now - self.data[:initial_commit]).to_i
+                self.data[:last_commit] = Date.parse(`git log -1 --format=%cI`.strip)
 
                 readme_score = 100
                 if File.exist?("README.md")
@@ -263,6 +285,7 @@ module Fastlane
 
                 cache_data[:initial_commit] = self.data[:initial_commit]
                 cache_data[:age_in_days] = self.data[:age_in_days]
+                cache_data[:last_commit] = self.data[:last_commit]
                 cache_data[:readme_score] = self.data[:readme_score]
                 cache_data[:tests] = self.data[:tests]
                 cache_data[:actions] = self.data[:actions]
@@ -294,7 +317,8 @@ module Fastlane
             raise "GitHub returned #{response.status} for #{url}/contributors" unless response.success?
 
             # With one contributor per page, the last page number is the contributor count
-            last_page = response.headers["link"].to_s[/page=(\d+)>; rel="last"/, 1]
+            last_link = response.headers["link"].to_s.split(",").find { |link| link.include?('rel="last"') }
+            last_page = last_link.to_s[/[?&]page=(\d+)/, 1]
             contributors = if last_page
                              last_page.to_i
                            elsif response.status == 200
@@ -328,6 +352,7 @@ module Fastlane
             self.data[:github_issues] = repo_details["open_issues_count"].to_i
             self.data[:github_forks] = repo_details["forks_count"].to_i
             self.data[:github_contributors] = contributors
+            self.data[:github_archived] = repo_details["archived"] == true
             self.data[:public_github_repo] = public_github_repo
 
             cache_data = self.cache[self.name]
@@ -337,6 +362,7 @@ module Fastlane
             cache_data[:github_issues] = self.data[:github_issues]
             cache_data[:github_forks] = self.data[:github_forks]
             cache_data[:github_contributors] = self.data[:github_contributors]
+            cache_data[:github_archived] = self.data[:github_archived]
             cache_data[:public_github_repo] = self.data[:public_github_repo]
           end
         end

@@ -60,32 +60,37 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
     end
   end
 
-  describe "#downloads_score" do
-    it "gives 20 points per order of magnitude" do
+  describe "#log_score" do
+    it "gives the points once per order of magnitude, without a cap" do
       build_score(plugin_hash) do |score|
-        expect(score.downloads_score(0)).to eq(0)
-        expect(score.downloads_score(99)).to eq(40)
-        expect(score.downloads_score(9_999)).to eq(80)
-      end
-    end
-
-    it "caps the score at 100 points" do
-      build_score(plugin_hash) do |score|
-        expect(score.downloads_score(99_999)).to eq(100)
-        expect(score.downloads_score(10_000_000)).to eq(100)
+        expect(score.log_score(0, 30)).to eq(0)
+        expect(score.log_score(9, 30)).to eq(30)
+        expect(score.log_score(999, 30)).to eq(90)
+        expect(score.log_score(9_999_999, 40)).to eq(280)
       end
     end
 
     it "treats negative and missing counts as zero" do
       build_score(plugin_hash) do |score|
-        expect(score.downloads_score(-5)).to eq(0)
-        expect(score.downloads_score(nil)).to eq(0)
+        expect(score.log_score(-5, 30)).to eq(0)
+        expect(score.log_score(nil, 30)).to eq(0)
       end
     end
 
     it "uses the gem's downloads for the downloads rating" do
       build_score(plugin_hash("downloads" => 999)) do |score|
-        expect(score.data[:ratings][:downloads]).to eq(60)
+        expect(score.data[:ratings][:downloads]).to eq(120)
+      end
+    end
+  end
+
+  describe "#recently_updated_score" do
+    it "rewards a commit in the last year, less for the last two years" do
+      build_score(plugin_hash) do |score|
+        expect(score.recently_updated_score(Date.today - 10)).to eq(40)
+        expect(score.recently_updated_score(Date.today - 400)).to eq(20)
+        expect(score.recently_updated_score(Date.today - 800)).to eq(0)
+        expect(score.recently_updated_score(nil)).to eq(0)
       end
     end
   end
@@ -109,6 +114,19 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         build_score(hash, cache: cache_entry(public_github_repo: true)) do |score|
           expect(score.data[:public_github_repo]).to be(true)
           expect(score.data[:ratings][:public_github_repo]).to eq(20)
+        end
+      end
+
+      it "scores cached GitHub stats per order of magnitude" do
+        stats = { github_stars: 99, github_forks: 9, github_contributors: 9, github_subscribers: 9, last_commit: Date.today - 10 }
+        build_score(hash, cache: cache_entry(stats)) do |score|
+          expect(score.data[:ratings]).to include(stars: 60, forks: 30, contributors: 30, subscribers: 20, recently_updated: 40, archived: 0)
+        end
+      end
+
+      it "penalizes a cached archived repo" do
+        build_score(hash, cache: cache_entry(github_archived: true)) do |score|
+          expect(score.data[:ratings][:archived]).to eq(-100)
         end
       end
 
@@ -148,8 +166,8 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         end
       end
 
-      def stub_repo(private: false)
-        stub_request(:get, api_url).to_return(status: 200, body: { "private" => private, "stargazers_count" => 7 }.to_json)
+      def stub_repo(private: false, archived: false)
+        stub_request(:get, api_url).to_return(status: 200, body: { "private" => private, "archived" => archived, "stargazers_count" => 7 }.to_json)
       end
 
       def stub_contributors(**response)
@@ -164,6 +182,17 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
           expect(score.data[:public_github_repo]).to be(true)
           expect(score.cache[score.name][:public_github_repo]).to be(true)
           expect(score.data[:github_stars]).to eq(7)
+          expect(score.data[:github_archived]).to be(false)
+        end
+      end
+
+      it "marks an archived repo" do
+        stub_repo(archived: true)
+        stub_contributors(status: 200, body: [{}].to_json)
+
+        fetch_github_data do |score|
+          expect(score.data[:github_archived]).to be(true)
+          expect(score.cache[score.name][:github_archived]).to be(true)
         end
       end
 
@@ -218,6 +247,17 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         fetch_github_data do |score|
           expect(score.data[:github_contributors]).to eq(49)
           expect(score.cache[score.name][:github_contributors]).to eq(49)
+        end
+      end
+
+      it "counts contributors when page comes before per_page in the link" do
+        stub_repo
+        link = '<https://api.github.com/repositories/1/contributors?page=2&per_page=1>; rel="next", ' \
+               '<https://api.github.com/repositories/1/contributors?page=49&per_page=1>; rel="last"'
+        stub_contributors(status: 200, body: [{}].to_json, headers: { "Link" => link })
+
+        fetch_github_data do |score|
+          expect(score.data[:github_contributors]).to eq(49)
         end
       end
 
