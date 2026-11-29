@@ -50,7 +50,9 @@ module Scan
 
       # important to use Array(nil) for when the value is nil
       explicit_devices = Scan.config[:devices] || Array(Scan.config[:device])
-      destination_devices, destination_udids = devices_from_destination(Scan.config[:destination])
+      # With build settings lookups disallowed, `destination` is passed through to xcodebuild as is
+      lookup_disallowed = Scan.project&.xcodebuild_settings_lookup_disallowed_by
+      destination_devices, destination_udids = lookup_disallowed ? [[], []] : devices_from_destination(Scan.config[:destination])
       if explicit_devices.any?
         if destination_devices.any? || destination_udids.any?
           UI.important("Both `device(s)` and `destination` provided; simulators are selected by `device(s)`, but xcodebuild still runs on `destination`")

@@ -624,9 +624,14 @@ describe Scan do
       end
 
       it "ignores destinations that are not simulators", requires_xcodebuild: true do
-        devices = detect_with(destination: "platform=iOS,name=iPhone 17")
-        expect(devices).not_to include(sim_old)
         expect(FastlaneCore::UI).not_to(receive(:important))
+        devices = detect_with(device: "iPhone 16 Pro", destination: "platform=iOS,name=iPhone 17")
+        expect(devices).to eq([sim_other])
+      end
+
+      it "skips destination parts without '='", requires_xcodebuild: true do
+        devices = detect_with(destination: "platform=iOS Simulator,name=iPhone 17,OS=18.4,foo")
+        expect(devices).to eq([sim_old])
       end
 
       it "fails for an unknown id when ensure_devices_found is set", requires_xcodebuild: true do
