@@ -48,35 +48,7 @@ module Scan
         Scan.project.select_scheme
       end
 
-      # important to use Array(nil) for when the value is nil
-      explicit_devices = Scan.config[:devices] || Array(Scan.config[:device])
-      # With build settings lookups disallowed, `destination` is passed through to xcodebuild as is
-      lookup_disallowed = Scan.project&.xcodebuild_settings_lookup_disallowed_by
-      destination_devices, destination_udids = lookup_disallowed ? [[], []] : devices_from_destination(Scan.config[:destination])
-      if explicit_devices.any?
-        if destination_devices.any? || destination_udids.any?
-          UI.important("Both `device(s)` and `destination` provided; simulators are selected by `device(s)`, but xcodebuild still runs on `destination`")
-        end
-        destination_devices = []
-        destination_udids = []
-      end
-
-      devices = explicit_devices.any? ? explicit_devices : destination_devices
-      if devices.any? || destination_udids.any?
-        detect_simulator(devices, '', '', '', nil, destination_udids)
-      elsif Scan.project && Scan.config[:destination] && Scan.project.xcodebuild_settings_lookup_disallowed_by
-        # The destination already says where to test, so don't read build settings to pick a default simulator
-        verify_simulator_options_without_devices
-      elsif Scan.project
-        # Picking a default simulator reads the project's supported platforms
-        Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: %w(device devices destination))
-        if Scan.project.ios?
-          # An iPhone 5s is a reasonably small and useful default for tests
-          detect_simulator(devices, 'iOS', 'IPHONEOS_DEPLOYMENT_TARGET', 'iPhone 5s', nil)
-        elsif Scan.project.tvos?
-          detect_simulator(devices, 'tvOS', 'TVOS_DEPLOYMENT_TARGET', 'Apple TV 1080p', 'TV')
-        end
-      end
+      select_simulators
 
       detect_destination
 
@@ -130,6 +102,39 @@ module Scan
       # Array type
       config_value = config_value.split(',') unless config_value.kind_of?(Array)
       Scan.config[config_key] = config_value.map(&:to_s)
+    end
+
+    # Pick the simulators from device(s) or destination, or a default for the project's platform
+    def self.select_simulators
+      # important to use Array(nil) for when the value is nil
+      explicit_devices = Scan.config[:devices] || Array(Scan.config[:device])
+      # With build settings lookups disallowed, `destination` is passed through to xcodebuild as is
+      lookup_disallowed = Scan.project&.xcodebuild_settings_lookup_disallowed_by
+      destination_devices, destination_udids = lookup_disallowed ? [[], []] : devices_from_destination(Scan.config[:destination])
+      if explicit_devices.any?
+        if destination_devices.any? || destination_udids.any?
+          UI.important("Both `device(s)` and `destination` provided; simulators are selected by `device(s)`, but xcodebuild still runs on `destination`")
+        end
+        destination_devices = []
+        destination_udids = []
+      end
+
+      devices = explicit_devices.any? ? explicit_devices : destination_devices
+      if devices.any? || destination_udids.any?
+        detect_simulator(devices, '', '', '', nil, destination_udids)
+      elsif Scan.project && Scan.config[:destination] && Scan.project.xcodebuild_settings_lookup_disallowed_by
+        # The destination already says where to test, so don't read build settings to pick a default simulator
+        verify_simulator_options_without_devices
+      elsif Scan.project
+        # Picking a default simulator reads the project's supported platforms
+        Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: %w(device devices destination))
+        if Scan.project.ios?
+          # An iPhone 5s is a reasonably small and useful default for tests
+          detect_simulator(devices, 'iOS', 'IPHONEOS_DEPLOYMENT_TARGET', 'iPhone 5s', nil)
+        elsif Scan.project.tvos?
+          detect_simulator(devices, 'tvOS', 'TVOS_DEPLOYMENT_TARGET', 'Apple TV 1080p', 'TV')
+        end
+      end
     end
 
     def self.default_derived_data
