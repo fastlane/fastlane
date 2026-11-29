@@ -69,6 +69,7 @@ module Snapshot
           config[:devices] << sim.name
         end
       elsif config[:devices].nil? && Snapshot.project.mac?
+        UI.important("The scheme's SUPPORTED_PLATFORMS include macOS, so snapshot runs on the Mac. Set `devices` to take screenshots on iOS simulators.") if Snapshot.project.ios?
         config[:devices] = ["Mac"]
       end
     end
