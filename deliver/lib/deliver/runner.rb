@@ -266,11 +266,10 @@ module Deliver
         submission.cancel_submission
         UI.message("Review submission cancellation has been requested")
 
-        10.downto(0) do |retries_remaining|
-          in_progress = app.get_in_progress_review_submissions(platform: platform, include_canceling: true)
+        loop do
+          in_progress = app.get_in_progress_review_submissions(platform: platform)
           break unless in_progress.any? { |review| review.id == submission.id }
 
-          UI.user_error!("Timed out waiting for the review submission cancellation to take effect.") if retries_remaining.zero?
           UI.message("Waiting for cancellation to take effect...")
           sleep(15)
         end

@@ -379,10 +379,11 @@ describe Deliver::Runner do
     it 'cancels the app-version review and leaves an items-only review running' do
       expect(app).to receive(:get_in_progress_review_submissions)
         .with(platform: api_platform)
-        .and_return([items_only_submission, app_version_submission])
-      expect(app).to receive(:get_in_progress_review_submissions)
-        .with(platform: api_platform, include_canceling: true)
-        .twice.and_return([items_only_submission, app_version_submission], [items_only_submission])
+        .exactly(3).times.and_return(
+          [items_only_submission, app_version_submission],
+          [items_only_submission, app_version_submission],
+          [items_only_submission]
+        )
       expect(items_only_submission).not_to receive(:cancel_submission)
       expect(app_version_submission).to receive(:cancel_submission)
       expect(runner).to receive(:sleep).with(15).once
@@ -398,19 +399,15 @@ describe Deliver::Runner do
       runner.reject_version_if_possible
     end
 
-    it 'fails if the app-version review stays in progress after cancellation' do
+    it 'keeps waiting if cancellation takes longer than ten polls' do
+      pending_reviews = Array.new(12) { [app_version_submission] }
       expect(app).to receive(:get_in_progress_review_submissions)
-        .with(platform: api_platform).and_return([app_version_submission])
-      expect(app).to receive(:get_in_progress_review_submissions)
-        .with(platform: api_platform, include_canceling: true)
-        .exactly(11).times.and_return([app_version_submission])
+        .with(platform: api_platform)
+        .exactly(13).times.and_return(*pending_reviews, [])
       expect(app_version_submission).to receive(:cancel_submission)
-      expect(runner).to receive(:sleep).with(15).exactly(10).times
+      expect(runner).to receive(:sleep).with(15).exactly(11).times
 
-      expect { runner.reject_version_if_possible }.to raise_error(
-        FastlaneCore::Interface::FastlaneError,
-        'Timed out waiting for the review submission cancellation to take effect.'
-      )
+      runner.reject_version_if_possible
     end
 
     it 'does not cancel a review with missing app-version linkage' do

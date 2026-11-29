@@ -445,16 +445,14 @@ module Spaceship
         return get_in_progress_review_submissions(client: client, platform: platform, includes: includes).first
       end
 
-      def get_in_progress_review_submissions(client: nil, platform:, includes: nil, include_canceling: false)
+      def get_in_progress_review_submissions(client: nil, platform:, includes: nil)
         client ||= Spaceship::ConnectAPI
-        states = [
-          Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::WAITING_FOR_REVIEW,
-          Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::IN_REVIEW,
-          Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::UNRESOLVED_ISSUES
-        ]
-        states << Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::CANCELING if include_canceling
         filter = {
-          state: states.join(","),
+          state: [
+            Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::WAITING_FOR_REVIEW,
+            Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::IN_REVIEW,
+            Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::UNRESOLVED_ISSUES
+          ].join(","),
           platform: platform
         }
 
