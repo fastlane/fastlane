@@ -4,7 +4,7 @@ _fastlane_complete() {
   COMPREPLY=()
   local word="${COMP_WORDS[COMP_CWORD]}"
   local completions=""
-  local dir file imported_file
+  local dir file imported_file completion
   local imported_files=("Fastfile")
 
   # look for Fastfile either in this directory or fastlane/ then grab the lane names
@@ -27,6 +27,7 @@ _fastlane_complete() {
   done
   completions="$completions update_fastlane"
 
-  mapfile -t COMPREPLY < <(compgen -W "$completions" -- "$word")
+  # mapfile is bash 4+; macOS ships bash 3.2
+  while IFS= read -r completion; do COMPREPLY+=("$completion"); done < <(compgen -W "$completions" -- "$word")
 }
 
