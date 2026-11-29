@@ -57,6 +57,18 @@ module Spaceship
         return next_pages(count: nil, &block)
       end
 
+      # The models of this page and the next ones, stopping once `max` are read (all pages when nil)
+      def models_up_to(max)
+        models = []
+        resp = self
+        until resp.nil?
+          models.concat(resp.to_models)
+          return models.first(max) if max && models.count >= max
+          resp = resp.next_page
+        end
+        return models
+      end
+
       def to_models
         return [] if body.nil?
         model_or_models = Spaceship::ConnectAPI::Models.parse(body)

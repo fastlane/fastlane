@@ -201,6 +201,40 @@ describe Spaceship::ConnectAPI::App do
     end
   end
 
+  describe "paging" do
+    let(:app) { Spaceship::ConnectAPI::App.new("123456789", []) }
+    let(:client) { double("client") }
+
+    # A response with `count` builds numbered from `first`, linking to `next_url` when given
+    def page(first, count, next_url: nil)
+      data = (first...(first + count)).map { |i| { "type" => "builds", "id" => i.to_s, "attributes" => {} } }
+      body = { "data" => data, "links" => next_url ? { "next" => next_url } : {} }
+      Spaceship::ConnectAPI::Response.new(body: body, client: client)
+    end
+
+    it "returns at most limit builds, without reading further pages" do
+      expect(client).to receive(:get_builds).with(hash_including(limit: 3)).and_return(page(1, 3, next_url: "page2"))
+      expect(client).not_to receive(:get)
+
+      expect(app.get_builds(client: client, limit: 3).map(&:id)).to eq(%w(1 2 3))
+    end
+
+    it "reads every page of 200 builds when no limit is given" do
+      expect(client).to receive(:get_builds).with(hash_including(limit: 200)).and_return(page(1, 200, next_url: "page2"))
+      expect(client).to receive(:get).with("page2").and_return(page(201, 5))
+
+      expect(app.get_builds(client: client).count).to eq(205)
+    end
+
+    it "reads the next pages for a limit above 200" do
+      expect(client).to receive(:get_app_store_versions).with(hash_including(limit: 200)).and_return(page(1, 200, next_url: "page2"))
+      expect(client).to receive(:get).with("page2").and_return(page(201, 200, next_url: "page3"))
+      expect(client).not_to receive(:get).with("page3")
+
+      expect(app.get_app_store_versions(client: client, limit: 250).count).to eq(250)
+    end
+  end
+
   describe("#get_app_availabilities") do
     it('gets app availabilities when app is ready for distribution') do
       ConnectAPIStubbing::Tunes.stub_get_app_availabilities_ready_for_distribution
