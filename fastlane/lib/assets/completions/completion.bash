@@ -26,6 +26,6 @@ _fastlane_complete() {
   done
   completions="$completions update_fastlane"
 
-  COMPREPLY=( $(compgen -W "$completions" -- "$word") )
+  mapfile -t COMPREPLY < <(compgen -W "$completions" -- "$word")
 }
 
