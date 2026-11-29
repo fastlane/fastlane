@@ -13,9 +13,11 @@ describe FastlaneCore do
     before(:all) do
       @simctl_output = File.read('./fastlane_core/spec/fixtures/DeviceManagerSimctlOutputXcode7')
       @system_profiler_output = File.read('./fastlane_core/spec/fixtures/DeviceManagerSystem_profilerOutput')
-      @instruments_output = File.read('./fastlane_core/spec/fixtures/DeviceManagerInstrumentsOutput')
+      @xctrace_output = File.read('./fastlane_core/spec/fixtures/DeviceManagerXCTraceOutput')
       @system_profiler_output_items_without_items = File.read('./fastlane_core/spec/fixtures/DeviceManagerSystem_profilerOutputItemsWithoutItems')
       @system_profiler_output_usb_hub = File.read('./fastlane_core/spec/fixtures/DeviceManagerSystem_profilerOutputUsbHub')
+      @system_profiler_usb_host_output = File.read('./fastlane_core/spec/fixtures/DeviceManagerSystem_profilerUSBHostOutput')
+      @system_profiler_no_devices = '<plist version="1.0"><array><dict><key>_dataType</key><string>SPUSBDataType</string><key>_items</key><array/></dict></array></plist>'
 
       FastlaneCore::Simulator.clear_cache
     end
@@ -305,13 +307,13 @@ describe FastlaneCore do
       )
     end
 
-    it "properly parses system_profiler and instruments output and generates Device objects for iOS" do
+    it "properly parses system_profiler and xctrace output and generates Device objects for iOS" do
       response = +"response"
       expect(response).to receive(:read).and_return(@system_profiler_output)
       expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
 
-      expect(response).to receive(:read).and_return(@instruments_output)
-      expect(Open3).to receive(:popen3).with("instruments -s devices").and_yield(nil, response, nil, nil)
+      expect(response).to receive(:read).and_return(@xctrace_output)
+      expect(Open3).to receive(:popen3).with("xcrun xctrace list devices").and_yield(nil, response, nil, nil)
 
       devices = FastlaneCore::DeviceManager.connected_devices('iOS')
       expect(devices.count).to eq(2)
@@ -335,9 +337,27 @@ describe FastlaneCore do
       response = +"response"
       expect(response).to receive(:read).and_return(@system_profiler_output_items_without_items)
       expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
+      host_response = +"host_response"
+      expect(host_response).to receive(:read).and_return(@system_profiler_no_devices)
+      expect(Open3).to receive(:popen3).with("system_profiler SPUSBHostDataType -xml").and_yield(nil, host_response, nil, nil)
 
       devices = FastlaneCore::DeviceManager.connected_devices('iOS')
       expect(devices).to be_empty
+    end
+
+    it "finds devices in SPUSBHostDataType when SPUSBDataType lists none" do
+      response = +"response"
+      expect(response).to receive(:read).and_return(@system_profiler_no_devices)
+      expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
+      host_response = +"host_response"
+      expect(host_response).to receive(:read).and_return(@system_profiler_usb_host_output)
+      expect(Open3).to receive(:popen3).with("system_profiler SPUSBHostDataType -xml").and_yield(nil, host_response, nil, nil)
+      devices_response = +"devices_response"
+      expect(devices_response).to receive(:read).and_return("Example iPad (26.7.3) (00008103-000A1B2C3D4E5F60)\n")
+      expect(Open3).to receive(:popen3).with("xcrun xctrace list devices").and_yield(nil, devices_response, nil, nil)
+
+      devices = FastlaneCore::DeviceManager.connected_devices('iOS')
+      expect(devices.map(&:udid)).to eq(["00008103-000A1B2C3D4E5F60"])
     end
 
     it "properly finds devices in system_profiler output when connected via USB hubs" do
@@ -345,8 +365,8 @@ describe FastlaneCore do
       expect(response).to receive(:read).and_return(@system_profiler_output_usb_hub)
       expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
 
-      expect(response).to receive(:read).and_return(@instruments_output)
-      expect(Open3).to receive(:popen3).with("instruments -s devices").and_yield(nil, response, nil, nil)
+      expect(response).to receive(:read).and_return(@xctrace_output)
+      expect(Open3).to receive(:popen3).with("xcrun xctrace list devices").and_yield(nil, response, nil, nil)
 
       devices = FastlaneCore::DeviceManager.connected_devices('iOS')
       expect(devices.count).to eq(1)
@@ -358,13 +378,13 @@ describe FastlaneCore do
       )
     end
 
-    it "properly parses system_profiler and instruments output and generates Device objects for tvOS" do
+    it "properly parses system_profiler and xctrace output and generates Device objects for tvOS" do
       response = +"response"
       expect(response).to receive(:read).and_return(@system_profiler_output)
       expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
 
-      expect(response).to receive(:read).and_return(@instruments_output)
-      expect(Open3).to receive(:popen3).with("instruments -s devices").and_yield(nil, response, nil, nil)
+      expect(response).to receive(:read).and_return(@xctrace_output)
+      expect(Open3).to receive(:popen3).with("xcrun xctrace list devices").and_yield(nil, response, nil, nil)
 
       devices = FastlaneCore::DeviceManager.connected_devices('tvOS')
       expect(devices.count).to eq(1)
@@ -382,8 +402,8 @@ describe FastlaneCore do
       expect(response).to receive(:read).and_return(@system_profiler_output)
       expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
 
-      expect(response).to receive(:read).and_return(@instruments_output)
-      expect(Open3).to receive(:popen3).with("instruments -s devices").and_yield(nil, response, nil, nil)
+      expect(response).to receive(:read).and_return(@xctrace_output)
+      expect(Open3).to receive(:popen3).with("xcrun xctrace list devices").and_yield(nil, response, nil, nil)
 
       expect(response).to receive(:read).and_return(@simctl_output)
       expect(Open3).to receive(:popen3).with("xcrun simctl list devices").and_yield(nil, response, nil, nil)
@@ -434,8 +454,8 @@ describe FastlaneCore do
       expect(response).to receive(:read).and_return(@system_profiler_output)
       expect(Open3).to receive(:popen3).with("system_profiler SPUSBDataType -xml").and_yield(nil, response, nil, nil)
 
-      expect(response).to receive(:read).and_return(@instruments_output)
-      expect(Open3).to receive(:popen3).with("instruments -s devices").and_yield(nil, response, nil, nil)
+      expect(response).to receive(:read).and_return(@xctrace_output)
+      expect(Open3).to receive(:popen3).with("xcrun xctrace list devices").and_yield(nil, response, nil, nil)
 
       expect(response).to receive(:read).and_return(@simctl_output)
       expect(Open3).to receive(:popen3).with("xcrun simctl list devices").and_yield(nil, response, nil, nil)
@@ -465,6 +485,23 @@ describe FastlaneCore do
       expect(FastlaneCore::DeviceManager.runtime_build_os_versions['21A328']).to eq('17.0')
       expect(FastlaneCore::DeviceManager.runtime_build_os_versions['21A342']).to eq('17.0.1')
       expect(FastlaneCore::DeviceManager.runtime_build_os_versions['21R355']).to eq('10.0')
+    end
+
+    describe "#latest_simulator_version_for_device" do
+      before do
+        allow(FastlaneCore::DeviceManager).to receive(:simulators).and_return([
+                                                                                FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", os_type: "iOS", os_version: "26.2", is_simulator: true),
+                                                                                FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", os_type: "iOS", os_version: "26.10", is_simulator: true)
+                                                                              ])
+      end
+
+      it "returns the newest version of the device's simulators" do
+        expect(FastlaneCore::DeviceManager.latest_simulator_version_for_device("iPhone 17")).to eq("26.10")
+      end
+
+      it "returns nil for a device without a simulator" do
+        expect(FastlaneCore::DeviceManager.latest_simulator_version_for_device("Mac")).to be_nil
+      end
     end
 
     describe FastlaneCore::DeviceManager::Device do

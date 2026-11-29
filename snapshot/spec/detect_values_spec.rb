@@ -59,9 +59,27 @@ describe Snapshot do
             project: "./snapshot/example/Example.xcodeproj",
             scheme: "ExampleMacOSUITests"
         }
-        mock_project = instance_double(FastlaneCore::Project, mac?: true, path: "./snapshot/example/Example.xcodeproj", select_scheme: nil)
+        # Picking the default devices first checks that build settings may be read
+        mock_project = instance_double(FastlaneCore::Project, mac?: true, ios?: false, path: "./snapshot/example/Example.xcodeproj", select_scheme: nil, verify_xcodebuild_settings_lookup_allowed!: nil)
         allow(FastlaneCore::Project).to receive(:new).and_return(mock_project)
         allow(FastlaneCore::Project).to receive(:detect_projects)
+        expect(FastlaneCore::UI).not_to receive(:important).with(/SUPPORTED_PLATFORMS/)
+
+        Snapshot.config = FastlaneCore::Configuration.create(Snapshot::Options.available_options, options)
+
+        expect(Snapshot.config[:devices]).to eq(["Mac"])
+      end
+
+      it "says why it picked the Mac when the scheme also supports iOS", requires_xcodebuild: true do
+        options = {
+            project: "./snapshot/example/Example.xcodeproj",
+            scheme: "ExampleMacOSUITests"
+        }
+        mock_project = instance_double(FastlaneCore::Project, mac?: true, ios?: true, path: "./snapshot/example/Example.xcodeproj", select_scheme: nil, verify_xcodebuild_settings_lookup_allowed!: nil)
+        allow(FastlaneCore::Project).to receive(:new).and_return(mock_project)
+        allow(FastlaneCore::Project).to receive(:detect_projects)
+        allow(FastlaneCore::UI).to receive(:important)
+        expect(FastlaneCore::UI).to receive(:important).with(/SUPPORTED_PLATFORMS include macOS.*Set `devices`/)
 
         Snapshot.config = FastlaneCore::Configuration.create(Snapshot::Options.available_options, options)
 
