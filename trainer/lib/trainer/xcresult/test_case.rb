@@ -40,6 +40,8 @@ module Trainer
       end
 
       def self.from_json(node:)
+        node = merge_devices(node)
+
         # Handle test case arguments
         argument_nodes = Helper.find_json_children(node, 'Arguments')
         argument_nodes = [nil] if argument_nodes.empty?
@@ -74,7 +76,7 @@ module Trainer
           new(
             name: node['name'],
             identifier: node['nodeIdentifier'],
-            duration: parse_duration(node['duration']),
+            duration: extract_duration(node),
             result: node_for_attributes['result'],
             classname: extract_classname(node),
             argument: arg_node&.[]('name'), # Only set if there is an argument
@@ -115,11 +117,30 @@ module Trainer
         @retries&.count || 0
       end
 
-      def total_tests_count
+      # Result of the final attempt (last repetition), or the overall result when there are no retries.
+      # When retry attempts are removed, counts should reflect this final outcome rather than the
+      # aggregate `@result`, which xcresulttool reports as `Failed` even if the test was skipped on retry.
+      def final_result
+        @retries && !@retries.empty? ? @retries.last.result : @result
+      end
+
+      def final_failed?
+        final_result == 'Failed'
+      end
+
+      def final_skipped?
+        final_result == 'Skipped'
+      end
+
+      def total_tests_count(output_remove_retry_attempts: false)
+        return 1 if output_remove_retry_attempts
+
         retries_count > 0 ? retries_count : 1
       end
 
-      def total_failures_count
+      def total_failures_count(output_remove_retry_attempts: false)
+        return final_failed? ? 1 : 0 if output_remove_retry_attempts
+
         if retries_count > 0
           @retries.count(&:failed?)
         elsif failed?
@@ -128,6 +149,33 @@ module Trainer
           0
         end
       end
+
+      # With several run destinations, each device's results are in a `Device` child of the test case.
+      # Read them as children of the test case, with one `Arguments` node per argument across devices.
+      def self.merge_devices(node)
+        devices = Helper.find_json_children(node, 'Device')
+        return node if devices.empty?
+
+        arguments = {}
+        children = (node['children'] - devices)
+        devices.each do |device|
+          occurrences = Hash.new(0)
+          (device['children'] || []).each do |child|
+            next children << child unless child['nodeType'] == 'Arguments'
+
+            key = [child['name'], occurrences[child['name']] += 1]
+            if (merged = arguments[key])
+              merged['children'] += child['children'] || []
+              merged['result'] = 'Failed' if child['result'] == 'Failed'
+            else
+              arguments[key] = child.merge('children' => child['children'] || [])
+              children << arguments[key]
+            end
+          end
+        end
+        node.merge('children' => children)
+      end
+      private_class_method :merge_devices
 
       def self.extract_classname(node)
         return nil if node['nodeIdentifier'].nil?

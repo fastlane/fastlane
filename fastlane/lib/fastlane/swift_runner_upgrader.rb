@@ -162,6 +162,8 @@ module Fastlane
 
         group_name = group.name.downcase
         manifest_group_filenames = inverted_hash[group_name]
+        # a group of the user, not one from the manifest
+        next if manifest_group_filenames.nil?
 
         # compare the current group files to what the manifest says should minimally be there
         manifest_group_filenames.each do |filename|
@@ -224,7 +226,7 @@ module Fastlane
       # Proceed to upgrade
       self.fastlane_runner_target.build_configurations.each { |config|
         config.build_settings["CODE_SIGN_IDENTITY"] = "-"
-        config.build_settings["MACOSX_DEPLOYMENT_TARGET"] = "10.12"
+        config.build_settings["MACOSX_DEPLOYMENT_TARGET"] = "14.6"
       }
       target_project.save
     end
