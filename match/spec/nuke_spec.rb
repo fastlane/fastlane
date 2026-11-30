@@ -187,6 +187,44 @@ describe Match do
       end
     end
 
+    describe "confirmation prompt" do
+      before do
+        allow(Match::Storage).to receive(:from_params).and_return(double("storage", download: nil, working_directory: "/tmp", clear_changes: nil))
+        allow(Match::Encryption).to receive(:for_storage_mode).and_return(nil)
+        allow(UI).to receive(:error)
+        allow(UI).to receive(:confirm).and_return(false)
+      end
+
+      def run_until_declined(**values)
+        params = FastlaneCore::Configuration.create(Match::Options.available_options, {
+          type: "appstore",
+          git_url: "https://github.com/fastlane/fastlane",
+          username: "flapple@something.com"
+        }.merge(values))
+        nuke = Match::Nuke.new
+        allow(nuke).to receive(:prepare_list) do
+          nuke.certs = [double("cert")]
+          nuke.profiles = [double("profile")]
+          nuke.files = []
+        end
+        allow(nuke).to receive(:filter_by_cert)
+        allow(nuke).to receive(:print_tables)
+        expect(nuke).not_to receive(:nuke_it_now!)
+        nuke.run(params, type: params[:type])
+      end
+
+      it "says the certificates are revoked and the profiles deleted on the Apple Developer Portal" do
+        expect(UI).to receive(:error).with("The certificates listed above will be revoked and the provisioning profiles deleted on the Apple Developer Portal,")
+        run_until_declined
+      end
+
+      it "says the profiles are still deleted on the Apple Developer Portal with safe_remove_certs" do
+        expect(UI).to receive(:error).with("The provisioning profiles listed above will be deleted from the Apple Developer Portal and from match storage;")
+        expect(UI).to receive(:error).with("the certificates will be removed from match storage without being revoked.")
+        run_until_declined(safe_remove_certs: true)
+      end
+    end
+
     describe "on an Enterprise account" do
       let(:storage) { double("storage", download: nil, working_directory: "/tmp", clear_changes: nil) }
 
