@@ -224,8 +224,13 @@ module Supply
       if rollout > 0 && rollout < 1
         release.status = Supply::ReleaseStatus::IN_PROGRESS
         release.user_fraction = rollout
+      elsif Supply.config[:track_promote_release_status] == Supply::ReleaseStatus::HALTED
+        # Google Play requires a fraction on a halted release: keep the one the release already has on the source track
+        UI.user_error!("Cannot promote the release as '#{Supply::ReleaseStatus::HALTED}' - it has no rollout fraction on track '#{Supply.config[:track]}'") if release.user_fraction.nil?
+        release.status = Supply::ReleaseStatus::HALTED
       else
         release.status = Supply.config[:track_promote_release_status]
+        # user_fraction is only valid for IN_PROGRESS or HALTED status
         release.user_fraction = nil
       end
 
