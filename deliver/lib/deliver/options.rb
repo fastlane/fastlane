@@ -261,6 +261,7 @@ module Deliver
 
         # other app configuration
         *pricing_options,
+        initial_availability_option,
         FastlaneCore::ConfigItem.new(key: :app_rating_config_path,
                                      short_option: "-g",
                                      env_name: "DELIVER_APP_RATING_CONFIG_PATH",
@@ -522,6 +523,19 @@ module Deliver
                                      optional: true,
                                      type: Integer)
       ]
+    end
+
+    def self.initial_availability_option
+      FastlaneCore::ConfigItem.new(key: :initial_availability_territories,
+                                   env_name: "DELIVER_INITIAL_AVAILABILITY_TERRITORIES",
+                                   description: "Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability",
+                                   type: Array,
+                                   optional: true,
+                                   verify_block: proc do |values|
+                                     unless values.kind_of?(Array) && !values.empty? && values.all? { |value| value.kind_of?(String) && value.strip.match?(/\A[A-Z]{3}\z/) }
+                                       UI.user_error!("initial_availability_territories must contain three-letter storefront IDs such as USA")
+                                     end
+                                   end)
     end
 
     def self.pricing_options

@@ -425,6 +425,57 @@ module Spaceship
           tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_id}", params)
         end
 
+        def get_app_availability_v2(app_id:)
+          response = tunes_request_client.raw_request(:get, "#{Version::V1}/apps/#{app_id}/appAvailabilityV2")
+          body = response.body
+          # A fresh app reports a missing availability resource, not a missing app.
+          if response.status == 404 && body.kind_of?(Hash)
+            errors = body["errors"]
+            error = errors.first if errors.kind_of?(Array) && errors.size == 1
+            missing = "There is no resource of type 'appAvailabilities' with id '#{app_id}'"
+            return nil if error.kind_of?(Hash) && error["code"] == "NOT_FOUND" && [missing, "#{missing}."].include?(error["detail"])
+          end
+
+          unless response.status == 200 && body.kind_of?(Hash) && body.key?("data") && !body["errors"] && !body["error"] && body["statusCode"] != "ERROR"
+            raise UnexpectedResponse, "Could not read app availability for #{app_id} (HTTP #{response.status})"
+          end
+          data = body["data"]
+          return nil if data.nil?
+
+          unless data.kind_of?(Hash) && data["type"] == "appAvailabilities" && data["id"].kind_of?(String) && !data["id"].empty?
+            raise UnexpectedResponse, "App Store Connect returned invalid app availability for #{app_id}"
+          end
+          return Models.parse(body)
+        end
+
+        def get_app_territory_availabilities(app_availability_id:)
+          params = tunes_request_client.build_params(includes: "territory", limit: 200)
+          tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_availability_id}/territoryAvailabilities", params)
+        end
+
+        def post_app_availability_v2(app_id:, territories:)
+          included = territories.map do |territory_id, available|
+            {
+              type: "territoryAvailabilities",
+              id: "${#{territory_id}}",
+              attributes: { available: available },
+              relationships: { territory: { data: { type: "territories", id: territory_id } } }
+            }
+          end
+          body = {
+            data: {
+              type: "appAvailabilities",
+              attributes: { availableInNewTerritories: false },
+              relationships: {
+                app: { data: { type: "apps", id: app_id } },
+                territoryAvailabilities: { data: included.map { |entry| entry.slice(:type, :id) } }
+              }
+            },
+            included: included
+          }
+          tunes_request_client.post("#{Version::V2}/appAvailabilities", body, tries: 1)
+        end
+
         #
         # availableTerritories
         #

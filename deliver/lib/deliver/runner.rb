@@ -9,6 +9,7 @@ require 'spaceship'
 require_relative 'html_generator'
 require_relative 'submit_for_review'
 require_relative 'upload_price_tier'
+require_relative 'upload_app_availability'
 require_relative 'upload_metadata'
 require_relative 'upload_app_clip_default_experience_metadata'
 require_relative 'upload_app_clip_default_experience_header_images'
@@ -62,6 +63,7 @@ module Deliver
         return
       end
 
+      availability = UploadAppAvailability.new.prepare(options)
       pricing = UploadPriceTier.new.prepare(options)
 
       verify_version if options[:app_version].to_s.length > 0 && !options[:skip_app_version_update]
@@ -71,6 +73,7 @@ module Deliver
       reject_version_if_possible if options[:reject_if_possible]
 
       upload_metadata(pricing)
+      availability&.call
 
       has_binary = (options[:ipa] || options[:pkg])
       if !options[:skip_binary_upload] && !options[:build_number] && has_binary
