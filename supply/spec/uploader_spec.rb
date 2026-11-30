@@ -235,6 +235,41 @@ describe Supply do
         expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /doesn't have any releases/)
       end
 
+      context 'when promoting an in-progress release as halted' do
+        let(:config) {
+          {
+            release_status: Supply::ReleaseStatus::IN_PROGRESS,
+            track_promote_release_status: Supply::ReleaseStatus::HALTED,
+            track: 'alpha',
+            track_promote_to: 'beta'
+          }
+        }
+        let(:release) { AndroidPublisher::TrackRelease.new(status: Supply::ReleaseStatus::IN_PROGRESS, user_fraction: 0.3, version_codes: ['1']) }
+
+        before do
+          allow(release).to receive(:status).and_call_original
+        end
+
+        it 'keeps the rollout fraction the release has on the source track' do
+          promoted_releases = nil
+          allow(track).to receive(:releases=) { |releases| promoted_releases = releases }
+
+          expect(client).to receive(:update_track).with(config[:track_promote_to], track).once
+          subject
+
+          expect(promoted_releases.size).to eq(1)
+          expect(promoted_releases.first.status).to eq(Supply::ReleaseStatus::HALTED)
+          expect(promoted_releases.first.user_fraction).to eq(0.3)
+        end
+
+        it 'fails with a user error when the release has no rollout fraction' do
+          release.user_fraction = nil
+
+          expect(client).not_to(receive(:update_track))
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /has no rollout fraction/)
+        end
+      end
+
       context 'when :track_promote_force is set' do
         let(:config) {
           {
