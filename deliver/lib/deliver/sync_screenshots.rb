@@ -29,7 +29,9 @@ module Deliver
       end
     end
 
-    def initialize(app:, platform:)
+    # `app` and `platform` select the edit App Store version that `sync` uploads to.
+    # `sync_localizations` takes the localizations directly and needs neither.
+    def initialize(app: nil, platform: nil)
       @app = app
       @platform = platform
     end
@@ -41,12 +43,9 @@ module Deliver
     end
 
     def sync(screenshots)
-      UI.important('This is currently a beta feature in fastlane. This may cause some errors on your environment.')
+      raise ArgumentError, "SyncScreenshots#sync needs the app: and platform: of the App Store version (use #sync_localizations without them)" if @app.nil? || @platform.nil?
 
-      unless FastlaneCore::Feature.enabled?('FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS')
-        UI.user_error!('Please set a value to "FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS" environment variable ' \
-                       'if you acknowledge the risk and try this out.')
-      end
+      ensure_beta_enabled!
 
       UI.important("Will begin uploading snapshots for '#{version.version_string}' on App Store Connect")
 
@@ -54,8 +53,15 @@ module Deliver
       screenshots_per_language = screenshots.group_by(&:language)
       enable_localizations(screenshots_per_language.keys)
 
-      # create iterator
-      localizations = fetch_localizations
+      sync_localizations(fetch_localizations, screenshots)
+
+      UI.important('Screenshots are synced successfully!')
+    end
+
+    # Syncs the screenshots into the given localizations, which must already exist for every
+    # language in `screenshots`. Any localization model that responds to `locale` and
+    # `get_app_screenshot_sets` works (an App Store version or a custom product page version).
+    def sync_localizations(localizations, screenshots)
       iterator = Deliver::AppScreenshotIterator.new(localizations)
 
       # sync local screenshots with remote settings by deleting and uploading
@@ -64,18 +70,25 @@ module Deliver
 
       # ensure screenshots within screenshot sets are sorted in right order
       sort_screenshots(iterator)
+    end
 
-      UI.important('Screenshots are synced successfully!')
+    def ensure_beta_enabled!
+      UI.important('This is currently a beta feature in fastlane. This may cause some errors on your environment.')
+
+      unless FastlaneCore::Feature.enabled?('FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS')
+        UI.user_error!('Please set a value to "FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS" environment variable ' \
+                       'if you acknowledge the risk and try this out.')
+      end
     end
 
     def enable_localizations(locales)
       localizations = fetch_localizations
       locales_to_enable = locales - localizations.map(&:locale)
-      Helper.show_loading_indicator("Activating localizations for #{locales_to_enable.join(', ')}...")
-      locales_to_enable.each do |locale|
-        version.create_app_store_version_localization(attributes: { locale: locale })
+      Helper.with_loading_indicator("Activating localizations for #{locales_to_enable.join(', ')}...") do
+        locales_to_enable.each do |locale|
+          version.create_app_store_version_localization(attributes: { locale: locale })
+        end
       end
-      Helper.hide_loading_indicator
     end
 
     def replace_screenshots(iterator, screenshots, retries = 3)
@@ -127,35 +140,34 @@ module Deliver
 
     def wait_for_complete(iterator)
       retry_count = 0
-      Helper.show_loading_indicator("Waiting for all the screenshots processed...")
-      loop do
-        failing_screenshots = []
-        state_counts = iterator.each_app_screenshot.map { |_, _, app_screenshot| app_screenshot }.each_with_object({}) do |app_screenshot, hash|
-          state = app_screenshot.asset_delivery_state['state']
-          hash[state] ||= 0
-          hash[state] += 1
-          failing_screenshots << app_screenshot if app_screenshot.error?
+      Helper.with_loading_indicator("Waiting for all the screenshots processed...") do
+        loop do
+          failing_screenshots = []
+          state_counts = iterator.each_app_screenshot.map { |_, _, app_screenshot| app_screenshot }.each_with_object({}) do |app_screenshot, hash|
+            state = app_screenshot.asset_delivery_state['state']
+            hash[state] ||= 0
+            hash[state] += 1
+            failing_screenshots << app_screenshot if app_screenshot.error?
+          end
+
+          result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
+          return result unless result.processing?
+
+          # sleep with exponential backoff
+          interval = 5 + (2**retry_count)
+          UI.message("There are still incomplete screenshots. Will check the states again in #{interval} secs - #{state_counts}")
+          sleep(interval)
+          retry_count += 1
         end
-
-        result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
-        return result unless result.processing?
-
-        # sleep with exponential backoff
-        interval = 5 + (2**retry_count)
-        UI.message("There are still incomplete screenshots. Will check the states again in #{interval} secs - #{state_counts}")
-        sleep(interval)
-        retry_count += 1
       end
-    ensure
-      Helper.hide_loading_indicator
     end
 
     def sort_screenshots(iterator)
-      Helper.show_loading_indicator("Sorting screenshots uploaded...")
-      sort_worker = create_sort_worker
-      sort_worker.batch_enqueue(iterator.each_app_screenshot_set.to_a.map { |_, set| set })
-      sort_worker.start
-      Helper.hide_loading_indicator
+      Helper.with_loading_indicator("Sorting screenshots uploaded...") do
+        sort_worker = create_sort_worker
+        sort_worker.batch_enqueue(iterator.each_app_screenshot_set.to_a.map { |_, set| set })
+        sort_worker.start
+      end
     end
 
     private

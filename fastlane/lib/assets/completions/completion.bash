@@ -5,6 +5,7 @@ _fastlane_complete() {
   local word="${COMP_WORDS[COMP_CWORD]}"
   local completions=""
   local file
+  local completion
 
   # look for Fastfile either in this directory or fastlane/ then grab the lane names
   if [[ -e "Fastfile" ]]; then
@@ -21,6 +22,7 @@ _fastlane_complete() {
   completions="$(sed -En 's/^[ 	]*lane +:([^ 	]+).*$/\1/p' "$file")"
   completions="$completions update_fastlane"
 
-  COMPREPLY=( $(compgen -W "$completions" -- "$word") )
+  # mapfile is bash 4+; macOS ships bash 3.2
+  while IFS= read -r completion; do COMPREPLY+=("$completion"); done < <(compgen -W "$completions" -- "$word")
 }
 

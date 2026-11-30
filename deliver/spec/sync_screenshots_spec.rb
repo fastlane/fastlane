@@ -1,14 +1,10 @@
 require 'deliver/sync_screenshots'
 require 'fakefs/spec_helpers'
-require_relative 'deliver_constants'
 
 describe Deliver::SyncScreenshots do
   describe '#do_replace_screenshots' do
-    include DeliverConstants
 
     subject { described_class.new(app: nil, platform: nil) }
-
-    DisplayType = Spaceship::ConnectAPI::AppScreenshotSet::DisplayType
 
     before do
       # To emulate checksum calculation, return the given path as a checksum
@@ -16,16 +12,16 @@ describe Deliver::SyncScreenshots do
     end
 
     let(:en_US) { mock_app_store_version_localization }
-    let(:app_screenshot_set_55) { mock_app_screenshot_set(display_type: DisplayType::APP_IPHONE_55) }
-    let(:app_screenshot_set_65) { mock_app_screenshot_set(display_type: DisplayType::APP_IPHONE_65) }
+    let(:app_screenshot_set_55) { mock_app_screenshot_set(display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55) }
+    let(:app_screenshot_set_65) { mock_app_screenshot_set(display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65) }
 
     context 'ASC has nothing and going to add screenshots' do
       let(:screenshots) do
         [
-          mock_screenshot(path: '5.5_1.jpg', screen_size: ScreenSize::IOS_55),
-          mock_screenshot(path: '5.5_2.jpg', screen_size: ScreenSize::IOS_55),
-          mock_screenshot(path: '6.5_1.jpg', screen_size: ScreenSize::IOS_65),
-          mock_screenshot(path: '6.5_2.jpg', screen_size: ScreenSize::IOS_65)
+          mock_screenshot(path: '5.5_1.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55),
+          mock_screenshot(path: '5.5_2.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55),
+          mock_screenshot(path: '6.5_1.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65),
+          mock_screenshot(path: '6.5_2.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65)
         ]
       end
 
@@ -55,10 +51,10 @@ describe Deliver::SyncScreenshots do
     context 'ASC has a screenshot on each screenshot set and going to add another screenshot' do
       let(:screenshots) do
         [
-          mock_screenshot(path: '5.5_1.jpg', screen_size: ScreenSize::IOS_55),
-          mock_screenshot(path: '5.5_2.jpg', screen_size: ScreenSize::IOS_55),
-          mock_screenshot(path: '6.5_1.jpg', screen_size: ScreenSize::IOS_65),
-          mock_screenshot(path: '6.5_2.jpg', screen_size: ScreenSize::IOS_65)
+          mock_screenshot(path: '5.5_1.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55),
+          mock_screenshot(path: '5.5_2.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55),
+          mock_screenshot(path: '6.5_1.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65),
+          mock_screenshot(path: '6.5_2.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65)
         ]
       end
 
@@ -128,10 +124,10 @@ describe Deliver::SyncScreenshots do
 
       let(:screenshots) do
         [
-          mock_screenshot(path: '5.5_1.jpg', screen_size: ScreenSize::IOS_55),
-          mock_screenshot(path: '5.5_2_improved.jpg', screen_size: ScreenSize::IOS_55),
-          mock_screenshot(path: '6.5_1.jpg', screen_size: ScreenSize::IOS_65),
-          mock_screenshot(path: '6.5_2_improved.jpg', screen_size: ScreenSize::IOS_65)
+          mock_screenshot(path: '5.5_1.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55),
+          mock_screenshot(path: '5.5_2_improved.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55),
+          mock_screenshot(path: '6.5_1.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65),
+          mock_screenshot(path: '6.5_2_improved.jpg', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_65)
         ]
       end
 
@@ -196,12 +192,12 @@ describe Deliver::SyncScreenshots do
       screenshot
     end
 
-    def mock_screenshot(path: '/path/to/screenshot', language: 'en-US', screen_size: Deliver::AppScreenshot::ScreenSize::IOS_55)
+    def mock_screenshot(path: '/path/to/screenshot', language: 'en-US', display_type: Deliver::AppScreenshot::DisplayType::APP_IPHONE_55)
       screenshot = double(
         'Deliver::AppScreenshot',
         path: path,
         language: language,
-        device_type: screen_size
+        display_type: display_type
       )
       allow(screenshot).to receive(:kind_of?).with(Deliver::AppScreenshot).and_return(true)
       screenshot
@@ -223,6 +219,30 @@ describe Deliver::SyncScreenshots do
       )
       allow(app_screenshot_set).to receive(:kind_of?).with(Spaceship::ConnectAPI::AppScreenshotSet).and_return(true)
       app_screenshot_set
+    end
+  end
+
+  describe '#sync' do
+    it 'raises an ArgumentError without an app and a platform' do
+      expect(FastlaneCore::Feature).not_to receive(:enabled?)
+      expect { described_class.new.sync([]) }.to raise_error(ArgumentError, /app: and platform:/)
+      expect { described_class.new(app: double('app')).sync([]) }.to raise_error(ArgumentError, /app: and platform:/)
+    end
+  end
+
+  describe '#sync_localizations' do
+    subject { described_class.new }
+
+    it 'replaces and sorts the screenshots of the given localizations without an app version' do
+      localizations = [double('localization', locale: 'en-US')]
+      screenshots = [double('Deliver::AppScreenshot', language: 'en-US')]
+      iterator = double('Deliver::AppScreenshotIterator')
+      expect(Deliver::AppScreenshotIterator).to receive(:new).with(localizations).and_return(iterator)
+      expect(subject).to receive(:replace_screenshots).with(iterator, screenshots)
+      expect(subject).to receive(:sort_screenshots).with(iterator)
+      expect(subject).not_to receive(:version)
+
+      subject.sync_localizations(localizations, screenshots)
     end
   end
 end

@@ -367,9 +367,9 @@ module Spaceship
         # appPreviewSets
         #
 
-        def get_app_preview_sets(filter: {}, includes: nil, limit: nil, sort: nil)
+        def get_app_preview_sets(app_store_version_localization_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
           params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
-          tunes_request_client.get("#{Version::V1}/appPreviewSets", params)
+          tunes_request_client.get("#{Version::V1}/appStoreVersionLocalizations/#{app_store_version_localization_id}/appPreviewSets", params)
         end
 
         def get_app_preview_set(app_preview_set_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
@@ -417,6 +417,15 @@ module Spaceship
         end
 
         #
+        # appAvailabilities
+        #
+
+        def get_app_availabilities(app_id: nil, filter: nil, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: nil, includes: includes, limit: limit, sort: nil)
+          tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_id}", params)
+        end
+
+        #
         # availableTerritories
         #
 
@@ -442,9 +451,47 @@ module Spaceship
         #
         # appPricePoints
         #
-        def get_app_price_points(filter: {}, includes: nil, limit: nil, sort: nil)
+        def get_app_price_points(app_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
           params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
-          tunes_request_client.get("#{Version::V1}/appPricePoints", params)
+          path = app_id ? "#{Version::V1}/apps/#{app_id}/appPricePoints" : "#{Version::V1}/appPricePoints"
+          tunes_request_client.get(path, params)
+        end
+
+        #
+        # appPriceSchedules
+        #
+
+        def get_app_price_schedule(app_id:, includes: nil)
+          params = tunes_request_client.build_params(includes: includes)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/appPriceSchedule", params)
+        end
+
+        def get_app_price_schedule_manual_prices(app_price_schedule_id:, filter: {}, includes: nil, limit: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit)
+          tunes_request_client.get("#{Version::V1}/appPriceSchedules/#{app_price_schedule_id}/manualPrices", params)
+        end
+
+        def post_app_price_schedule(app_id:, base_territory_id:, price_point_id:, preserved_price_ids: [])
+          new_price = {
+            type: "appPrices",
+            id: "${new-price}",
+            attributes: { startDate: nil, endDate: nil },
+            relationships: { appPricePoint: { data: { type: "appPricePoints", id: price_point_id } } }
+          }
+          prices = preserved_price_ids.map { |id| { type: "appPrices", id: id } }
+          prices << { type: "appPrices", id: new_price[:id] }
+          body = {
+            data: {
+              type: "appPriceSchedules",
+              relationships: {
+                app: { data: { type: "apps", id: app_id } },
+                baseTerritory: { data: { type: "territories", id: base_territory_id } },
+                manualPrices: { data: prices }
+              }
+            },
+            included: [new_price]
+          }
+          tunes_request_client.post("#{Version::V1}/appPriceSchedules", body, tries: 1)
         end
 
         #
@@ -586,6 +633,86 @@ module Spaceship
         end
 
         #
+        # Custom Product Pages
+        #
+
+        def get_app_custom_product_pages(app_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/appCustomProductPages", params)
+        end
+
+        def get_app_custom_product_page(app_custom_product_page_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPages/#{app_custom_product_page_id}", params)
+        end
+
+        # AppCustomProductPageVersions
+        def get_app_custom_product_page_versions(app_custom_product_page_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPages/#{app_custom_product_page_id}/appCustomProductPageVersions", params)
+        end
+
+        def get_app_custom_product_page_version(app_custom_product_page_version_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageVersions/#{app_custom_product_page_version_id}", params)
+        end
+
+        # AppCustomProductPageLocalizations (under Versions)
+        def get_app_custom_product_page_version_localizations(app_custom_product_page_version_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageVersions/#{app_custom_product_page_version_id}/appCustomProductPageLocalizations", params)
+        end
+
+        def post_app_custom_product_page_version_localization(app_custom_product_page_version_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appCustomProductPageLocalizations",
+              attributes: attributes,
+              relationships: {
+                appCustomProductPageVersion: {
+                  data: {
+                    type: "appCustomProductPageVersions",
+                    id: app_custom_product_page_version_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appCustomProductPageLocalizations", body)
+        end
+
+        def get_app_custom_product_page_localization(app_custom_product_page_localization_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageLocalizations/#{app_custom_product_page_localization_id}", params)
+        end
+
+        # App Screenshot Sets for Custom Product Page Localizations
+        def get_app_custom_product_page_localization_app_screenshot_sets(app_custom_product_page_localization_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageLocalizations/#{app_custom_product_page_localization_id}/appScreenshotSets", params)
+        end
+
+        def post_app_custom_product_page_localization_app_screenshot_set(app_custom_product_page_localization_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appScreenshotSets",
+              attributes: attributes,
+              relationships: {
+                appCustomProductPageLocalization: {
+                  data: {
+                    type: "appCustomProductPageLocalizations",
+                    id: app_custom_product_page_localization_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appScreenshotSets", body)
+        end
+
+        #
         # appInfos
         #
 
@@ -708,9 +835,9 @@ module Spaceship
               type: "appInfoLocalizations",
               attributes: attributes,
               relationships: {
-                appStoreVersion: {
+                appInfo: {
                   data: {
-                    type: "appStoreVersions",
+                    type: "appInfos",
                     id: app_info_id
                   }
                 }
@@ -731,6 +858,11 @@ module Spaceship
           }
 
           tunes_request_client.patch("#{Version::V1}/appInfoLocalizations/#{app_info_localization_id}", body)
+        end
+
+        def delete_app_info_localization(app_info_localization_id: nil)
+          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
+          tunes_request_client.delete("#{Version::V1}/appInfoLocalizations/#{app_info_localization_id}", params)
         end
 
         #
@@ -771,6 +903,41 @@ module Spaceship
           }
 
           tunes_request_client.patch("#{Version::V1}/appStoreReviewDetails/#{app_store_review_detail_id}", body)
+        end
+
+        #
+        # appClipAppStoreReviewDetails
+        #
+
+        def post_app_clip_app_store_review_detail(app_clip_default_experience_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appClipAppStoreReviewDetails",
+              attributes: attributes,
+              relationships: {
+                appClipDefaultExperience: {
+                  data: {
+                    type: "appClipDefaultExperiences",
+                    id: app_clip_default_experience_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appClipAppStoreReviewDetails", body)
+        end
+
+        def patch_app_clip_app_store_review_detail(app_clip_app_store_review_detail_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appClipAppStoreReviewDetails",
+              id: app_clip_app_store_review_detail_id,
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/appClipAppStoreReviewDetails/#{app_clip_app_store_review_detail_id}", body)
         end
 
         #
@@ -970,6 +1137,51 @@ module Spaceship
         end
 
         #
+        # routingAppCoverages
+        #
+
+        def get_routing_app_coverage(app_store_version_id: nil)
+          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
+          tunes_request_client.get("#{Version::V1}/appStoreVersions/#{app_store_version_id}/routingAppCoverage", params)
+        end
+
+        def post_routing_app_coverage(app_store_version_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "routingAppCoverages",
+              attributes: attributes,
+              relationships: {
+                appStoreVersion: {
+                  data: {
+                    type: "appStoreVersions",
+                    id: app_store_version_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/routingAppCoverages", body)
+        end
+
+        def patch_routing_app_coverage(routing_app_coverage_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "routingAppCoverages",
+              id: routing_app_coverage_id,
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/routingAppCoverages/#{routing_app_coverage_id}", body)
+        end
+
+        def delete_routing_app_coverage(routing_app_coverage_id: nil)
+          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
+          tunes_request_client.delete("#{Version::V1}/routingAppCoverages/#{routing_app_coverage_id}", params)
+        end
+
+        #
         # appStoreVersionSubmissions
         #
 
@@ -1020,7 +1232,9 @@ module Spaceship
               }
           }
 
-          tunes_request_client.post("#{Version::V1}/appStoreVersionReleaseRequests", body)
+          # App Store Connect can return a 500/504 after it has accepted the release request. A retry is then
+          # rejected because the version is already being released, so leave it to the caller to check the version state
+          tunes_request_client.post("#{Version::V1}/appStoreVersionReleaseRequests", body, tries: 1)
         end
 
         #
@@ -1092,51 +1306,6 @@ module Spaceship
         def delete_custom_app_organization(custom_app_organization_id: nil)
           params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
           tunes_request_client.delete("#{Version::V1}/customAppOrganizations/#{custom_app_organization_id}", params)
-        end
-
-        #
-        # idfaDeclarations
-        #
-
-        def get_idfa_declaration(app_store_version_id: nil)
-          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
-          tunes_request_client.get("#{Version::V1}/appStoreVersions/#{app_store_version_id}/idfaDeclaration", params)
-        end
-
-        def post_idfa_declaration(app_store_version_id: nil, attributes: nil)
-          body = {
-            data: {
-              type: "idfaDeclarations",
-              attributes: attributes,
-              relationships: {
-                appStoreVersion: {
-                  data: {
-                    type: "appStoreVersions",
-                    id: app_store_version_id
-                  }
-                }
-              }
-            }
-          }
-
-          tunes_request_client.post("#{Version::V1}/idfaDeclarations", body)
-        end
-
-        def patch_idfa_declaration(idfa_declaration_id: nil, attributes: nil)
-          body = {
-            data: {
-              type: "idfaDeclarations",
-              id: idfa_declaration_id,
-              attributes: attributes
-            }
-          }
-
-          tunes_request_client.patch("#{Version::V1}/idfaDeclarations/#{idfa_declaration_id}", body)
-        end
-
-        def delete_idfa_declaration(idfa_declaration_id: nil)
-          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
-          tunes_request_client.delete("#{Version::V1}/idfaDeclarations/#{idfa_declaration_id}", params)
         end
 
         #
@@ -1252,7 +1421,7 @@ module Spaceship
         #
 
         def get_territories(filter: {}, includes: nil, limit: nil, sort: nil)
-          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
           tunes_request_client.get("#{Version::V1}/territories", params)
         end
 
@@ -1277,6 +1446,300 @@ module Spaceship
         def get_review_rejection(filter: {}, includes: nil)
           params = tunes_request_client.build_params(filter: filter, includes: includes)
           tunes_request_client.get("#{Version::V1}/reviewRejections", params)
+        end
+
+        #
+        # webhooks
+        #
+
+        def get_webhooks(app_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/webhooks", params)
+        end
+
+        def post_webhook(app_id:, enabled:, event_types:, name:, secret:, url:)
+          body = {
+            data: {
+              type: "webhooks",
+              attributes: {
+                enabled: enabled,
+                eventTypes: event_types,
+                name: name,
+                secret: secret,
+                url: url
+              },
+              relationships: {
+                app: {
+                  data: {
+                    id: app_id,
+                    type: "apps"
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/webhooks", body)
+        end
+
+        def delete_webhook(webhook_id:)
+          tunes_request_client.delete("#{Version::V1}/webhooks/#{webhook_id}")
+        end
+
+        #
+        # appClips
+        #
+
+        def get_app_clips(app_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/appClips", params)
+        end
+
+        #
+        # appClipDefaultExperiences
+        #
+
+        def get_app_clip_default_experience(app_clip_default_experience_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appClipDefaultExperiences/#{app_clip_default_experience_id}", params)
+        end
+
+        def get_app_clip_default_experience_localizations(app_clip_default_experience_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appClipDefaultExperiences/#{app_clip_default_experience_id}/appClipDefaultExperienceLocalizations", params)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/create_a_default_app_clip_experience
+        def post_app_clip_default_experience(app_clip_id: nil, app_store_version_id: nil, attributes:, template_default_experience_id: nil)
+          body = {
+            data: {
+              type: "appClipDefaultExperiences",
+              relationships: {
+                appClip: {
+                  data: {
+                    type: 'appClips',
+                    id: app_clip_id
+                  }
+                },
+                releaseWithAppStoreVersion: {
+                  data: {
+                    type: "appStoreVersions",
+                    id: app_store_version_id
+                  }
+                }
+              }
+            }
+          }
+
+          body[:data][:attributes] = attributes unless attributes.nil?
+
+          unless template_default_experience_id.nil?
+            body[:data][:relationships][:appClipDefaultExperienceTemplate] = {
+              data: {
+                id: template_default_experience_id,
+                type: 'appClipDefaultExperiences'
+              }
+            }
+          end
+
+          tunes_request_client.post("#{Version::V1}/appClipDefaultExperiences", body)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/modify_a_default_app_clip_experience
+        def patch_app_clip_default_experience(default_experience_id: nil, attributes: {})
+          body = {
+            data: {
+              id: default_experience_id,
+              type: "appClipDefaultExperiences",
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/appClipDefaultExperiences/#{default_experience_id}", body)
+        end
+
+        #
+        # appClipDefaultExperienceLocalizations
+        #
+
+        def get_app_clip_default_experience_header_image(app_clip_default_experience_localization_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appClipDefaultExperienceLocalizations/#{app_clip_default_experience_localization_id}/relationships/appClipHeaderImage", params)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/create_the_localized_metadata_for_a_default_app_clip_experience
+        def post_app_clip_default_experience_localization(default_experience_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appClipDefaultExperienceLocalizations",
+              attributes: attributes,
+              relationships: {
+                appClipDefaultExperience: {
+                  data: {
+                    type: 'appClipDefaultExperiences',
+                    id: default_experience_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appClipDefaultExperienceLocalizations", body)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/modify_the_localization_for_a_default_app_clip_experience
+        def patch_app_clip_default_experience_localization(app_clip_default_experience_localization_id: nil, attributes: {})
+          body = {
+            data: {
+              id: app_clip_default_experience_localization_id,
+              type: "appClipDefaultExperienceLocalizations",
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/appClipDefaultExperienceLocalizations/#{app_clip_default_experience_localization_id}", body)
+        end
+
+        #
+        # appClipHeaderImages
+        #
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/read_the_app_clip_card_image
+        def get_app_clip_header_image(app_clip_header_image_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appClipHeaderImages/#{app_clip_header_image_id}", params)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/create_an_app_clip_card_image_for_a_default_app_clip_experience
+        def post_app_clip_header_image(app_clip_default_experience_localization_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appClipHeaderImages",
+              attributes: attributes,
+              relationships: {
+                appClipDefaultExperienceLocalization: {
+                  data: {
+                    type: 'appClipDefaultExperienceLocalizations',
+                    id: app_clip_default_experience_localization_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appClipHeaderImages", body)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/modify_an_app_clip_card_image
+        def patch_app_clip_header_image(app_clip_header_image_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appClipHeaderImages",
+              id: app_clip_header_image_id,
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/appClipHeaderImages/#{app_clip_header_image_id}", body)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/delete_a_default_app_clip_experience_image
+        def delete_app_clip_header_image(app_clip_header_image_id: nil)
+          tunes_request_client.delete("#{Version::V1}/appClipHeaderImages/#{app_clip_header_image_id}")
+        end
+
+        #
+        # betaAppClipInvocations
+        #
+
+        def get_build_bundles_beta_app_clip_invocations(build_bundle_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/buildBundles/#{build_bundle_id}/betaAppClipInvocations", params)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/create_an_app_clip_invocation_for_testers_in_testflight
+        def post_beta_app_clip_invocations(build_bundle_id:, attributes:, localized_titles:)
+          included = []
+          included_ids = []
+
+          localized_titles.each do |localized_title|
+            id = "${beta-app-clip-localized-invocation-#{localized_title[:locale]}}"
+            included << {
+              type: 'betaAppClipInvocationLocalizations',
+              id: id,
+              attributes: localized_title
+            }
+            included_ids << id
+          end
+
+          body = {
+            data: {
+              type: "betaAppClipInvocations",
+              # required attribute: url
+              attributes: attributes,
+              relationships: {
+                betaAppClipInvocationLocalizations: {
+                  data: included_ids.map { |id|
+                    {
+                      type: 'betaAppClipInvocationLocalizations',
+                      id: id
+                    }
+                  }
+                },
+                buildBundle: {
+                  data: {
+                    type: 'buildBundles',
+                    id: build_bundle_id,
+                  }
+                }
+              }
+            },
+            included: included
+          }
+
+          tunes_request_client.post("#{Version::V1}/betaAppClipInvocations", body)
+        end
+
+        def delete_beta_app_clip_invocation(beta_app_clip_invocation_id:)
+          tunes_request_client.delete("#{Version::V1}/betaAppClipInvocations/#{beta_app_clip_invocation_id}")
+        end
+
+        #
+        # betaAppClipInvocationLocalizations
+        #
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/create_localized_metadata_for_a_beta_app_clip_invocation
+        def post_beta_app_clip_invocation_localization(beta_app_clip_invocation_id:, attributes:)
+          body = {
+            data: {
+              type: "betaAppClipInvocationLocalizations",
+              # required attributes: locale, title
+              attributes: attributes,
+              relationships: {
+                betaAppClipInvocation: {
+                  data: {
+                    type: 'betaAppClipInvocations',
+                    id: beta_app_clip_invocation_id,
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/betaAppClipInvocationLocalizations", body)
+        end
+
+        # https://developer.apple.com/documentation/appstoreconnectapi/modify_localized_metadata_of_an_app_clip_invocation_for_testers
+        def patch_beta_app_clip_invocation_localization(beta_app_clip_invocation_localization_id:, attributes:)
+          body = {
+            data: {
+              type: "betaAppClipInvocationLocalizations",
+              id: beta_app_clip_invocation_localization_id,
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/betaAppClipInvocationLocalizations/#{beta_app_clip_invocation_localization_id}", body)
         end
       end
     end
