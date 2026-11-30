@@ -141,7 +141,7 @@ module Fastlane
                                      value: self.data[:age_in_days].to_i / 60),
               FastlanePluginRating.new(key: :recently_updated,
                                description: "A commit in the last year (or two) means the plugin is still maintained",
-                                     value: recently_updated_score(self.data[:last_commit])),
+                                     value: (self.data[:github_archived] ? 0 : recently_updated_score(self.data[:last_commit]))),
               FastlanePluginRating.new(key: :archived,
                                description: "An archived repo no longer gets fixes",
                                      value: (self.data[:github_archived] ? -100 : 0)),
@@ -152,8 +152,8 @@ module Fastlane
                                description: "Lots of open issues are not a good sign usually, unless the project is really popular",
                                      value: (self.data[:github_issues].to_i * -1)),
               FastlanePluginRating.new(key: :downloads,
-                               description: "More downloads = more users have been using the plugin for a while",
-                                     value: log_score(self.data[:downloads], 40)),
+                               description: "More downloads = more users, counted from 1,000 since mirrors and CI download every gem",
+                                     value: log_score(self.data[:downloads].to_i / 1000, 40)),
               FastlanePluginRating.new(key: :tests,
                                description: "The more tests a plugin has, the better",
                                      value: [self.data[:tests].to_i * 3, 80].min),
@@ -192,6 +192,8 @@ module Fastlane
 
           # What colors should the overall score be printed in
           def color_to_use
+            return '999999' if self.data[:github_archived]
+
             case self.data[:overall_score]
             when -1000...40
               'ff6666'

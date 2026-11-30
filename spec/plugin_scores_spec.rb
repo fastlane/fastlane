@@ -77,8 +77,11 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
       end
     end
 
-    it "uses the gem's downloads for the downloads rating" do
+    it "counts downloads per 1,000 for the downloads rating" do
       build_score(plugin_hash("downloads" => 999)) do |score|
+        expect(score.data[:ratings][:downloads]).to eq(0)
+      end
+      build_score(plugin_hash("downloads" => 1_000_000)) do |score|
         expect(score.data[:ratings][:downloads]).to eq(120)
       end
     end
@@ -124,9 +127,10 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         end
       end
 
-      it "penalizes a cached archived repo" do
-        build_score(hash, cache: cache_entry(github_archived: true)) do |score|
-          expect(score.data[:ratings][:archived]).to eq(-100)
+      it "penalizes a cached archived repo, without a recency bonus" do
+        build_score(hash, cache: cache_entry(github_archived: true, last_commit: Date.today - 10)) do |score|
+          expect(score.data[:ratings]).to include(archived: -100, recently_updated: 0)
+          expect(score.color_to_use).to eq("999999")
         end
       end
 

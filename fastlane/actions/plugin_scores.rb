@@ -5,7 +5,8 @@ module Fastlane
         require_relative '../../internal/docs/plugin_scores'
         require "erb"
 
-        plugins = fetch_plugins(params[:cache_path]).sort_by { |v| v.data[:overall_score] }.reverse
+        # Archived plugins go last, whatever their score, since they no longer get fixes
+        plugins = fetch_plugins(params[:cache_path]).sort_by { |v| [v.data[:github_archived] ? 0 : 1, v.data[:overall_score]] }.reverse
 
         result = "<!--\nAuto generated, please only modify https://github.com/fastlane/fastlane/blob/master/fastlane/actions/plugin_scores.rb\n-->\n"
         result += "{!docs/includes/setup-fastlane-header.md!}\n"
