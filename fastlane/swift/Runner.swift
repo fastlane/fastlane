@@ -12,13 +12,13 @@ import Foundation
 
 let logger: Logger = .init()
 
-let runner: Runner = .init()
+public let runner: Runner = .init()
 
-func desc(_: String) {
+public func desc(_: String) {
     // no-op, this is handled in fastlane/lane_list.rb
 }
 
-class Runner {
+public class Runner {
     private var thread: Thread!
     private var socketClient: SocketClient!
     private let dispatchGroup = DispatchGroup()
@@ -32,6 +32,11 @@ class Runner {
             return OSSPinAtomicDictionary<String, Bool>()
         }
     }()
+
+    /// Runs an action, built-in or custom, on fastlane's Ruby side and returns its return value as a string
+    public func executeCommand(_ command: RubyCommand) -> String {
+        return executeCommand(command as RubyCommandable)
+    }
 
     func executeCommand(_ command: RubyCommandable) -> String {
         dispatchGroup.enter()
