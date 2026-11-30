@@ -143,6 +143,23 @@ describe Screengrab::Runner do
     end
   end
 
+  describe :run_tests do
+    let(:config) { { reinstall_app: true, locales: ['en-US', 'fr-FR'], app_package_name: 'com.example.app', tests_package_name: 'com.example.app.test' } }
+
+    it "enables the clean status bar after each reinstall" do
+      allow(@runner).to receive(:device_api_version).and_return(30)
+      allow(@runner).to receive(:run_tests_for_locale).and_return(0)
+      2.times do
+        expect(@runner).to receive(:uninstall_apks).ordered
+        expect(@runner).to receive(:install_apks).ordered
+        expect(@runner).to receive(:grant_permissions).ordered
+        expect(@runner).to receive(:enable_clean_status_bar).with('serial', 30).ordered
+      end
+
+      @runner.run_tests('dir', 'serial', 'app.apk', 'tests.apk', nil, nil, nil)
+    end
+  end
+
   describe :uninstall_existing do
     let(:device_serial) { 'device_serial' }
     let(:app_package_name) { 'tools.fastlane.dev' }

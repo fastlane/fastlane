@@ -172,6 +172,10 @@ module Snapshot
     def copy_screenshots(language: nil, locale: nil, launch_args: nil)
       raw_output = File.read(xcodebuild_log_path(language: language, locale: locale))
       dir_name = locale || language
+      if TestCommandGenerator.macos?
+        result_bundle = TestCommandGenerator.result_bundle_path(language, locale)
+        Collector.import_screenshots_from_result_bundle(result_bundle) if File.directory?(result_bundle)
+      end
       return Collector.fetch_screenshots(raw_output, dir_name, '', launch_args.first)
     end
 
@@ -201,7 +205,8 @@ module Snapshot
     end
 
     def xcodebuild_log_path(language: nil, locale: nil)
-      name_components = [Snapshot.project.app_name, Snapshot.config[:scheme]]
+      # Without build settings there's no app name, so the log is named after the scheme alone
+      name_components = [Snapshot.project.app_name_if_lookup_allowed, Snapshot.config[:scheme]].compact
 
       if Snapshot.config[:namespace_log_files]
         name_components << launcher_config.devices.join('-') if launcher_config.devices.count >= 1

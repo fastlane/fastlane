@@ -14,6 +14,7 @@ require_relative 'upload_app_clip_default_experience_metadata'
 require_relative 'upload_app_clip_default_experience_header_images'
 require_relative 'upload_screenshots'
 require_relative 'upload_creative_assets'
+require_relative 'upload_custom_product_page_screenshots'
 require_relative 'sync_screenshots'
 require_relative 'sync_app_previews'
 require_relative 'detect_values'
@@ -57,13 +58,20 @@ module Deliver
         return
       end
 
+      if options[:custom_product_page_id]
+        upload_custom_product_page_screenshots
+        return
+      end
+
+      pricing = UploadPriceTier.new.prepare(options)
+
       verify_version if options[:app_version].to_s.length > 0 && !options[:skip_app_version_update]
 
       # Rejecting before upload meta
       # Screenshots cannot be updated or deleted if the app is in the "waiting for review" state
       reject_version_if_possible if options[:reject_if_possible]
 
-      upload_metadata
+      upload_metadata(pricing)
 
       has_binary = (options[:ipa] || options[:pkg])
       if !options[:skip_binary_upload] && !options[:build_number] && has_binary
@@ -144,7 +152,7 @@ module Deliver
     end
 
     # Upload all metadata, screenshots, pricing information, etc. to App Store Connect
-    def upload_metadata
+    def upload_metadata(pricing = UploadPriceTier.new.prepare(options))
       creative_assets = UploadCreativeAssets.new if options[:creative_assets]&.any?
       creative_assets&.check(options)
 
@@ -190,7 +198,17 @@ module Deliver
 
       creative_assets&.upload(options)
 
-      UploadPriceTier.new.upload(options)
+      pricing&.call
+    end
+
+    # Upload screenshots to a custom product page, and nothing else: the metadata, app previews,
+    # price tier and binary belong to the app version, and the page is reviewed on its own
+    def upload_custom_product_page_screenshots
+      UI.important("Uploading screenshots to the Custom Product Page '#{options[:custom_product_page_id]}' only. " \
+                   "Metadata, app previews, the price tier, the binary, precheck and the submission for review are skipped.")
+
+      screenshots = UploadScreenshots.new.collect_screenshots(options)
+      UploadCustomProductPageScreenshots.new.upload(options, screenshots)
     end
 
     # Verify the binary with App Store Connect

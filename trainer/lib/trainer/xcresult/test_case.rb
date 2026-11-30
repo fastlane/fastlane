@@ -40,6 +40,8 @@ module Trainer
       end
 
       def self.from_json(node:)
+        node = merge_devices(node)
+
         # Handle test case arguments
         argument_nodes = Helper.find_json_children(node, 'Arguments')
         argument_nodes = [nil] if argument_nodes.empty?
@@ -147,6 +149,33 @@ module Trainer
           0
         end
       end
+
+      # With several run destinations, each device's results are in a `Device` child of the test case.
+      # Read them as children of the test case, with one `Arguments` node per argument across devices.
+      def self.merge_devices(node)
+        devices = Helper.find_json_children(node, 'Device')
+        return node if devices.empty?
+
+        arguments = {}
+        children = (node['children'] - devices)
+        devices.each do |device|
+          occurrences = Hash.new(0)
+          (device['children'] || []).each do |child|
+            next children << child unless child['nodeType'] == 'Arguments'
+
+            key = [child['name'], occurrences[child['name']] += 1]
+            if (merged = arguments[key])
+              merged['children'] += child['children'] || []
+              merged['result'] = 'Failed' if child['result'] == 'Failed'
+            else
+              arguments[key] = child.merge('children' => child['children'] || [])
+              children << arguments[key]
+            end
+          end
+        end
+        node.merge('children' => children)
+      end
+      private_class_method :merge_devices
 
       def self.extract_classname(node)
         return nil if node['nodeIdentifier'].nil?
