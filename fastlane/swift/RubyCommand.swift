@@ -11,7 +11,7 @@
 import Foundation
 
 public struct RubyCommand: RubyCommandable {
-    public var type: CommandType {
+    var type: CommandType {
         return .action
     }
 
@@ -84,7 +84,7 @@ public struct RubyCommand: RubyCommandable {
     let methodName: String
     let className: String?
     let args: [Argument]
-    public let id: String = UUID().uuidString
+    let id: String = UUID().uuidString
 
     var closure: ((String) -> Void)? {
         let callbacks = args.filter { ($0.type != nil) && $0.type == .stringClosure }
@@ -121,7 +121,7 @@ public struct RubyCommand: RubyCommandable {
         completion()
     }
 
-    public var commandJson: String {
+    var commandJson: String {
         let argsArrayJson = args
             .map { $0.json }
             .filter { $0 != "" }

@@ -10,7 +10,7 @@
 
 import Foundation
 
-public enum CommandType {
+enum CommandType {
     case action
     case control
 
@@ -24,7 +24,7 @@ public enum CommandType {
     }
 }
 
-public protocol RubyCommandable {
+protocol RubyCommandable {
     var type: CommandType { get }
     var commandJson: String { get }
     var id: String { get }

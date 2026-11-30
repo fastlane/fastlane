@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs a lane through the Swift Package Manager runner built from this checkout, in the situations the runner
 # has to handle, and checks which fastlane ran or that the runner stopped. macOS only (lsof, ::1).
-# Usage: fastlane/spec/swift/spm-runner/run.sh   (needs swift, bundle and python3)
+# Usage: fastlane/spec/swift/spm-runner/run.sh   (needs swift, bundle and python3, and the Swift sources
+# generated first with `bundle exec fastlane generate_swift_sources`, as CI does)
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repository=$(cd "$here/../../../.." && pwd)

@@ -33,7 +33,12 @@ public class Runner {
         }
     }()
 
-    public func executeCommand(_ command: RubyCommandable) -> String {
+    /// Runs an action, built-in or custom, on fastlane's Ruby side and returns its return value as a string
+    public func executeCommand(_ command: RubyCommand) -> String {
+        return executeCommand(command as RubyCommandable)
+    }
+
+    func executeCommand(_ command: RubyCommandable) -> String {
         dispatchGroup.enter()
         currentlyExecutingCommand = command
         socketClient.send(rubyCommand: command)
