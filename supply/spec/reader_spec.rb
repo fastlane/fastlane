@@ -30,6 +30,34 @@ describe Supply do
       end
     end
 
+    describe "#track_releases" do
+      let(:reader) { described_class.new }
+      let(:client) { instance_double(Supply::Client) }
+      let(:releases) do
+        [
+          AndroidPublisher::TrackRelease.new(name: "1.0.0", version_codes: [100], status: "inProgress", user_fraction: 0.1),
+          AndroidPublisher::TrackRelease.new(name: "0.9.0", version_codes: nil, status: "draft", user_fraction: nil)
+        ]
+      end
+      let(:track) { AndroidPublisher::Track.new(track: "production", releases: releases) }
+
+      before do
+        allow(reader).to receive(:client).and_return(client)
+        Supply.config = { package_name: "com.example.app", track: "production" }
+      end
+
+      it "maps each release to name, version_codes, status, and user_fraction" do
+        expect(client).to receive(:begin_edit).with(package_name: "com.example.app").ordered
+        expect(client).to receive(:get_edit_track).with("production").and_return(track).ordered
+        expect(client).to receive(:abort_current_edit).ordered
+
+        expect(reader.track_releases).to eq([
+                                              { name: "1.0.0", version_codes: [100], status: "inProgress", user_fraction: 0.1 },
+                                              { name: "0.9.0", version_codes: nil, status: "draft", user_fraction: nil }
+                                            ])
+      end
+    end
+
     describe "#track_release_summaries" do
       let(:reader) { described_class.new }
       let(:client) { instance_double(Supply::Client) }

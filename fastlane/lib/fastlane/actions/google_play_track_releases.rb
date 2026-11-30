@@ -1,6 +1,6 @@
 module Fastlane
   module Actions
-    class GooglePlayTrackRolloutPercentagesAction < Action
+    class GooglePlayTrackReleasesAction < Action
       # Define options that are applicable for this action.
       OPTIONS = [
         :package_name,
@@ -20,8 +20,8 @@ module Fastlane
 
         Supply.config = params
 
-        rollout_percentages = Supply::Reader.new.track_rollout_percentages || []
-        rollout_percentages
+        releases = Supply::Reader.new.track_releases || []
+        releases
       end
 
       #####################################################
@@ -29,7 +29,7 @@ module Fastlane
       #####################################################
 
       def self.description
-        "Retrieves rollout percentages for each release in a Google Play track"
+        "Retrieves release information for each release in a Google Play track"
       end
 
       def self.details
@@ -45,14 +45,10 @@ module Fastlane
         end
       end
 
-      def self.output
-        [
-          ['GOOGLE_PLAY_TRACK_ROLLOUT_PERCENTAGES', 'A hash containing the rollout percentages of releases']
-        ]
-      end
+      def self.output; end
 
       def self.return_value
-        "Hash with release names as keys and rollout percentages as values"
+        "Array of hashes, one per release in the track, each with :name, :version_codes, :status, and :user_fraction"
       end
 
       def self.authors
@@ -65,7 +61,7 @@ module Fastlane
 
       def self.example_code
         [
-          'google_play_track_rollout_percentages(track: "beta")'
+          'google_play_track_releases(track: "beta")'
         ]
       end
 
