@@ -1,0 +1,54 @@
+{
+  "creationTimestamp": "2023-02-02T20:38:44Z",
+  "resultCode": 0,
+  "userLocale": "en_US",
+  "devices": [],
+  "teamAddresses": [],
+  "teams": [
+    {
+      "teamId": "XXXXXXXXXX",
+      "name": "Example Team",
+      "status": "active",
+      "phone": "+1 555 0100",
+      "address": {
+        "city": "Example City",
+        "state": "CA",
+        "country": "United States",
+        "countryCode": "US",
+        "postalCode": "00000",
+        "streetAddress1": "1 Example Street"
+      },
+      "entityType": "c",
+      "paymentPlatform": 1,
+      "agent": {
+        "personId": 1234567890,
+        "firstName": "Jane",
+        "lastName": "Example",
+        "email": "jane@example.com",
+        "developerStatus": "active",
+        "teamMemberId": "YYYYYYYYYY"
+      },
+      "program": {
+        "type": "ad19",
+        "name": "Apple Developer Program",
+        "autoRenew": true,
+        "dateExpires": 1698364799000,
+        "status": "active",
+        "autoRenewPrice": "99&euro;"
+      },
+      "userRoles": [
+        "Admin"
+      ],
+      "teamMemberId": "ZZZZZZZZZZ",
+      "adminCount": 1,
+      "memberCount": 0,
+      "serverCount": 0,
+      "nextDeviceResetDate": 1698364799000,
+      "isFeeWaiverApproved": false,
+      "isMDMVendor": false,
+      "acceptedLatestAgreement": true,
+      "appRenewalEligibility": "eligible"
+    }
+  ],
+  "developers": []
+}
