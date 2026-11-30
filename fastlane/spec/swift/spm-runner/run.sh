@@ -93,4 +93,19 @@ else
   echo "FAIL  a failed lane: exit $status, expected 1"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
 fi
 
+# Custom actions in the project's fastlane/actions, called through the public RubyCommand, runner and parse functions.
+# Last, because the fastlane folder it adds would change what the scenarios above run in.
+mkdir -p "$work/project/fastlane"
+cp -R "$here/actions" "$work/project/fastlane/actions"
+rm -f "$work/marker"
+(cd "$work/project" && env SPM_RUNNER_MARKER="$work/marker" perl -e 'alarm 30; exec @ARGV' "$runner" lane customAction swiftServerPort "$(free_port)" > "$work/run.log" 2>&1)
+status=$?
+expected="hash=hello array=a,b bool=true int=3"
+result=$(cat "$work/marker" 2>/dev/null || echo "no result")
+if [ $status -eq 0 ] && [ "$result" = "$expected" ]; then
+  echo "PASS  custom actions: $result"
+else
+  echo "FAIL  custom actions: exit $status, $result, expected $expected"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
+fi
+
 exit $failures

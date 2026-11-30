@@ -274,12 +274,12 @@ func parseDictionaryHelper(fromString: String, function: String = #function) -> 
   return dictionary
 }
 
-func parseBool(fromString: String, function: String = #function) -> Bool {
+public func parseBool(fromString: String, function: String = #function) -> Bool {
   verbose(message: "parsing a Bool from data: \(fromString), from function: \(function)")
   return NSString(string: fromString.trimmingCharacters(in: .punctuationCharacters)).boolValue
 }
 
-func parseInt(fromString: String, function: String = #function) -> Int {
+public func parseInt(fromString: String, function: String = #function) -> Int {
   verbose(message: "parsing an Int from data: \(fromString), from function: \(function)")
   return NSString(string: fromString.trimmingCharacters(in: .punctuationCharacters)).integerValue
 }
