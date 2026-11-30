@@ -203,7 +203,7 @@ module Supply
         releases = [forced_track_release]
       elsif Supply.config[:version_code].to_s != ""
         releases = releases.select do |release|
-          release.version_codes.include?(version_code)
+          release.version_codes.include?(Supply.config[:version_code].to_s)
         end
       else
         releases = releases.select do |release|
@@ -212,11 +212,7 @@ module Supply
       end
 
       if releases.size == 0
-        if version_code != ""
-          UI.user_error!("Cannot find release with version code '#{version_code}' to promote in track '#{Supply.config[:track]}'")
-        else
-          UI.user_error!("Track '#{Supply.config[:track]}' doesn't have any releases")
-        end
+        UI.user_error!("Track '#{Supply.config[:track]}' doesn't have any releases")
       elsif releases.size > 1
         UI.user_error!("Track '#{Supply.config[:track]}' has more than one release - use :version_code to filter the release to promote")
       end
