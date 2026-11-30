@@ -29,8 +29,9 @@ module Deliver
     private
 
     def create_review_submission(options, app, version, platform)
-      # Can't submit a review if there is already a review in progress
-      if app.get_in_progress_review_submission(platform: platform)
+      # Apple allows one app-version submission alongside an items-only submission.
+      in_progress_submissions = app.get_in_progress_review_submissions(platform: platform)
+      unless in_progress_submissions.all?(&:items_only?)
         UI.user_error!("Cannot submit for review - A review submission is already in progress")
       end
 
