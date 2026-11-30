@@ -55,7 +55,7 @@ module Supply
       (meta.releases || []).map do |release|
         {
           name: release.name,
-          version_codes: release.version_codes,
+          version_codes: release.version_codes&.map(&:to_i),
           status: release.status,
           user_fraction: release.user_fraction
         }

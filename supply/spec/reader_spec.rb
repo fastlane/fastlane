@@ -35,7 +35,7 @@ describe Supply do
       let(:client) { instance_double(Supply::Client) }
       let(:releases) do
         [
-          AndroidPublisher::TrackRelease.new(name: "1.0.0", version_codes: [100], status: "inProgress", user_fraction: 0.1),
+          AndroidPublisher::TrackRelease.new(name: "1.0.0", version_codes: ["100"], status: "inProgress", user_fraction: 0.1),
           AndroidPublisher::TrackRelease.new(name: "0.9.0", version_codes: nil, status: "draft", user_fraction: nil)
         ]
       end
