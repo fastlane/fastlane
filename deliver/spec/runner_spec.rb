@@ -59,6 +59,34 @@ describe Deliver::Runner do
   end
 
   describe :run do
+    context 'with creative assets configured' do
+      before do
+        entry = {
+          locale: 'en-US',
+          path: './fastlane/spec/fixtures/screenshots/screenshot1.png',
+          placement_type: 'PRODUCT_PAGE_HEADER_ASSET',
+          placement_group: 'header-group'
+        }
+        runner.options = FastlaneCore::Configuration.create(
+          Deliver::Options.available_options, creative_assets: [entry], app_version: '1.0.7', reject_if_possible: true
+        )
+        expect(runner).not_to receive(:verify_version)
+        expect(runner).not_to receive(:reject_version_if_possible)
+        expect(runner).not_to receive(:upload_metadata)
+      end
+
+      it 'stops before writes when edit_live is enabled in the environment' do
+        FastlaneSpec::Env.with_env_values('DELIVER_EDIT_LIVE' => 'true') do
+          expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /creative_assets.*editable version/)
+        end
+      end
+
+      it 'stops before writes when use_live_version is enabled in the Deliverfile' do
+        runner.options.config_file_options = { use_live_version: true }
+        expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /creative_assets.*editable version/)
+      end
+    end
+
     it 'allows live metadata updates without creative assets' do
       options[:edit_live] = true
       expect(runner).to receive(:verify_version)
@@ -70,7 +98,7 @@ describe Deliver::Runner do
     end
 
     it 'keeps verify_only limited to binary validation' do
-      options.merge!(verify_only: true, creative_assets: [{ locale: 'en-US' }])
+      options.merge!(verify_only: true, edit_live: true, creative_assets: [{ locale: 'en-US' }])
       expect(runner).to receive(:verify_binary)
       expect(runner).not_to receive(:upload_metadata)
 

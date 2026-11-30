@@ -58,6 +58,10 @@ module Deliver
         return
       end
 
+      if options[:creative_assets]&.any? && (options[:edit_live] || options[:use_live_version])
+        UI.user_error!("'creative_assets' requires an editable version and cannot be used with 'edit_live' or 'use_live_version'.")
+      end
+
       if options[:custom_product_page_id]
         upload_custom_product_page_screenshots
         return
