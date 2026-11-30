@@ -419,13 +419,15 @@ module Deliver
         enabled_languages << lang_folder.basename unless enabled_languages.include?(lang_folder.basename)
       end
 
+      return if options[:skip_metadata] || !enabled_languages.include?("default")
+      UI.message("Detected languages: " + enabled_languages.to_s)
+
       # Locales that exist only on App Store Connect also need the default values.
+      # Query only when "default" is actually in use, so screenshot-only and other
+      # non-default runs do not wait on an App Store Connect fetch and retry.
       app_store_locales.each do |locale|
         enabled_languages << locale unless enabled_languages.include?(locale)
       end
-
-      return unless enabled_languages.include?("default")
-      UI.message("Detected languages: " + enabled_languages.to_s)
 
       (LOCALISED_VERSION_VALUES.keys + LOCALISED_APP_VALUES.keys).each do |key|
         current = options[key]

@@ -773,6 +773,27 @@ describe Deliver::UploadMetadata do
 
         expect(options[:release_notes]['en-US']).to eql('from default')
       end
+
+      it "does not query App Store Connect when default is not used" do
+        allow(Deliver).to receive(:cache).and_return({ app: double('app') })
+        options[:platform] = 'ios'
+        options[:languages] = ['en-US']
+
+        expect(uploader).not_to receive(:app_store_locales)
+        uploader.assign_defaults
+      end
+
+      it "does not query App Store Connect when metadata upload is skipped" do
+        allow(Deliver).to receive(:cache).and_return({ app: double('app') })
+        options[:platform] = 'ios'
+        options[:skip_metadata] = true
+        create_filesystem_language('default')
+        options[:release_notes] = { 'default' => 'from default' }
+
+        expect(uploader).not_to receive(:app_store_locales)
+        uploader.load_from_filesystem
+        uploader.assign_defaults
+      end
     end
 
     context "with localized version values for release notes" do
