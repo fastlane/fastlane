@@ -17,10 +17,10 @@ module Snapshot
         UI.user_error!("No project/workspace found")
       end
 
-      def options(language, locale)
+      def options(language, locale, batch_index: 0)
         config = Snapshot.config
         # On macOS the screenshots come back through the result bundle (see Collector)
-        result_bundle_path = resolve_result_bundle_path(language, locale) if config[:result_bundle] || macos?
+        result_bundle_path = resolve_result_bundle_path(language, locale, batch_index: batch_index) if config[:result_bundle] || macos?
 
         options = []
         options += project_path_array
@@ -103,23 +103,17 @@ module Snapshot
         Array(Snapshot.config[:devices]).first.to_s =~ /^Mac/ ? true : false
       end
 
-      # Where a language's result bundle goes, without the clean-up resolve_result_bundle_path does
-      def result_bundle_path(language, locale)
-        File.join(Snapshot.config[:output_directory], "test_output", locale || language, Snapshot.config[:scheme]) + '.xcresult'
+      # Where a batch's result bundle goes, without the clean-up resolve_result_bundle_path does
+      def result_bundle_path(language, locale, batch_index: 0)
+        bundle_name = Snapshot.config[:scheme]
+        bundle_name += "-batch-#{batch_index + 1}" if batch_index.positive?
+        File.join(Snapshot.config[:output_directory], "test_output", locale || language, bundle_name) + '.xcresult'
       end
 
-      def resolve_result_bundle_path(language, locale)
-        Snapshot.cache[:result_bundle_path] = {}
-        language_key = locale || language
-
-        unless Snapshot.cache[:result_bundle_path][language_key]
-          path = result_bundle_path(language, locale)
-          if File.directory?(path)
-            FileUtils.remove_dir(path)
-          end
-          Snapshot.cache[:result_bundle_path][language_key] = path
-        end
-        return Snapshot.cache[:result_bundle_path][language_key]
+      def resolve_result_bundle_path(language, locale, batch_index: 0)
+        path = result_bundle_path(language, locale, batch_index: batch_index)
+        FileUtils.remove_dir(path) if File.directory?(path)
+        path
       end
 
       def initialize

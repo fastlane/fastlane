@@ -356,6 +356,33 @@ describe Snapshot do
           end
         end
 
+        context "result_bundle" do
+          def result_bundle_path_from(command)
+            command.each do |part|
+              match = part.to_s.match(/\A-resultBundlePath '([^']+)'\z/)
+              return match[1] if match
+            end
+            nil
+          end
+
+          it "uses distinct paths for two batches of one language and keeps the first batch's bundle" do
+            Dir.mktmpdir do |output_directory|
+              configure(options.merge(output_directory: output_directory, result_bundle: true))
+
+              first_command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil, batch_index: 0)
+              first_path = result_bundle_path_from(first_command)
+              FileUtils.mkdir_p(first_path)
+
+              second_command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 6"], language: "en", locale: nil, batch_index: 1)
+              second_path = result_bundle_path_from(second_command)
+
+              expect(first_path).to eq(File.join(output_directory, "test_output", "en", "ExampleUITests.xcresult"))
+              expect(second_path).to eq(File.join(output_directory, "test_output", "en", "ExampleUITests-batch-2.xcresult"))
+              expect(File.directory?(first_path)).to eq(true)
+            end
+          end
+        end
+
         context 'test-plan' do
           it 'adds the testplan to the xcodebuild command', requires_xcode: true do
             configure(options.merge(testplan: 'simple'))

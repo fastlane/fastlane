@@ -53,7 +53,26 @@ describe Snapshot::SimulatorLauncher do
       let(:devices) { ["Mac"] }
 
       it "runs the Mac in one batch" do
-        expect(launcher).to receive(:launch_simultaneously).with(["Mac"], "en-US", nil, [""]).and_return(true)
+        expect(launcher).to receive(:launch_simultaneously).with(["Mac"], "en-US", nil, [""], batch_index: 0).and_return(true)
+
+        launcher.take_screenshots_simultaneously
+      end
+    end
+
+    context "with more devices than simultaneous simulators" do
+      let(:devices) { ["iPhone 17", "iPhone 17 Pro"] }
+
+      before do
+        allow(launcher).to receive(:default_number_of_simultaneous_simulators).and_return(1)
+        allow(FastlaneCore::DeviceManager).to receive(:simulators).and_return([
+                                                                                FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", os_type: "iOS", os_version: "26.2", is_simulator: true),
+                                                                                FastlaneCore::DeviceManager::Device.new(name: "iPhone 17 Pro", os_type: "iOS", os_version: "26.2", is_simulator: true)
+                                                                              ])
+      end
+
+      it "passes a distinct batch index to each batch of one language" do
+        expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17"], "en-US", nil, [""], batch_index: 0).ordered.and_return(true)
+        expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, [""], batch_index: 1).ordered.and_return(true)
 
         launcher.take_screenshots_simultaneously
       end
