@@ -64,8 +64,10 @@ module Supply
         c.option('--json_key PATH', String, 'Service account JSON file. Without it, SUPPLY_JSON_KEY(_DATA), else Application Default Credentials')
         c.option('--json_key_data JSON', String, 'Service account JSON data')
         c.option('--yes', 'Confirm a DELETE request')
+        c.option('--edit', 'Open an edit, send the request with its id in place of {edit} in PATH, then delete the edit. Nothing is committed')
         c.example('List reviews', 'fastlane supply api GET /androidpublisher/v3/applications/com.example/reviews --paginate --json_key key.json')
         c.example('Open an edit', 'fastlane supply api POST /androidpublisher/v3/applications/com.example/edits --json_key key.json')
+        c.example('Read a track in a temporary edit', 'fastlane supply api GET /androidpublisher/v3/applications/com.example/edits/{edit}/tracks/production --edit --json_key key.json')
 
         c.action do |args, options|
           require 'supply/api_runner'
@@ -77,7 +79,8 @@ module Supply
             paginate: options.paginate,
             json_key: options.json_key,
             json_key_data: options.json_key_data,
-            yes: options.yes
+            yes: options.yes,
+            edit: options.edit
           ).run
           STDOUT.puts(output) if output # $stdout may point at stderr, see CLIToolsDistributor
         end

@@ -12,7 +12,8 @@ module Fastlane
           paginate: params[:paginate],
           json_key: params[:json_key],
           json_key_data: params[:json_key_data],
-          yes: true
+          yes: true,
+          edit: params[:edit]
         ).response
 
         unless result[:status].between?(200, 299)
@@ -53,6 +54,10 @@ module Fastlane
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :paginate,
                                        description: "Follow the next page token and return all pages as one response (GET only)",
+                                       type: Boolean,
+                                       default_value: false),
+          FastlaneCore::ConfigItem.new(key: :edit,
+                                       description: "Open an edit, send the request with its id in place of {edit} in the path, then delete the edit. Nothing is committed",
                                        type: Boolean,
                                        default_value: false),
           FastlaneCore::ConfigItem.new(key: :error_handlers,
@@ -106,7 +111,8 @@ module Fastlane
             json_key: "play.json",
             error_handlers: { 404 => proc { |result| UI.message("No such edit") } }
           )',
-          'edit = google_play_api(http_method: "POST", path: "/androidpublisher/v3/applications/com.example/edits", json_key: "play.json")'
+          'edit = google_play_api(http_method: "POST", path: "/androidpublisher/v3/applications/com.example/edits", json_key: "play.json")',
+          'track = google_play_api(path: "/androidpublisher/v3/applications/com.example/edits/{edit}/tracks/production", edit: true, json_key: "play.json") # track[:json]["releases"]'
         ]
       end
 
