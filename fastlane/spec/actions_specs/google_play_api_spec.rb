@@ -58,6 +58,21 @@ describe Fastlane do
         expect(handled[:json]['error']['message']).to eq('No edit with id 9.')
       end
 
+      it "passes an error status inside an edit to its error handler, and deletes the edit" do
+        stub_request(:post, "#{api}/edits").to_return(status: 200, body: '{"id":"42"}', headers: json)
+        stub_request(:get, "#{api}/edits/42/tracks/beta").to_return(status: 404, body: '{"error":{"message":"No track."}}', headers: json)
+        close = stub_request(:delete, "#{api}/edits/42").to_return(status: 204, body: '')
+        handled = nil
+        Fastlane::Actions::GooglePlayApiAction.run(
+          FastlaneCore::Configuration.create(Fastlane::Actions::GooglePlayApiAction.available_options,
+                                             path: '/androidpublisher/v3/applications/com.example/edits/{edit}/tracks/beta', edit: true, json_key: key,
+                                             error_handlers: { 404 => proc { |result| handled = result } })
+        )
+
+        expect(handled[:status]).to eq(404)
+        expect(close).to have_been_requested.once
+      end
+
       it "returns an empty body as an empty string and json" do
         stub_request(:delete, "#{api}/edits/9").to_return(status: 204, body: '')
 

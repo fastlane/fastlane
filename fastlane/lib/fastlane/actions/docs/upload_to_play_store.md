@@ -199,9 +199,10 @@ For more information, see the `fastlane action google_play_track_version_codes` 
 fastlane supply api GET /androidpublisher/v3/applications/com.example/reviews --paginate --json_key key.json
 fastlane supply api POST /androidpublisher/v3/applications/com.example/edits --json_key key.json
 fastlane supply api DELETE /androidpublisher/v3/applications/com.example/edits/EDIT_ID --yes --json_key key.json
+fastlane supply api GET /androidpublisher/v3/applications/com.example/edits/{edit}/tracks/production --edit --json_key key.json
 ```
 
-Credentials come from `--json_key`, `--json_key_data`, `SUPPLY_JSON_KEY(_DATA)`, else Application Default Credentials. `--paginate` follows the next page token and prints all pages as one response. `DELETE` needs `--yes`. File uploads (APK, AAB, images) are not supported; use _supply_'s own options for those.
+Credentials come from `--json_key`, `--json_key_data`, `SUPPLY_JSON_KEY(_DATA)`, else Application Default Credentials. `--paginate` follows the next page token and prints all pages as one response. `DELETE` needs `--yes`. `--edit` (`edit: true` in a lane) opens an edit, sends the request with its id in place of `{edit}`, and deletes the edit afterwards, also when the request fails: use it to read what only an edit shows, such as each release of a track with its status and rollout fraction. Nothing done in that edit is committed. Google allows one open edit per account: opening it discards any other edit the same credentials have open, such as an upload running at the same time. File uploads (APK, AAB, images) are not supported; use _supply_'s own options for those.
 
 ## Parallel uploads
 
