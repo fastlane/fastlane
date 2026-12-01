@@ -210,6 +210,14 @@ describe Deliver::Loader do
       expect(screenshots.group_by(&:display_type).keys).to include(Deliver::AppScreenshot::DisplayType::APP_WATCH_SERIES_4, Deliver::AppScreenshot::DisplayType::APP_IPHONE_47)
     end
 
+    it "should not collect regular screenshots if framed varieties exist when a parent directory name contains watch or framed" do
+      add_screenshot("/Users/me/StopWatch/framed-app/Screenshots/en-GB/iPhone8-01First{750x1334}.jpg")
+      add_screenshot("/Users/me/StopWatch/framed-app/Screenshots/en-GB/iPhone8-01First{750x1334}_framed.jpg")
+      screenshots = collect_screenshots_from_dir("/Users/me/StopWatch/framed-app/Screenshots/")
+      expect(screenshots.count).to eq(1)
+      expect(screenshots.first.path).to eq("/Users/me/StopWatch/framed-app/Screenshots/en-GB/iPhone8-01First{750x1334}_framed.jpg")
+    end
+
     it "should support special appleTV directory" do
       add_screenshot("/Screenshots/appleTV/en-GB/01First{3840x2160}.jpg")
       screenshots = collect_screenshots_from_dir("/Screenshots/")
