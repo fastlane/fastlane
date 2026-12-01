@@ -492,7 +492,7 @@ describe "Build Manager" do
       "IN_BETA_REVIEW" => "Build 1.0 - 2 has already been submitted for beta review (external state: IN_BETA_REVIEW)",
       "BETA_REJECTED" => "Build 1.0 - 2 was rejected during beta review (external state: BETA_REJECTED)",
       "BETA_APPROVED" => "Build 1.0 - 2 has already been approved for beta testing (external state: BETA_APPROVED)",
-      "NOT_APPLICABLE" => "Skipping beta review submission for build 1.0 - 2 because its external state is NOT_APPLICABLE"
+      Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::NOT_APPLICABLE => "Skipping beta review submission for build 1.0 - 2 because its external state is NOT_APPLICABLE"
     }
 
     state_messages.each do |external_state, expected_message|

@@ -455,7 +455,7 @@ module Pilot
         if uploaded_build.ready_for_beta_submission?
           uploaded_build.post_beta_app_review_submission
         else
-          UI.message("Build #{uploaded_build.app_version} - #{uploaded_build.version} already submitted for review")
+          log_beta_review_submission_state(uploaded_build)
         end
       end
 
@@ -477,6 +477,24 @@ module Pilot
       end
 
       true
+    end
+
+    def log_beta_review_submission_state(uploaded_build)
+      external_state = uploaded_build.build_beta_detail.external_build_state
+      build_description = "Build #{uploaded_build.app_version} - #{uploaded_build.version}"
+
+      case external_state
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::WAITING_FOR_BETA_REVIEW,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_REVIEW
+        UI.message("#{build_description} has already been submitted for beta review (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_APPROVED,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_TESTING
+        UI.message("#{build_description} has already been approved for beta testing (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_REJECTED
+        UI.message("#{build_description} was rejected during beta review (external state: #{external_state})")
+      else
+        UI.message("Skipping beta review submission for build #{uploaded_build.app_version} - #{uploaded_build.version} because its external state is #{external_state}")
+      end
     end
 
     def set_export_compliance_if_needed(uploaded_build, options)
