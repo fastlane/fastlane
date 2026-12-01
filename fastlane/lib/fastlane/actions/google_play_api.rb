@@ -5,7 +5,7 @@ module Fastlane
         require 'supply'
         require 'supply/api_runner'
 
-        result = Supply::ApiRunner.new(
+        runner = Supply::ApiRunner.new(
           method: params[:http_method],
           path: params[:path],
           body: params[:body],
@@ -14,7 +14,10 @@ module Fastlane
           json_key_data: params[:json_key_data],
           yes: true,
           edit: params[:edit]
-        ).response
+        )
+        return runner.with_edit { |edit| yield(edit) } if block_given?
+
+        result = runner.response
 
         unless result[:status].between?(200, 299)
           handler = params[:error_handlers][result[:status]] || params[:error_handlers]['*']
@@ -112,7 +115,12 @@ module Fastlane
             error_handlers: { 404 => proc { |result| UI.message("No such edit") } }
           )',
           'edit = google_play_api(http_method: "POST", path: "/androidpublisher/v3/applications/com.example/edits", json_key: "play.json")',
-          'track = google_play_api(path: "/androidpublisher/v3/applications/com.example/edits/{edit}/tracks/production", edit: true, json_key: "play.json") # track[:json]["releases"]'
+          'track = google_play_api(path: "/androidpublisher/v3/applications/com.example/edits/{edit}/tracks/production", edit: true, json_key: "play.json") # track[:json]["releases"]',
+          '# With a block: several requests in one edit, which is deleted afterwards. Paths are relative to the edit
+          google_play_api(path: "/androidpublisher/v3/applications/com.example/edits/{edit}", edit: true, json_key: "play.json") do |edit|
+            releases = edit.get("tracks/production")["releases"]
+            listings = edit.get("listings")["listings"]
+          end'
         ]
       end
 
