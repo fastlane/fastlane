@@ -9,7 +9,7 @@ module Supply
     METHODS = %w(GET POST PUT PATCH DELETE).freeze
     EDIT = "{edit}".freeze
 
-    def initialize(method:, path:, body: nil, paginate: false, json_key: nil, json_key_data: nil, yes: false, edit: false)
+    def initialize(method:, path:, body: nil, paginate: false, json_key: nil, json_key_data: nil, yes: false, edit: false, service: nil)
       @method = method.to_s.upcase
       @path = path.to_s.delete_prefix("/")
       @body = body
@@ -18,6 +18,7 @@ module Supply
       @json_key_data = json_key_data || ENV['SUPPLY_JSON_KEY_DATA']
       @yes = yes
       @edit = edit
+      @service = service
     end
 
     # The response as JSON text, or nil when Google sends no body.
@@ -41,6 +42,33 @@ module Supply
       return in_edit { |id| send_pages(@path.sub(EDIT, id), body) }
     end
 
+    # Opens an edit, yields an Edit to send requests in it, and always deletes the edit. Returns the block's value.
+    def with_edit
+      UI.user_error!("A block needs edit: true and a path ending in /edits/#{EDIT}") unless @edit && @path.end_with?("/edits/#{EDIT}")
+      validate!
+      return in_edit(raise_open_error: true) do |id|
+        edit = Edit.new(@path.sub(EDIT, id), service: service, json_key: @json_key, json_key_data: @json_key_data)
+        yield(edit)
+      end
+    end
+
+    # Requests inside an open edit. Paths are relative to it: "tracks/production", or ":validate".
+    class Edit
+      attr_reader :path
+
+      def initialize(path, **options)
+        @path = path
+        @options = options
+      end
+
+      METHODS.each do |method|
+        define_method(method.downcase) do |path = "", body: nil, paginate: false|
+          full = path.empty? || path.start_with?(":") ? "#{@path}#{path}" : "#{@path}/#{path}"
+          ApiRunner.new(method: method, path: full, body: body, paginate: paginate, yes: true, **@options).request
+        end
+      end
+    end
+
     # Google's error message, or the body when it has none.
     def self.error_message(result)
       return "Google Api Error: #{result[:status]} - #{result[:json].dig('error', 'message') || result[:body]}"
@@ -61,10 +89,14 @@ module Supply
     end
 
     # Opens an edit, yields its id, and always deletes it: nothing done in the edit is committed.
-    def in_edit
+    # When the edit cannot be opened, returns Google's error, or raises it with raise_open_error.
+    def in_edit(raise_open_error: false)
       edits = @path[%r{\A.*/edits(?=/\{edit\})}]
       opened = send_request(edits, nil, "POST")
-      return opened unless success?(opened)
+      unless success?(opened)
+        UI.user_error!(self.class.error_message(opened)) if raise_open_error
+        return opened
+      end
       id = opened[:json]["id"]
       UI.user_error!("No edit id in Google's response: #{opened[:body]}") unless id
       begin
