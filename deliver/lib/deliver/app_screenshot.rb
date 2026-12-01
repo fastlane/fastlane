@@ -245,7 +245,8 @@ module Deliver
 
       return matching_display_type unless CONFLICTING_RESOLUTIONS.include?(size)
 
-      path_lower = path.downcase
+      # Only the file name: a parent directory like "Television" must not pick the display type
+      path_lower = File.basename(path).downcase
 
       case size
       # iPad Pro conflict
