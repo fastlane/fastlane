@@ -93,6 +93,17 @@ describe Fastlane do
             end
           end
 
+          it 'calls the block with the result from a Fastfile' do
+            result = Fastlane::FastFile.new.parse(%{
+              lane :test do
+                github_api(api_token: '123456789', http_method: 'PUT', path: 'repos/fastlane/fastlane/contents/TEST_FILE.md') do |result|
+                  UI.user_error!("Success block triggered with \#{result[:status]}")
+                end
+              end
+            })
+            expect { result.runner.execute(:test) }.to raise_error(FastlaneCore::Interface::FastlaneError, "Success block triggered with 200")
+          end
+
           it 'allows calling as a block for success from other actions' do
             expect do
               Fastlane::FastFile.new.parse(%{
