@@ -177,7 +177,10 @@ extension Runner: SocketClientDelegateProtocol {
             completion(socketClient)
         case .clientInitiatedCancelAcknowledged:
             verbose(message: "server acknowledged a cancel request")
-            dispatchGroup.leave()
+            // Only a cancel sent through executeCommand entered the group; the one sent after a server error did not
+            if currentlyExecutingCommand is ControlCommand {
+                dispatchGroup.leave()
+            }
             if let command = currentlyExecutingCommand as? RubyCommand {
                 executeNext[command.id] = true
             }
