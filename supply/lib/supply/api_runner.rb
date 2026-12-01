@@ -46,13 +46,7 @@ module Supply
     def with_edit
       UI.user_error!("A block needs edit: true and a path ending in /edits/#{EDIT}") unless @edit && @path.end_with?("/edits/#{EDIT}")
       validate!
-      opened = true
-      result = in_edit do |id|
-        opened = id
-        yield(Edit.new(@path.sub(EDIT, id), service: service, json_key: @json_key, json_key_data: @json_key_data))
-      end
-      UI.user_error!(self.class.error_message(result)) if opened == true
-      return result
+      return in_edit(raise_open_error: true) { |id| yield(Edit.new(@path.sub(EDIT, id), service: service, json_key: @json_key, json_key_data: @json_key_data)) }
     end
 
     # Requests inside an open edit. Paths are relative to it: "tracks/production", or ":validate".
@@ -92,10 +86,14 @@ module Supply
     end
 
     # Opens an edit, yields its id, and always deletes it: nothing done in the edit is committed.
-    def in_edit
+    # When the edit cannot be opened, returns Google's error, or raises it with raise_open_error.
+    def in_edit(raise_open_error: false)
       edits = @path[%r{\A.*/edits(?=/\{edit\})}]
       opened = send_request(edits, nil, "POST")
-      return opened unless success?(opened)
+      unless success?(opened)
+        UI.user_error!(self.class.error_message(opened)) if raise_open_error
+        return opened
+      end
       id = opened[:json]["id"]
       UI.user_error!("No edit id in Google's response: #{opened[:body]}") unless id
       begin

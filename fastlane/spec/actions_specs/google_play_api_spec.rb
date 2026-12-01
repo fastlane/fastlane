@@ -73,6 +73,18 @@ describe Fastlane do
         expect(close).to have_been_requested.once
       end
 
+      it "passes a failure to open the edit to its error handler" do
+        stub_request(:post, "#{api}/edits").to_return(status: 403, body: '{"error":{"message":"No access."}}', headers: json)
+        handled = nil
+        Fastlane::Actions::GooglePlayApiAction.run(
+          FastlaneCore::Configuration.create(Fastlane::Actions::GooglePlayApiAction.available_options,
+                                             path: '/androidpublisher/v3/applications/com.example/edits/{edit}/tracks/beta', edit: true, json_key: key,
+                                             error_handlers: { 403 => proc { |result| handled = result } })
+        )
+
+        expect(handled[:status]).to eq(403)
+      end
+
       describe "with a block" do
         let(:open) { stub_request(:post, "#{api}/edits").to_return(status: 200, body: '{"id":"42"}', headers: json) }
         let(:close) { stub_request(:delete, "#{api}/edits/42").to_return(status: 204, body: '') }
