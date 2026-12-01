@@ -15,6 +15,12 @@ class Fastfile: LaneFile {
         sh(command: "exit 3")
     }
 
+    /// Fails, then keeps running past the failed action, as a lane can
+    func failThenContinueLane() {
+        sh(command: "exit 3")
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
     /// Calls the project's custom actions the way the wrappers written by `fastlane generate_swift` do, and records what they returned
     func customActionLane() {
         func call(_ action: String, _ args: [RubyCommand.Argument] = []) -> String {

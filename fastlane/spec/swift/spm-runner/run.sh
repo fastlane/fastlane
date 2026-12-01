@@ -94,6 +94,15 @@ else
   echo "FAIL  a failed lane: exit $status, expected 1"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
 fi
 
+# A lane that keeps running after a failed action: the server acknowledges the runner's cancel before the lane ends
+(cd "$work/project" && perl -e 'alarm 30; exec @ARGV' "$runner" lane failThenContinue swiftServerPort "$(free_port)" > "$work/run.log" 2>&1)
+status=$?
+if [ $status -eq 1 ]; then
+  echo "PASS  a lane continuing after a failed action: exit 1"
+else
+  echo "FAIL  a lane continuing after a failed action: exit $status, expected 1"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
+fi
+
 # Custom actions in the project's fastlane/actions, called through the public RubyCommand, runner and parse functions.
 # Last, because the fastlane folder it adds would change what the scenarios above run in.
 mkdir -p "$work/project/fastlane"
