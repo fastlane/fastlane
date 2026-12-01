@@ -4,22 +4,27 @@ _fastlane_complete() {
   COMPREPLY=()
   local word="${COMP_WORDS[COMP_CWORD]}"
   local completions=""
-  local file
-  local completion
+  local dir file imported_file completion
+  local imported_files=("Fastfile")
 
   # look for Fastfile either in this directory or fastlane/ then grab the lane names
   if [[ -e "Fastfile" ]]; then
-    file="Fastfile"
+    dir="."
   elif [[ -e "fastlane/Fastfile" ]]; then
-    file="fastlane/Fastfile"
+    dir="fastlane"
   elif [[ -e ".fastlane/Fastfile" ]]; then
-    file=".fastlane/Fastfile"
+    dir=".fastlane"
   else
     return 1
   fi
-
-  # parse 'beta' out of 'lane :beta do', etc
-  completions="$(sed -En 's/^[ 	]*lane +:([^ 	]+).*$/\1/p' "$file")"
+  # add the files the Fastfile imports with import("...") or import('...')
+  while IFS= read -r imported_file; do imported_files+=("$imported_file"); done < <(sed -En "s/^[ 	]*import\([\"']([^\"']+)[\"']\)[ 	]*$/\1/p" "$dir/Fastfile")
+  for file in "${imported_files[@]}"; do
+    if [[ -f "$dir/$file" ]]; then
+      # parse 'beta' out of 'lane :beta do', etc
+      completions="${completions:+$completions }$(sed -En 's/^[ 	]*lane +:([^ 	]+).*$/\1/p' "$dir/$file")"
+    fi
+  done
   completions="$completions update_fastlane"
 
   # mapfile is bash 4+; macOS ships bash 3.2
