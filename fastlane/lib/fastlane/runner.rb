@@ -126,7 +126,7 @@ module Fastlane
     # It's also used when an action is called from another action
     # @param from_action Indicates if this action is being triggered by another action.
     #                    If so, it won't show up in summary.
-    def trigger_action_by_name(method_sym, custom_dir, from_action, *arguments)
+    def trigger_action_by_name(method_sym, custom_dir, from_action, *arguments, &block)
       # First, check if there is a predefined method in the actions folder
       class_ref = class_reference_from_action_name(method_sym)
       unless class_ref
@@ -155,7 +155,7 @@ module Fastlane
       # Both lookups above only return classes that respond to `run`
       if class_ref
         # Action is available, now execute it
-        return self.execute_action(method_sym, class_ref, arguments, custom_dir: custom_dir, from_action: from_action)
+        return self.execute_action(method_sym, class_ref, arguments, custom_dir: custom_dir, from_action: from_action, &block)
       end
 
       # No lane, no action, let's at least show the correct error message
@@ -223,6 +223,10 @@ module Fastlane
 
       verify_supported_os(method_sym, class_ref)
 
+      # The block runs in the caller's directory, like the code around it, not in the action's
+      caller_dir = Dir.pwd
+      action_block = proc { |*block_args| Dir.chdir(caller_dir) { yield(*block_args) } } if block_given?
+
       begin
         Dir.chdir(custom_dir) do # go up from the fastlane folder, to the project folder
           # Removing step_name before its parsed into configurations
@@ -258,7 +262,7 @@ module Fastlane
               puts("==========================================\n".deprecated)
             end
             class_ref.runner = self # needed to call another action from an action
-            return class_ref.run(configurations)
+            return class_ref.run(configurations, &action_block)
           end
         end
       rescue Interrupt => e
