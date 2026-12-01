@@ -46,7 +46,10 @@ module Supply
     def with_edit
       UI.user_error!("A block needs edit: true and a path ending in /edits/#{EDIT}") unless @edit && @path.end_with?("/edits/#{EDIT}")
       validate!
-      return in_edit(raise_open_error: true) { |id| yield(Edit.new(@path.sub(EDIT, id), service: service, json_key: @json_key, json_key_data: @json_key_data)) }
+      return in_edit(raise_open_error: true) do |id|
+        edit = Edit.new(@path.sub(EDIT, id), service: service, json_key: @json_key, json_key_data: @json_key_data)
+        yield(edit)
+      end
     end
 
     # Requests inside an open edit. Paths are relative to it: "tracks/production", or ":validate".
