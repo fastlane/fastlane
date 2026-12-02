@@ -114,6 +114,16 @@ The result lists all active builds and processing builds:
 +-----------+---------+----------+
 ```
 
+## Distribute a build
+
+To distribute a build that is already uploaded, for example after it was uploaded with `skip_waiting_for_build_processing`, use
+
+```no-highlight
+fastlane pilot distribute --groups "Team 1,Team 2"
+```
+
+This distributes the most recently uploaded build. Use `--app_version` and `--build_number` to pick another one, and `--distribute_external` to distribute it to external testers. In a `Fastfile`, use `upload_to_testflight(distribute_only: true, groups: ["Team 1"])`.
+
 ## Managing beta testers
 
 ### List of Testers
