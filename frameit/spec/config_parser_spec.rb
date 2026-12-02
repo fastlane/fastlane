@@ -59,5 +59,13 @@ describe Frameit do
         }.to_json))
       end
     end
+
+    describe "title_min_height" do
+      it "names title_min_height when its value is invalid" do
+        expect do
+          Frameit::ConfigParser.new.validate_key('title_min_height', 'tall')
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, /\Atitle_min_height must be/)
+      end
+    end
   end
 end
