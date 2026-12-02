@@ -746,26 +746,21 @@ module Deliver
     end
 
     def review_attachment_file(version)
-      if options[:skip_app_review_attachment]
-        UI.message("Skipping app review attachment, keeping the existing attachments on App Store Connect")
-        return
-      end
+      attachment_path = options[:app_review_attachment_file]
+      return unless attachment_path
 
       app_store_review_detail = version.fetch_app_store_review_detail
       app_store_review_attachments = app_store_review_detail.app_store_review_attachments || []
 
-      if options[:app_review_attachment_file]
-        app_store_review_attachments.each do |app_store_review_attachment|
-          UI.message("Removing previous review attachment file from App Store Connect")
-          app_store_review_attachment.delete!
-        end
-
-        UI.message("Uploading review attachment file to App Store Connect")
-        app_store_review_detail.upload_attachment(path: options[:app_review_attachment_file])
-      else
-        app_store_review_attachments.each(&:delete!)
-        UI.message("Removing review attachment file to App Store Connect") unless app_store_review_attachments.empty?
+      app_store_review_attachments.each do |app_store_review_attachment|
+        UI.message("Removing previous review attachment file from App Store Connect")
+        app_store_review_attachment.delete!
       end
+
+      return if attachment_path.empty?
+
+      UI.message("Uploading review attachment file to App Store Connect")
+      app_store_review_detail.upload_attachment(path: attachment_path)
     end
 
     def routing_app_coverage_file(version)
