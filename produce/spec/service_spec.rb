@@ -75,6 +75,23 @@ describe Produce::Service do
 
       expect(Produce::Service.new.update(true, options_with(increased_memory_limit: "on"))).to eq(1)
     end
+
+    it "sends the DriverKit capability IDs the Developer Portal accepts" do
+      config_with
+      allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+      fake_bundle_id = double("service_bundle_id")
+      allow_any_instance_of(Produce::Service).to receive(:bundle_id).and_return(fake_bundle_id)
+      sent = []
+      allow(fake_bundle_id).to receive(:update_capability) { |type, **| sent << type }
+
+      services = [:driver_kit, :driver_kit_endpoint_security, :driver_kit_family_hid_device, :driver_kit_family_networking,
+                  :driver_kit_family_serial, :driver_kit_hid_event_service, :driver_kit_transport_hid]
+      Produce::Service.new.update(true, options_with(services.to_h { |service| [service, "on"] }))
+
+      expect(sent).to contain_exactly("DRIVERKIT_PUBLIC", "DRIVERKIT_ENDPOINT_SECURITY_PUB", "DRIVERKIT_FAMILY_HIDDEVICE_PUB",
+                                      "DRIVERKIT_FAMILY_NETWORKING_PUB", "DRIVERKIT_FAMILY_SERIAL_PUB",
+                                      "DRIVERKIT_FAMILY_HIDEVENTSERVICE_PUB", "DRIVERKIT_TRANSPORT_HID_PUB")
+    end
   end
 
   describe "#bundle_id" do
