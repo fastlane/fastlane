@@ -486,6 +486,9 @@ module Frameit
 
         # Create a Trimbox object from the MiniMagick .identify string with syntax "<width>x<height>+<offset_x>+<offset_y>":
         trim_box = Frameit::Trimbox.new(calculated_trim_box)
+        if trim_box.width == 0 && !text.strip.empty?
+          UI.user_error!("The #{key} '#{text.gsub("\\'", "'")}' came out empty for '#{screenshot.path}': its font, #{current_font || "ImageMagick's default"}, may not have these characters. Set a font that has them, per language with `fonts`")
+        end
 
         # Get the minimum top offset of the trim box:
         if trim_box.offset_y < top_vertical_trim_offset
@@ -531,6 +534,9 @@ module Frameit
       end
 
       results
+    rescue MiniMagick::Error => ex
+      raise unless ex.message.include?("unable to read font `'")
+      UI.user_error!("ImageMagick has no default font to draw the text for '#{screenshot.path}'. Set `font` for the title and keyword in Framefile.json")
     end
 
     # Fetches the title + keyword for this particular screenshot

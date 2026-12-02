@@ -11,7 +11,7 @@ describe Frameit do
         allow_any_instance_of(MiniMagick::Image).to receive(:composite) { |instance| instance }
         allow_any_instance_of(MiniMagick::Image).to receive(:format) {}
         allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
-        allow_any_instance_of(MiniMagick::Image).to receive(:identify).and_return("0x0+0+0")
+        allow_any_instance_of(MiniMagick::Image).to receive(:identify).and_return("300x60+10+20")
 
         expect(Frameit::Offsets).to receive(:image_offset).and_return({
           "offset" => "+60+225",
@@ -79,6 +79,48 @@ describe Frameit do
           expect_any_instance_of(MiniMagick::Image).not_to receive(:data)
           frame_screenshot
         end
+      end
+    end
+
+    describe "text that can't be drawn" do
+      before do
+        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) { '' }
+        allow(MiniMagick::Image).to receive(:open) { |path| MiniMagick::Image.new(path) }
+        allow_any_instance_of(MiniMagick::Image).to receive(:height) { 1334 }
+        allow_any_instance_of(MiniMagick::Image).to receive(:width) { 750 }
+        allow_any_instance_of(MiniMagick::Image).to receive(:composite) { |instance| instance }
+        allow_any_instance_of(MiniMagick::Image).to receive(:format) {}
+        allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
+        allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
+        Frameit.config = {}
+      end
+
+      def frame_screenshot
+        screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
+        config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+        screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
+        Frameit::Editor.new(screenshot, config).frame!
+      end
+
+      it "says the font may lack the characters when the text comes out empty" do
+        # ImageMagick's trim box for an image with nothing drawn on it
+        allow_any_instance_of(MiniMagick::Image).to receive(:identify).and_return("0x0+3750+1334")
+
+        expect { frame_screenshot }.to raise_error(FastlaneCore::Interface::FastlaneError, /The title 'Don't forget the apostrophes' came out empty.*ImageMagick's default, may not have these characters/)
+      end
+
+      it "asks for a font when ImageMagick has no default one" do
+        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call)
+          .and_raise(MiniMagick::Error, "`magick mogrify -draw text 0,0 'Hi'` failed with status: 1 and error:\nmogrify: unable to read font `' @ error/annotate.c/RenderFreetype/1704.")
+
+        expect { frame_screenshot }.to raise_error(FastlaneCore::Interface::FastlaneError, /ImageMagick has no default font.*Set `font`/)
+      end
+
+      it "keeps other ImageMagick errors as they are" do
+        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call)
+          .and_raise(MiniMagick::Error, "mogrify: unable to open image")
+
+        expect { frame_screenshot }.to raise_error(MiniMagick::Error, "mogrify: unable to open image")
       end
     end
 
