@@ -30,7 +30,8 @@ module Fastlane
       end
 
       def self.service_object
-        service_object = Object.new
+        # An anonymous class: accessors on Object would make every object respond to e.g. `fonts`
+        service_object = Class.new.new
         service_object.class.module_eval { attr_accessor :__hash__ }
         service_object.__hash__ = {}
         Produce::DeveloperCenter::ALLOWED_SERVICES.keys.each do |service|
