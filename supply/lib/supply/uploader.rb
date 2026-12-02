@@ -342,7 +342,7 @@ module Supply
     def upload_screenshots(language)
       Supply::SCREENSHOT_TYPES.each do |screenshot_type|
         search = File.join(metadata_path, language, Supply::IMAGES_FOLDER_NAME, screenshot_type, "*.#{IMAGE_FILE_EXTENSIONS}")
-        paths = Dir.glob(search, File::FNM_CASEFOLD).sort
+        paths = without_framed_originals(Dir.glob(search, File::FNM_CASEFOLD).sort)
         next unless paths.count > 0
 
         if Supply.config[:sync_image_upload]
@@ -371,6 +371,14 @@ module Supply
                                 language: language)
         end
       end
+    end
+
+    # frameit writes <name>_framed.png next to <name>.png: upload only the framed copy
+    def without_framed_originals(paths)
+      framed_originals = paths.grep(/_framed\.[^.]+\z/i).map { |path| path.sub(/_framed\.[^.]+\z/i, '').downcase }
+      skipped, kept = paths.partition { |path| framed_originals.include?(path.sub(/\.[^.]+\z/, '').downcase) }
+      skipped.each { |path| UI.message("🏃 Skipping screenshot #{path}, its framed copy is uploaded instead") }
+      kept
     end
 
     def upload_apks

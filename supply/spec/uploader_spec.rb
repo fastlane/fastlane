@@ -494,6 +494,27 @@ describe Supply do
       end
     end
 
+    describe '#upload_screenshots' do
+      it 'uploads the framed copy of a screenshot instead of both' do
+        Dir.mktmpdir do |metadata_path|
+          folder = File.join(metadata_path, 'en-US', Supply::IMAGES_FOLDER_NAME, 'phoneScreenshots')
+          FileUtils.mkdir_p(folder)
+          %w[1.png 1_framed.png 2.png].each { |name| File.write(File.join(folder, name), '') }
+          Supply.config = { metadata_path: metadata_path }
+          client = double('client')
+          allow(Supply::Client).to receive(:make_from_config).and_return(client)
+
+          expect(client).to receive(:clear_screenshots).with(image_type: 'phoneScreenshots', language: 'en-US')
+          uploaded = []
+          allow(client).to receive(:upload_image) { |image_path:, **| uploaded << File.basename(image_path) }
+
+          Supply::Uploader.new.upload_screenshots('en-US')
+
+          expect(uploaded).to eq(%w[1_framed.png 2.png])
+        end
+      end
+    end
+
     context 'when sync_image_upload is set' do
       let(:client) { double('client') }
       let(:language) { 'pt-BR' }
