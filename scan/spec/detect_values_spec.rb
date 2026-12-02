@@ -668,6 +668,32 @@ describe Scan do
         devices = detect_with({})
         expect(devices.count).to eq(1)
       end
+
+      context "on a host with no simulators" do
+        before do
+          allow(FastlaneCore::DeviceManager).to receive(:simulators).and_return([])
+        end
+
+        it "tests on a device destination", requires_xcodebuild: true do
+          expect(detect_with(destination: "platform=iOS,id=00008110-0000000000000000")).to be_nil
+          expect(Scan.config[:destination]).to eq("platform=iOS,id=00008110-0000000000000000")
+        end
+
+        it "builds for a generic device destination", requires_xcodebuild: true do
+          expect(detect_with(destination: "generic/platform=iOS", build_for_testing: true)).to be_nil
+        end
+
+        it "still needs a simulator for a generic simulator destination", requires_xcodebuild: true do
+          expect do
+            detect_with(destination: "generic/platform=iOS Simulator")
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, /No simulators found/)
+        end
+
+        it "says the simulator options are ignored", requires_xcodebuild: true do
+          expect(FastlaneCore::UI).to receive(:important).with("Ignoring `reset_simulator`: `destination` has no simulator")
+          detect_with(destination: "platform=iOS,id=00008110-0000000000000000", reset_simulator: true)
+        end
+      end
     end
   end
 end
