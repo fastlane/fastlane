@@ -1,6 +1,13 @@
 module Fastlane
   module Helper
     class AgvtoolHelper
+      # For the build number actions' docs: agvtool fails without a Current Project Version, Apple Generic is optional (checked with Xcode 26.2)
+      BUILD_NUMBER_SETUP_DOCS = [
+        "Set up your Xcode project first, if you haven't already: in your target's Build Settings, set _Current Project Version_ to a number, such as `1`.",
+        "Apple's setup also sets _Versioning System_ to _Apple Generic_, which this action doesn't need. Run `man agvtool` for details on the tool this action uses.",
+        "Apple's guide, [QA1827](https://developer.apple.com/library/archive/qa/qa1827/_index.html), is archived and shows older versions of Xcode."
+      ].join(" ").freeze
+
       # agvtool edits these files with sed and exits 0 even when a value breaks them:
       # `new-marketing-version release/1.2.3` leaves project.pbxproj empty
       class DamagedProjectError < FastlaneCore::Interface::FastlaneError; end

@@ -62,6 +62,10 @@ module Fastlane
         "Increment the build number of your project"
       end
 
+      def self.details
+        Helper::AgvtoolHelper::BUILD_NUMBER_SETUP_DOCS
+      end
+
       def self.available_options
         [
           FastlaneCore::ConfigItem.new(key: :build_number,

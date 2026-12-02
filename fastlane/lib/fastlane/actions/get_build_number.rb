@@ -52,7 +52,7 @@ module Fastlane
       def self.details
         [
           "This action will return the current build number set on your project.",
-          "You first have to set up your Xcode project, if you haven't done it already: [https://developer.apple.com/library/ios/qa/qa1827/_index.html](https://developer.apple.com/library/ios/qa/qa1827/_index.html)."
+          Helper::AgvtoolHelper::BUILD_NUMBER_SETUP_DOCS
         ].join("\n")
       end
 
