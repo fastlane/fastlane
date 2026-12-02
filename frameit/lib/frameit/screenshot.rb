@@ -123,7 +123,12 @@ module Frameit
     end
 
     def language
-      @language ||= Pathname.new(path).parent.basename.to_s
+      @language ||= begin
+        folder = Pathname.new(path).parent
+        # Android screenshots are in <language>/images/<type>Screenshots/
+        folder = folder.parent.parent if folder.parent.basename.to_s == 'images'
+        folder.basename.to_s
+      end
     end
 
     def to_s
