@@ -59,5 +59,22 @@ describe Frameit do
         }.to_json))
       end
     end
+
+    describe "font and background paths" do
+      it "resolves relative paths from the Framefile's folder and keeps absolute ones" do
+        Dir.mktmpdir do |dir|
+          background = File.join(dir, "background.png")
+          File.write(background, "")
+          font = File.expand_path("fixtures/editor/Framefile.json", __dir__) # any existing file, outside the Framefile's folder
+          framefile = File.join(dir, "Framefile.json")
+          File.write(framefile, { default: { background: "./background.png", title: { font: font } }, data: [] }.to_json)
+
+          values = Frameit::ConfigParser.new.load(framefile).fetch_value("screenshot.png")
+
+          expect(values["background"]).to eq(File.expand_path(background))
+          expect(values["title"]["font"]).to eq(font)
+        end
+      end
+    end
   end
 end
