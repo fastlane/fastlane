@@ -151,7 +151,7 @@ describe Produce::DeveloperCenter do
     end
   end
 
-  describe "#enable_portal_unsupported_services" do
+  describe "#enable_services_after_creation" do
     def instance_with(overrides = {}, app_just_created: true, token: nil)
       config_with(overrides)
       allow(Spaceship::ConnectAPI).to receive(:token).and_return(token)
@@ -171,7 +171,18 @@ describe Produce::DeveloperCenter do
       end
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
+    end
+
+    it "enables any service Spaceship::Portal::AppService has no method for, right after creation (session login)" do
+      instance = instance_with({ enable_services: { fonts: "on", sign_in_with_apple: "on", family_controls: "off", push_notification: "on" } })
+      expect(Produce::Service).to receive(:enable) do |options, _args|
+        expect(options.fonts).to eq("on")
+        expect(options.sign_in_with_apple).to eq("on")
+        expect(options.__hash__.keys).to contain_exactly(:fonts, :sign_in_with_apple)
+      end
+
+      instance.enable_services_after_creation
     end
 
     it "enables them after #run creates the app (session login)" do
@@ -193,7 +204,7 @@ describe Produce::DeveloperCenter do
       expect(Produce::Service).not_to receive(:enable)
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
     end
 
     it "does nothing when the app already existed — changing services is modify_services' job" do
@@ -201,7 +212,7 @@ describe Produce::DeveloperCenter do
       expect(Produce::Service).not_to receive(:enable)
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
     end
 
     it "does nothing with an App Store Connect API key, even right after creation" do
@@ -209,7 +220,7 @@ describe Produce::DeveloperCenter do
       expect(Produce::Service).not_to receive(:enable)
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
     end
   end
 
