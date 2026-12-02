@@ -88,14 +88,13 @@ module Deliver
       screenshots = language_folders(root, ignore_validation, true).flat_map do |language_folder|
         paths = if language_folder.framed_file_paths.count > 0
                   UI.important("Framed screenshots are detected! 🖼 Non-framed screenshot files may be skipped. 🏃")
-                  # watchOS screenshots can be picked up even when framed ones were found since frameit doesn't support watchOS screenshots
-                  framed_or_watch, skipped = language_folder.file_paths.partition do |path|
-                    # Match the file name only, a parent directory like "StopWatch" must not make every screenshot count as a watch one
-                    file_name = File.basename(path).downcase
-                    file_name.include?('framed') || file_name.include?('watch')
+                  # Skip only the screenshots that have a framed copy: some devices have no frame, and watchOS screenshots are never framed
+                  framed_originals = language_folder.framed_file_paths.map { |path| path.sub(/_framed\.[^.]+\z/i, '').downcase }
+                  skipped, kept = language_folder.file_paths.partition do |path|
+                    framed_originals.include?(path.sub(/\.[^.]+\z/, '').downcase)
                   end
                   skipped.each { |path| UI.important("🏃 Skipping screenshot file: #{path}") }
-                  framed_or_watch
+                  kept
                 else
                   language_folder.file_paths
                 end
