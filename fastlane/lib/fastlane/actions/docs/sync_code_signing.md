@@ -340,7 +340,7 @@ fastlane match development
 
 You can also run _match_ in a `readonly` mode to be sure it won't create any new certificates or profiles.
 
-```no-highlightno-highlight
+```no-highlight
 fastlane match development --readonly
 ```
 
