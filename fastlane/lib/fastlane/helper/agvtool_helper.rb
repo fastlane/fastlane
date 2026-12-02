@@ -12,6 +12,9 @@ module Fastlane
       # `new-marketing-version release/1.2.3` leaves project.pbxproj empty
       class DamagedProjectError < FastlaneCore::Interface::FastlaneError; end
 
+      # agvtool what-version and next-version exit 6 without a Current Project Version (Xcode 26.2)
+      BUILD_NUMBER_SETUP_HINT = "Set up your Xcode project first: in your target's Build Settings, set Current Project Version to a number, such as 1. Run `man agvtool` for details.".freeze
+
       # Runs an agvtool command in folder, and puts the project files back if it left any unreadable
       def self.run(command, folder:)
         require 'xcodeproj'
