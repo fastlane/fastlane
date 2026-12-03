@@ -56,7 +56,7 @@ module Frameit
             # `replace`: to change the content of the string, so it's actually stored
             if @path # where is the config file. We don't have a config file in tests
               containing_folder = File.expand_path('..', @path)
-              value.replace(File.join(containing_folder, value))
+              value.replace(File.expand_path(value, containing_folder))
             end
           end
         end
