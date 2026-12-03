@@ -480,19 +480,19 @@ describe "Build Manager" do
     end
 
     state_messages = {
-      "PROCESSING" => "Skipping beta review submission for build 1.0 - 2 because its external state is PROCESSING",
-      "PROCESSING_EXCEPTION" => "Skipping beta review submission for build 1.0 - 2 because its external state is PROCESSING_EXCEPTION",
-      "MISSING_EXPORT_COMPLIANCE" => "Skipping beta review submission for build 1.0 - 2 because its external state is MISSING_EXPORT_COMPLIANCE",
-      "READY_FOR_BETA_TESTING" => "Skipping beta review submission for build 1.0 - 2 because its external state is READY_FOR_BETA_TESTING",
+      "PROCESSING" => "Build 1.0 - 2 cannot be submitted for beta review (external state: PROCESSING)",
+      "PROCESSING_EXCEPTION" => "Build 1.0 - 2 cannot be submitted for beta review (external state: PROCESSING_EXCEPTION)",
+      "MISSING_EXPORT_COMPLIANCE" => "Build 1.0 - 2 cannot be submitted for beta review (external state: MISSING_EXPORT_COMPLIANCE)",
+      "READY_FOR_BETA_TESTING" => "Build 1.0 - 2 cannot be submitted for beta review (external state: READY_FOR_BETA_TESTING)",
       "IN_BETA_TESTING" => "Build 1.0 - 2 has already been approved for beta testing (external state: IN_BETA_TESTING)",
-      "EXPIRED" => "Skipping beta review submission for build 1.0 - 2 because its external state is EXPIRED",
+      "EXPIRED" => "Build 1.0 - 2 cannot be submitted for beta review (external state: EXPIRED)",
       "READY_FOR_BETA_SUBMISSION" => nil,
-      "IN_EXPORT_COMPLIANCE_REVIEW" => "Skipping beta review submission for build 1.0 - 2 because its external state is IN_EXPORT_COMPLIANCE_REVIEW",
+      "IN_EXPORT_COMPLIANCE_REVIEW" => "Build 1.0 - 2 cannot be submitted for beta review (external state: IN_EXPORT_COMPLIANCE_REVIEW)",
       "WAITING_FOR_BETA_REVIEW" => "Build 1.0 - 2 has already been submitted for beta review (external state: WAITING_FOR_BETA_REVIEW)",
       "IN_BETA_REVIEW" => "Build 1.0 - 2 has already been submitted for beta review (external state: IN_BETA_REVIEW)",
       "BETA_REJECTED" => "Build 1.0 - 2 was rejected during beta review (external state: BETA_REJECTED)",
       "BETA_APPROVED" => "Build 1.0 - 2 has already been approved for beta testing (external state: BETA_APPROVED)",
-      Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::NOT_APPLICABLE => "Skipping beta review submission for build 1.0 - 2 because its external state is NOT_APPLICABLE"
+      Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::NOT_APPLICABLE => "Build 1.0 - 2 cannot be submitted for beta review (external state: NOT_APPLICABLE)"
     }
 
     state_messages.each do |external_state, expected_message|
@@ -504,11 +504,14 @@ describe "Build Manager" do
         else
           expect(build).to receive(:post_beta_app_review_submission)
         end
+        if external_state == "BETA_REJECTED"
+          expect(FastlaneCore::UI).to receive(:important).with(expected_message)
+        end
         expect(build).to receive(:add_beta_groups).with(beta_groups: [beta_group])
 
         fake_build_manager.send(:distribute_build, build, options)
 
-        expect(messages).to include(expected_message) if expected_message
+        expect(messages).to include(expected_message) if expected_message && external_state != "BETA_REJECTED"
       end
     end
   end

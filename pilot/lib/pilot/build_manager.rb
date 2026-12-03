@@ -491,9 +491,9 @@ module Pilot
            Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_TESTING
         UI.message("#{build_description} has already been approved for beta testing (external state: #{external_state})")
       when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_REJECTED
-        UI.message("#{build_description} was rejected during beta review (external state: #{external_state})")
+        UI.important("#{build_description} was rejected during beta review (external state: #{external_state})")
       else
-        UI.message("Skipping beta review submission for build #{uploaded_build.app_version} - #{uploaded_build.version} because its external state is #{external_state}")
+        UI.message("#{build_description} cannot be submitted for beta review (external state: #{external_state})")
       end
     end
 
