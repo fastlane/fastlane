@@ -205,6 +205,45 @@ describe FastlaneCore do
         expect(FastlaneCore::CertChecker.install_wwdr_certificate('G6', keychain: 'login.keychain')).to be(false)
       end
 
+      describe 'checking the expiry date' do
+        # A generated certificate, listed as G6 so that it passes the SHA-256 check
+        def listed_certificate(not_after:)
+          key = OpenSSL::PKey::RSA.new(2048)
+          certificate = OpenSSL::X509::Certificate.new
+          certificate.version = 2
+          certificate.serial = 1
+          certificate.subject = certificate.issuer = OpenSSL::X509::Name.parse("/CN=Apple Worldwide Developer Relations Certification Authority/OU=G6")
+          certificate.public_key = key.public_key
+          certificate.not_before = not_after - 3600
+          certificate.not_after = not_after
+          certificate.sign(key, OpenSSL::Digest.new("SHA256"))
+
+          stub_const('WWDRCA_CERTIFICATES', [{
+            alias: 'G6',
+            sha256: Digest::SHA256.hexdigest(certificate.to_der),
+            url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG6.cer'
+          }])
+          certificate.to_der
+        end
+
+        it 'should not install a certificate that has expired' do
+          expired = listed_certificate(not_after: Time.utc(2020, 1, 2))
+          allow(Open3).to receive(:capture3) { |command| download(command, expired) }
+          expect(Security::Certificate).not_to receive(:import)
+          expect(FastlaneCore::UI).to receive(:important).with("Not installing WWDR certificate 'G6': it expired on 2020-01-02")
+
+          expect(FastlaneCore::CertChecker.install_wwdr_certificate('G6', keychain: 'login.keychain')).to be(false)
+        end
+
+        it 'should install a certificate that has not expired' do
+          current = listed_certificate(not_after: Time.now + 3600)
+          allow(Open3).to receive(:capture3) { |command| download(command, current) }
+          expect(Security::Certificate).to receive(:import).with(end_with(".cer"), keychain: 'login.keychain', trusted_applications: []).and_return(true)
+
+          expect(FastlaneCore::CertChecker.install_wwdr_certificate('G6', keychain: 'login.keychain')).to be(true)
+        end
+      end
+
       it 'should fail when the download is not a certificate, without importing' do
         allow(Open3).to receive(:capture3) { |command| download(command, "<html>Service unavailable</html>") }
         expect(Security::Certificate).not_to receive(:import)

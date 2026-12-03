@@ -163,12 +163,17 @@ module FastlaneCore
       UI.user_error!("Could not download WWDR certificate") unless status.success?
 
       begin
-        sha256 = Digest::SHA256.hexdigest(OpenSSL::X509::Certificate.new(File.binread(filename)).to_der)
+        certificate = OpenSSL::X509::Certificate.new(File.binread(filename))
       rescue OpenSSL::X509::CertificateError
         UI.user_error!("Could not install WWDR certificate: the download from #{url} is not a certificate")
       end
+      sha256 = Digest::SHA256.hexdigest(certificate.to_der)
       unless WWDRCA_CERTIFICATES.find { |c| c[:alias] == cert_alias }.fetch(:sha256).casecmp?(sha256)
         UI.important("Not installing WWDR certificate '#{cert_alias}': the download from #{url} is not the certificate fastlane expects (SHA-256 #{sha256})")
+        return false
+      end
+      if certificate.not_after < Time.now
+        UI.important("Not installing WWDR certificate '#{cert_alias}': it expired on #{certificate.not_after.utc.strftime('%Y-%m-%d')}")
         return false
       end
 
