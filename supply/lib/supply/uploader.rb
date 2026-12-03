@@ -394,8 +394,12 @@ module Supply
       return apk_version_codes
     end
 
+    # Where the Android Gradle plugin puts the R8/ProGuard mapping file in an app bundle
+    BUNDLE_MAPPING_PATH = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"
+
     def upload_mapping(apk_version_codes)
       mapping_paths = [Supply.config[:mapping]] unless (mapping_paths = Supply.config[:mapping_paths])
+      warn_about_mapping_in_bundles(mapping_paths)
       mapping_paths.product(apk_version_codes).each do |mapping_path, version_code|
         if mapping_path
           UI.message("Preparing mapping at path '#{mapping_path}', version code #{version_code} for upload...")
@@ -421,6 +425,24 @@ module Supply
     end
 
     private
+
+    # Google Play reads the mapping file from an app bundle, so uploading it separately is only needed for APKs
+    def warn_about_mapping_in_bundles(mapping_paths)
+      return if Supply.config[:skip_upload_aab]
+      return unless mapping_paths.compact.any? { |path| File.extname(path).downcase != ".zip" } # .zip is native debug symbols
+
+      aab_paths = [Supply.config[:aab]] unless (aab_paths = Supply.config[:aab_paths])
+      aab_paths.to_a.compact.select { |aab_path| bundle_contains_mapping?(aab_path) }.each do |aab_path|
+        UI.important("'#{aab_path}' already contains its mapping file, which Google Play uses for app bundles: `mapping` is only needed for APKs")
+      end
+    end
+
+    def bundle_contains_mapping?(aab_path)
+      require 'zip'
+      Zip::File.open(aab_path) { |zip| !zip.find_entry(BUNDLE_MAPPING_PATH).nil? }
+    rescue Zip::Error
+      false
+    end
 
     ##
     # Upload binary apk and obb and corresponding change logs with client
