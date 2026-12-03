@@ -21,6 +21,8 @@ module Fastlane
 
       # Fill categories with all built-in actions
       ActionsList.all_actions do |action|
+        next unless filename_for_action(action) # no page is generated for actions outside fastlane, e.g. its own ./fastlane/actions
+
         readable = readable_category_name(action.category)
 
         if self.categories[readable].kind_of?(Hash)

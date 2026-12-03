@@ -90,7 +90,7 @@ module Frameit
         end
       when 'title_min_height'
         unless integer_or_percentage(value)
-          UI.user_error!("padding must be an integer, or a percentage of screen size")
+          UI.user_error!("title_min_height must be an integer, or a percentage of screen size")
         end
       when 'show_complete_frame', 'title_below_image'
         UI.user_error!("'#{key}' must be a Boolean") unless [true, false].include?(value)

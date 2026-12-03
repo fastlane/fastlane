@@ -31,7 +31,7 @@ module Fastlane
         # Attention: This is NOT the version number - but the build number
 
         agv_disabled = !system([command_prefix, 'agvtool what-version', command_suffix].join(' '))
-        raise "Apple Generic Versioning is not enabled." if agv_disabled && params[:build_number].nil?
+        raise "agvtool can't read the build number: your target has no Current Project Version." if agv_disabled && params[:build_number].nil?
 
         mode = params[:skip_info_plist] ? '' : ' -all'
         command = [
@@ -54,19 +54,23 @@ module Fastlane
         return Actions.lane_context[SharedValues::BUILD_NUMBER] = build_number
       rescue Fastlane::Helper::AgvtoolHelper::DamagedProjectError
         raise
-      rescue
-        UI.user_error!("Apple Generic Versioning is not enabled in this project.\nBefore being able to increment and read the version number from your Xcode project, you first need to setup your project properly. Please follow the guide at https://developer.apple.com/library/content/qa/qa1827/_index.html")
+      rescue => ex
+        UI.user_error!("#{ex.message}\n#{Helper::AgvtoolHelper::BUILD_NUMBER_SETUP_HINT}")
       end
 
       def self.description
         "Increment the build number of your project"
       end
 
+      def self.details
+        Helper::AgvtoolHelper::BUILD_NUMBER_SETUP_DOCS
+      end
+
       def self.available_options
         [
           FastlaneCore::ConfigItem.new(key: :build_number,
                                        env_name: "FL_BUILD_NUMBER_BUILD_NUMBER",
-                                       description: "Change to a specific version. When you provide this parameter, Apple Generic Versioning does not have to be enabled",
+                                       description: "Change to a specific version. When you provide this parameter, Current Project Version does not have to be set",
                                        optional: true,
                                        skip_type_validation: true), # allow Integer, String
           FastlaneCore::ConfigItem.new(key: :skip_info_plist,
