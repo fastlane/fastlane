@@ -40,6 +40,41 @@ describe Produce::Service do
       end.to raise_error(FastlaneCore::Interface::FastlaneError, %r{require a username/password login session})
     end
 
+    it "fails fast for fonts, which the API doesn't accept either" do
+      config_with
+      allow(Spaceship::ConnectAPI).to receive(:token).and_return(fake_token)
+      fake_bundle_id = double("service_bundle_id")
+      allow_any_instance_of(Produce::Service).to receive(:bundle_id).and_return(fake_bundle_id)
+      expect(fake_bundle_id).not_to receive(:update_capability)
+
+      expect do
+        Produce::Service.new.update(true, options_with(fonts: "on", push_notification: "on"))
+      end.to raise_error(FastlaneCore::Interface::FastlaneError, /Cannot modify 'fonts'/)
+    end
+
+    it "lists as API-key unsupported exactly the services whose capability type is outside Apple's CapabilityType" do
+      # The CapabilityType enum of the App Store Connect API (OpenAPI 4.6): the only types it accepts
+      capability_types = %w(ICLOUD IN_APP_PURCHASE GAME_CENTER PUSH_NOTIFICATIONS WALLET INTER_APP_AUDIO MAPS ASSOCIATED_DOMAINS PERSONAL_VPN APP_GROUPS HEALTHKIT
+                            HOMEKIT WIRELESS_ACCESSORY_CONFIGURATION APPLE_PAY DATA_PROTECTION SIRIKIT NETWORK_EXTENSIONS MULTIPATH HOT_SPOT NFC_TAG_READING CLASSKIT
+                            AUTOFILL_CREDENTIAL_PROVIDER ACCESS_WIFI_INFORMATION NETWORK_CUSTOM_PROTOCOL COREMEDIA_HLS_LOW_LATENCY SYSTEM_EXTENSION_INSTALL
+                            USER_MANAGEMENT APPLE_ID_AUTH)
+      config_with
+      allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+      fake_bundle_id = double("service_bundle_id")
+      allow_any_instance_of(Produce::Service).to receive(:bundle_id).and_return(fake_bundle_id)
+      sent = []
+      allow(fake_bundle_id).to receive(:update_capability) { |type, **| sent << type }
+      values = { data_protection: "complete", game_center: "ios", icloud: "xcode6_compatible" }
+
+      outside = Produce::DeveloperCenter::ALLOWED_SERVICES.keys.select do |service|
+        sent.clear
+        Produce::Service.new.update(true, options_with(service => values.fetch(service, "on")))
+        (sent - capability_types).any?
+      end
+
+      expect(Produce::DeveloperCenter::PORTAL_UNSUPPORTED_SERVICES).to match_array(outside)
+    end
+
     it "fails fast for disabling too — the API rejects these types either way" do
       config_with
       allow(Spaceship::ConnectAPI).to receive(:token).and_return(fake_token)
