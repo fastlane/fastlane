@@ -46,7 +46,7 @@ module Fastlane
           # Bump to refetch every plugin, e.g. when a new value is added to the cache
           CACHE_VERSION = 2
 
-          # The homepage is later called with GITHUB_API_TOKEN, so only an exact github.com host qualifies
+          # The homepage is later called with FL_GITHUB_RELEASE_API_BEARER, so only an exact github.com host qualifies
           def self.github_page?(url)
             uri = URI.parse(url.to_s)
             uri.kind_of?(URI::HTTPS) && uri.host == "github.com"
