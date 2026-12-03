@@ -54,7 +54,7 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
     Dir.mktmpdir("plugin-scores") do |tmp|
       cache_path = File.join(tmp, "cache.yml")
       File.write(cache_path, cache.to_yaml) if cache
-      FastlaneSpec::Env.with_env_values("GITHUB_USER_NAME" => "user", "GITHUB_API_TOKEN" => "token") do
+      FastlaneSpec::Env.with_env_values("FL_GITHUB_RELEASE_API_BEARER" => "token") do
         yield(described_class.new(hash, cache_path), cache_path)
       end
     end
@@ -187,6 +187,15 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
           expect(score.cache[score.name][:public_github_repo]).to be(true)
           expect(score.data[:github_stars]).to eq(7)
           expect(score.data[:github_archived]).to be(false)
+        end
+      end
+
+      it "sends the token as a Bearer, which GitHub App tokens need" do
+        stub_repo
+        stub_contributors(status: 200, body: [{}].to_json)
+
+        fetch_github_data do |score|
+          expect(a_request(:get, api_url).with(headers: { "Authorization" => "Bearer token" })).to have_been_made
         end
       end
 

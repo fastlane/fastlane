@@ -1,0 +1,98 @@
+---
+name: Release Step 3 - Update Docs
+
+on:
+  workflow_run:
+    workflows: ["Release Step 2 - Create GitHub Release"]
+    branches:
+      - master
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to document'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  update_docs:
+    runs-on: ubuntu-latest
+    environment: docs
+    if: ${{ github.repository == 'fastlane/fastlane' && (github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch') }}
+
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+    - name: Download release tag artifact
+      if: ${{ github.event_name == 'workflow_run' }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        run-id: ${{ github.event.workflow_run.id }}
+        name: release_tag
+        path: ${{ runner.temp }}/release_tag
+
+    - name: Determine version
+      id: version
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        INPUT_VERSION: ${{ github.event.inputs.version }}
+        TAG_FILE: ${{ runner.temp }}/release_tag/latest_fl_version.txt
+      run: |
+        if [ "$EVENT_NAME" = "workflow_run" ]; then
+          version=$(cat "$TAG_FILE")
+        else
+          version="$INPUT_VERSION"
+        fi
+        # The artifact comes from another workflow run: accept a version number and nothing else
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "Refusing unexpected version: '$version'"
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ steps.version.outputs.version }}
+        persist-credentials: false
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+      with:
+        ruby-version: '3.4'
+        bundler-cache: true
+
+    - name: Create GitHub App token
+      id: app-token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ vars.DOCS_APP_CLIENT_ID }}
+        private-key: ${{ secrets.DOCS_APP_PRIVATE_KEY }}
+        owner: fastlane
+        repositories: docs
+        permission-contents: write
+        permission-pull-requests: write
+
+    - name: Configure git as the app
+      env:
+        GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+      run: |
+        user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+        git config --global user.name "${APP_SLUG}[bot]"
+        git config --global user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+        gh auth setup-git
+
+    - name: Run fastlane update_docs
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+        GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        FL_GITHUB_RELEASE_API_BEARER: ${{ steps.app-token.outputs.token }}
+        SLACK_URL: ${{ secrets.SLACK_URL }}
+      run: bundle exec fastlane update_docs version:"$VERSION"
