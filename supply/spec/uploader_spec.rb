@@ -494,6 +494,50 @@ describe Supply do
       end
     end
 
+    describe '#upload_mapping' do
+      let(:client) { double('client') }
+
+      def write_bundle(path, entries)
+        require 'zip'
+        Zip::OutputStream.open(path) do |zip|
+          entries.each do |entry|
+            zip.put_next_entry(entry)
+            zip.write('content')
+          end
+        end
+      end
+
+      def upload_mapping_with(mapping_name, bundle_entries)
+        Dir.mktmpdir do |dir|
+          aab = File.join(dir, 'app.aab')
+          write_bundle(aab, bundle_entries)
+          mapping = File.join(dir, mapping_name)
+          File.write(mapping, 'mapping')
+          Supply.config = { aab: aab, mapping: mapping }
+          allow(Supply::Client).to receive(:make_from_config).and_return(client)
+          expect(client).to receive(:upload_mapping).with(mapping, 42)
+
+          Supply::Uploader.new.upload_mapping([42])
+          aab
+        end
+      end
+
+      it 'warns, and still uploads, when the app bundle already contains the mapping file' do
+        expect(FastlaneCore::UI).to receive(:important).with(/app\.aab' already contains its mapping file.*only needed for APKs/)
+        upload_mapping_with('mapping.txt', ['BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map', 'base/dex/classes.dex'])
+      end
+
+      it "doesn't warn when the app bundle has no mapping file" do
+        expect(FastlaneCore::UI).not_to receive(:important)
+        upload_mapping_with('mapping.txt', ['base/dex/classes.dex'])
+      end
+
+      it "doesn't warn for native debug symbols" do
+        expect(FastlaneCore::UI).not_to receive(:important)
+        upload_mapping_with('native-debug-symbols.zip', ['BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map'])
+      end
+    end
+
     describe '#upload_screenshots' do
       it 'uploads the framed copy of a screenshot instead of both' do
         Dir.mktmpdir do |metadata_path|
