@@ -36,8 +36,9 @@ describe Snapshot::SimulatorLauncher do
   end
 
   describe "#take_screenshots_simultaneously" do
+    let(:launch_args_set) { [[""]] }
     let(:launcher_config) do
-      instance_double(Snapshot::SimulatorLauncherConfiguration, launch_args_set: [[""]], languages: ["en-US"], concurrent_simulators?: true, devices: devices)
+      instance_double(Snapshot::SimulatorLauncherConfiguration, launch_args_set: launch_args_set, languages: ["en-US"], concurrent_simulators?: true, devices: devices)
     end
     let(:launcher) { Snapshot::SimulatorLauncher.new(launcher_configuration: launcher_config) }
 
@@ -75,6 +76,21 @@ describe Snapshot::SimulatorLauncher do
         expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, [""], batch_index: 1).ordered.and_return(true)
 
         launcher.take_screenshots_simultaneously
+      end
+
+      context "with multiple launch argument sets" do
+        let(:first_launch_args) { [0, "first"] }
+        let(:second_launch_args) { [1, "second"] }
+        let(:launch_args_set) { [first_launch_args, second_launch_args] }
+
+        it "continues batch numbering for one language across all sets" do
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17"], "en-US", nil, first_launch_args, batch_index: 0).ordered.and_return(true)
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, first_launch_args, batch_index: 1).ordered.and_return(true)
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17"], "en-US", nil, second_launch_args, batch_index: 2).ordered.and_return(true)
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, second_launch_args, batch_index: 3).ordered.and_return(true)
+
+          launcher.take_screenshots_simultaneously
+        end
       end
     end
   end

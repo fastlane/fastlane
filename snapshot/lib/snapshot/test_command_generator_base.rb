@@ -111,9 +111,23 @@ module Snapshot
       end
 
       def resolve_result_bundle_path(language, locale, batch_index: 0)
+        remove_stale_result_bundles(language, locale) if batch_index.zero?
         path = result_bundle_path(language, locale, batch_index: batch_index)
         FileUtils.remove_dir(path) if File.directory?(path)
         path
+      end
+
+      def remove_stale_result_bundles(language, locale)
+        directory = File.join(Snapshot.config[:output_directory], "test_output", locale || language)
+        return unless File.directory?(directory)
+
+        scheme = Regexp.escape(Snapshot.config[:scheme])
+        Dir.children(directory).each do |entry|
+          next unless entry.match?(/\A#{scheme}-batch-\d+\.xcresult\z/)
+
+          path = File.join(directory, entry)
+          FileUtils.remove_dir(path) if File.directory?(path)
+        end
       end
 
       def initialize

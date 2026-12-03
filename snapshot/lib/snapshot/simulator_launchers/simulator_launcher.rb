@@ -42,6 +42,7 @@ module Snapshot
 
     def take_screenshots_simultaneously
       languages_finished = {}
+      batch_indexes = Hash.new(0)
       launcher_config.launch_args_set.each do |launch_args|
         launcher_config.languages.each_with_index do |language, language_index|
           locale = nil
@@ -66,7 +67,10 @@ module Snapshot
             device_batches = launcher_config.devices.map { |d| [d] }
           end
 
-          device_batches.each_with_index do |devices, batch_index|
+          device_batches.each do |devices|
+            language_key = locale || language
+            batch_index = batch_indexes[language_key]
+            batch_indexes[language_key] += 1
             languages_finished[language] = launch_simultaneously(devices, language, locale, launch_args, batch_index: batch_index)
           end
         end
