@@ -164,34 +164,33 @@ module Deliver
     def wait_for_complete(iterator)
       retry_count = 0
       start_time = Time.now
-      Helper.with_loading_indicator("Waiting for all the screenshots processed...") do
-        loop do
-          failing_screenshots = []
-          # App Store Connect publishes a screenshot's `sourceFileChecksum` shortly after its state becomes COMPLETE. (#30094)
-          incomplete_screenshots = []
-          state_counts = iterator.each_app_screenshot.map { |_, _, app_screenshot| app_screenshot }.each_with_object({}) do |app_screenshot, hash|
-            state = app_screenshot.asset_delivery_state['state']
-            hash[state] ||= 0
-            hash[state] += 1
-            failing_screenshots << app_screenshot if app_screenshot.error?
-            incomplete_screenshots << app_screenshot if state == 'UPLOAD_COMPLETE' || (state == 'COMPLETE' && app_screenshot.source_file_checksum.nil?)
-          end
-
-          result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
-          return result if incomplete_screenshots.empty?
-
-          if @processing_timeout && Time.now - start_time >= @processing_timeout
-            # Retry them like failed ones: deleted, then uploaded again
-            UI.important("App Store Connect didn't finish processing #{incomplete_screenshots.count} screenshot(s) within #{@processing_timeout} seconds. They'll be uploaded again.")
-            return UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots + incomplete_screenshots)
-          end
-
-          # sleep with exponential backoff, at most a minute
-          interval = [5 + (2**retry_count), 60].min
-          UI.message("There are still incomplete screenshots. Will check the states again in #{interval} secs - #{state_counts}")
-          sleep(interval)
-          retry_count += 1
+      loop do
+        failing_screenshots = []
+        # App Store Connect publishes a screenshot's `sourceFileChecksum` shortly after its state becomes COMPLETE. (#30094)
+        incomplete_screenshots = []
+        state_counts = iterator.each_app_screenshot.map { |_, _, app_screenshot| app_screenshot }.each_with_object({}) do |app_screenshot, hash|
+          state = app_screenshot.asset_delivery_state['state']
+          hash[state] ||= 0
+          hash[state] += 1
+          failing_screenshots << app_screenshot if app_screenshot.error?
+          incomplete_screenshots << app_screenshot if state == 'UPLOAD_COMPLETE' || (state == 'COMPLETE' && app_screenshot.source_file_checksum.nil?)
         end
+
+        result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
+        return result if incomplete_screenshots.empty?
+
+        if @processing_timeout && Time.now - start_time >= @processing_timeout
+          # Retry them like failed ones: deleted, then uploaded again
+          UI.important("App Store Connect didn't finish processing #{incomplete_screenshots.count} screenshot(s) within #{@processing_timeout} seconds. They'll be uploaded again.")
+          return UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots + incomplete_screenshots)
+        end
+
+        # sleep with exponential backoff, at most a minute
+        interval = [5 + (2**retry_count), 60].min
+        # Printed before the spinner: a message printed while it spins lands on its line
+        UI.message("There are still incomplete screenshots. Will check the states again in #{interval} secs - #{state_counts}")
+        Helper.with_loading_indicator("Waiting for all the screenshots processed...") { sleep(interval) }
+        retry_count += 1
       end
     end
 
@@ -224,11 +223,11 @@ module Deliver
 
     def create_delete_worker
       FastlaneCore::QueueWorker.new do |job|
-        target = "id=#{job.app_screenshot.id} #{job.locale} #{job.app_screenshot.file_name}"
-        UI.verbose("Deleting '#{target}'")
+        target = "#{job.locale}/#{job.app_screenshot.file_name}"
+        UI.verbose("Deleting '#{target}' (id=#{job.app_screenshot.id})")
         start_time = Time.now
         job.app_screenshot.delete!
-        UI.message("Deleted '#{target}' -  (#{Time.now - start_time} secs)")
+        UI.message("Deleted '#{target}' (#{Time.now - start_time} secs)")
       end
     end
 
