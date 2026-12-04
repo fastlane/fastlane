@@ -46,7 +46,7 @@ module Fastlane
           # Bump to refetch every plugin, e.g. when a new value is added to the cache
           CACHE_VERSION = 2
 
-          # The homepage is later called with GITHUB_API_TOKEN, so only an exact github.com host qualifies
+          # The homepage is later called with FL_GITHUB_RELEASE_API_BEARER, so only an exact github.com host qualifies
           def self.github_page?(url)
             uri = URI.parse(url.to_s)
             uri.kind_of?(URI::HTTPS) && uri.host == "github.com"
@@ -55,8 +55,8 @@ module Fastlane
           end
 
           def initialize(hash, cache_path)
-            if ENV["GITHUB_USER_NAME"].to_s.length == 0 || ENV["GITHUB_API_TOKEN"].to_s.length == 0
-              raise "Missing ENV variables GITHUB_USER_NAME and/or GITHUB_API_TOKEN"
+            if ENV["FL_GITHUB_RELEASE_API_BEARER"].to_s.length == 0
+              raise "Missing ENV variable FL_GITHUB_RELEASE_API_BEARER"
             end
 
             self.name = hash["name"]
@@ -344,7 +344,7 @@ module Fastlane
               builder.response(:follow_redirects)
               builder.adapter(Faraday.default_adapter)
             end
-            conn.headers[:authorization] = Faraday::Utils.basic_header_from(ENV["GITHUB_USER_NAME"], ENV["GITHUB_API_TOKEN"])
+            conn.headers[:authorization] = "Bearer #{ENV['FL_GITHUB_RELEASE_API_BEARER']}"
             conn.get('', params)
           end
 
