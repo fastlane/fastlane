@@ -216,6 +216,15 @@ module Supply
                                      description: "Whether to use sha256 comparison to skip upload of images and screenshots that are already in Play Store",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :clear_missing_screenshot_types,
+                                     env_name: "SUPPLY_CLEAR_MISSING_SCREENSHOT_TYPES",
+                                     optional: true,
+                                     type: Array,
+                                     description: "Screenshot types to delete from Google Play for a language that has no local screenshots of that type (#{Supply::SCREENSHOT_TYPES.join(', ')})",
+                                     verify_block: proc do |value|
+                                       unknown = value - Supply::SCREENSHOT_TYPES
+                                       UI.user_error!("Unknown screenshot types: #{unknown.join(', ')}. Use any of #{Supply::SCREENSHOT_TYPES.join(', ')}") unless unknown.empty?
+                                     end),
         FastlaneCore::ConfigItem.new(key: :track_promote_to,
                                      env_name: "SUPPLY_TRACK_PROMOTE_TO",
                                      optional: true,

@@ -354,7 +354,13 @@ module Supply
       Supply::SCREENSHOT_TYPES.each do |screenshot_type|
         search = File.join(metadata_path, language, Supply::IMAGES_FOLDER_NAME, screenshot_type, "*.#{IMAGE_FILE_EXTENSIONS}")
         paths = without_framed_originals(Dir.glob(search, File::FNM_CASEFOLD).sort)
-        next unless paths.count > 0
+        if paths.empty?
+          if Array(Supply.config[:clear_missing_screenshot_types]).include?(screenshot_type)
+            UI.message("🚮 Deleting #{language} #{screenshot_type} screenshots, as there are none locally...")
+            client.clear_screenshots(image_type: screenshot_type, language: language)
+          end
+          next
+        end
 
         if Supply.config[:sync_image_upload]
           UI.message("🔍 Checking #{screenshot_type} checksums...")
