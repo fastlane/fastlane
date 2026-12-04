@@ -86,8 +86,15 @@ module Produce
     }
 
     # Not in the API's `CapabilityType`: an App Store Connect API key can't set these,
-    # they need a login session.
-    PORTAL_UNSUPPORTED_SERVICES = [:extended_virtual_address_space, :increased_memory_limit, :increased_memory_limit_debugging].freeze
+    # they need a login session. produce/spec/service_spec.rb checks this list against Produce::Service#update.
+    PORTAL_UNSUPPORTED_SERVICES = [
+      :app_attest, :car_play_audio_app, :car_play_messaging_app, :car_play_navigation_app, :car_play_voip_calling_app, :communication_notifications,
+      :critical_alerts, :declared_age_range, :driver_kit, :driver_kit_endpoint_security, :driver_kit_family_hid_device,
+      :driver_kit_family_networking, :driver_kit_family_serial, :driver_kit_hid_event_service, :driver_kit_transport_hid,
+      :extended_virtual_address_space, :family_controls, :file_provider_testing_mode, :fonts, :group_activities, :health_kit_estimate_recalibration,
+      :hls_interstitial_preview, :hotspot_helper, :increased_memory_limit, :increased_memory_limit_debugging, :managed_associated_domains,
+      :multitasking_camera_access, :music_kit, :sf_universal_link_api, :shazam_kit, :time_sensitive_notifications, :vp9_decoder
+    ].freeze
 
     def portal_unsupported_service?(key)
       PORTAL_UNSUPPORTED_SERVICES.include?(key.to_sym)
@@ -280,7 +287,7 @@ module Produce
     def enable_inline_services(config_enabled_services)
       unsupported = config_enabled_services.select { |k, _v| portal_unsupported_service?(k.to_sym) }
       unless unsupported.empty?
-        UI.important("Skipping capabilities that cannot be enabled via the App Store Connect API key: #{unsupported.keys.join(', ')} — they require a username/password login session.")
+        UI.important("Skipping capabilities that cannot be enabled via the App Store Connect API key: #{unsupported.keys.join(', ')} — they are not in the App Store Connect API (spec 4.6.1) and require a username/password login session.")
       end
       to_enable = config_enabled_services.reject { |k, v| v == SERVICE_OFF || portal_unsupported_service?(k.to_sym) }
       return if to_enable.empty?
