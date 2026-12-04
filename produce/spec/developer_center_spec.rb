@@ -110,6 +110,21 @@ describe Produce::DeveloperCenter do
       expect(result).to eq(true)
     end
 
+    it "skips capabilities the API doesn't accept, naming the API spec they were checked against" do
+      config_with(api_key: api_key, enable_services: { push_notification: "on", fonts: "on" })
+      allow(Spaceship::ConnectAPI::BundleId).to receive(:find).and_return(nil)
+      allow(Spaceship::ConnectAPI::BundleId).to receive(:create).and_return(double("created_bundle_id", id: "ABC123"))
+      fake_service = instance_double(Produce::Service)
+      allow(Produce::Service).to receive(:new).and_return(fake_service)
+      expect(fake_service).to receive(:update) { |_on, options| expect(options.__hash__.keys).to eq([:push_notification]) }
+      allow(UI).to receive(:important)
+      expect(UI).to receive(:important).with(%r{fonts — they are not in the App Store Connect API \(spec 4\.6\.1\) and require a username/password login session})
+
+      instance = Produce::DeveloperCenter.new
+      instance.send(:login)
+      instance.create_new_app
+    end
+
     it "drives the real Produce::Service#update without erroring on the options adapter" do
       config_with(api_key: api_key, enable_services: { push_notification: "on", app_group: "off" })
       allow(Spaceship::ConnectAPI::BundleId).to receive(:find).and_return(nil)

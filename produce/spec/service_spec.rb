@@ -37,7 +37,7 @@ describe Produce::Service do
 
       expect do
         Produce::Service.new.update(true, options_with(increased_memory_limit: "on"))
-      end.to raise_error(FastlaneCore::Interface::FastlaneError, %r{require a username/password login session})
+      end.to raise_error(FastlaneCore::Interface::FastlaneError, %r{not in the App Store Connect API \(spec 4\.6\.1\) and require a username/password login session})
     end
 
     it "fails fast for fonts, which the API doesn't accept either" do

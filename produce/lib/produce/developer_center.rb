@@ -287,7 +287,7 @@ module Produce
     def enable_inline_services(config_enabled_services)
       unsupported = config_enabled_services.select { |k, _v| portal_unsupported_service?(k.to_sym) }
       unless unsupported.empty?
-        UI.important("Skipping capabilities that cannot be enabled via the App Store Connect API key: #{unsupported.keys.join(', ')} — they require a username/password login session.")
+        UI.important("Skipping capabilities that cannot be enabled via the App Store Connect API key: #{unsupported.keys.join(', ')} — they are not in the App Store Connect API (spec 4.6.1) and require a username/password login session.")
       end
       to_enable = config_enabled_services.reject { |k, v| v == SERVICE_OFF || portal_unsupported_service?(k.to_sym) }
       return if to_enable.empty?
