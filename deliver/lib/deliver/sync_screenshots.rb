@@ -101,6 +101,9 @@ module Deliver
       return if !result.processing? && result.screenshot_count == screenshots.count
 
       status = "#{screenshots.count} local screenshots, #{result.screenshot_count} processed on App Store Connect, states: #{result.asset_delivery_state_counts}"
+      screenshots_to_delete, screenshots_to_upload = screenshots_to_sync(iterator, screenshots)
+      UI.error("Missing on App Store Connect: #{screenshots_to_upload.map(&:path).join(', ')}") unless screenshots_to_upload.empty?
+      UI.error("Not in the local screenshots: #{screenshots_to_delete.map(&:path).join(', ')}") unless screenshots_to_delete.empty?
       result.failing_screenshots.each do |app_screenshot|
         UI.error("App Store Connect failed to process '#{app_screenshot.file_name}': #{app_screenshot.error_messages.join(', ')}")
       end
@@ -117,8 +120,21 @@ module Deliver
 
     # This is a testable method that focuses on figuring out what to update
     def do_replace_screenshots(iterator, screenshots, delete_worker, upload_worker)
+      screenshots_to_delete, screenshots_to_upload = screenshots_to_sync(iterator, screenshots)
+
+      delete_jobs = screenshots_to_delete.map { |x| DeleteScreenshotJob.new(x.context[:app_screenshot], x.context[:locale]) }
+      delete_worker.batch_enqueue(delete_jobs)
+      delete_worker.start
+
+      upload_jobs = screenshots_to_upload.map { |x| UploadScreenshotJob.new(x.context[:app_screenshot_set], x.context[:screenshot].path) }
+      upload_worker.batch_enqueue(upload_jobs)
+      upload_worker.start
+    end
+
+    # Returns the remote screenshots to delete and the local ones to upload
+    def screenshots_to_sync(iterator, screenshots)
       remote_screenshots = iterator.each_app_screenshot.map do |localization, app_screenshot_set, app_screenshot|
-        ScreenshotComparable.create_from_remote(app_screenshot: app_screenshot, locale: localization.locale)
+        ScreenshotComparable.create_from_remote(app_screenshot: app_screenshot, app_screenshot_set: app_screenshot_set, locale: localization.locale)
       end
 
       local_screenshots = iterator.each_local_screenshot(screenshots.group_by(&:language)).map do |localization, app_screenshot_set, screenshot, index|
@@ -134,13 +150,13 @@ module Deliver
       screenshots_to_delete = remote_screenshots - local_screenshots
       screenshots_to_upload = local_screenshots - remote_screenshots
 
-      delete_jobs = screenshots_to_delete.map { |x| DeleteScreenshotJob.new(x.context[:app_screenshot], x.context[:locale]) }
-      delete_worker.batch_enqueue(delete_jobs)
-      delete_worker.start
+      # `Array#-` drops every copy of a key: delete the extra copies of the screenshots kept, keeping a processed one
+      (remote_screenshots - screenshots_to_delete).group_by(&:key).each_value do |copies|
+        next if copies.size == 1
+        screenshots_to_delete += copies.sort_by { |copy| copy.context[:app_screenshot].complete? ? 0 : 1 }.drop(1)
+      end
 
-      upload_jobs = screenshots_to_upload.map { |x| UploadScreenshotJob.new(x.context[:app_screenshot_set], x.context[:screenshot].path) }
-      upload_worker.batch_enqueue(upload_jobs)
-      upload_worker.start
+      [screenshots_to_delete, screenshots_to_upload]
     end
 
     def wait_for_complete(iterator)
