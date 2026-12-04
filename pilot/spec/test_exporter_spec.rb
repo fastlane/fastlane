@@ -45,7 +45,7 @@ describe Pilot::TesterExporter do
     end
 
     context "when testers have install data" do
-      let(:fake_app) { "fake app" }
+      let(:fake_app) { +"fake app" }
       let(:test_group) { Spaceship::ConnectAPI::BetaGroup.new("1", { name: "Test Group" }) }
       let(:installed_tester) do
         Spaceship::ConnectAPI::BetaTester.new("1", {
@@ -84,7 +84,7 @@ describe Pilot::TesterExporter do
     end
 
     context "when installed testers have a bare build number" do
-      let(:fake_app) { "fake app" }
+      let(:fake_app) { +"fake app" }
       let(:test_group) { Spaceship::ConnectAPI::BetaGroup.new("1", { name: "Test Group" }) }
       let(:testers) do
         ["one", "two"].each_with_index.map do |name, index|

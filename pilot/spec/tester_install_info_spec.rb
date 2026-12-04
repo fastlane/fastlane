@@ -1,5 +1,5 @@
 describe Pilot::TesterInstallInfo do
-  let(:app) { "fake app" }
+  let(:app) { +"fake app" }
   subject(:install_info) { Pilot::TesterInstallInfo.new(app: app) }
 
   before(:each) do
