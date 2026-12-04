@@ -40,6 +40,10 @@ module Spaceship
         (asset_delivery_state || {})["state"] == "AWAITING_UPLOAD"
       end
 
+      def upload_complete?
+        (asset_delivery_state || {})["state"] == "UPLOAD_COMPLETE"
+      end
+
       def complete?
         (asset_delivery_state || {})["state"] == "COMPLETE"
       end
@@ -104,7 +108,7 @@ module Spaceship
           # insert will eventually go through.
           #
           # When this is observed, we will poll until we find the matching screenshot that
-          # is awaiting for upload and file size
+          # is awaiting upload, with the same file name and size
           #
           # https://github.com/fastlane/fastlane/pull/16842
           time = Time.now.to_i
@@ -122,7 +126,7 @@ module Spaceship
                           .app_screenshots
 
             screenshot = screenshots.find do |s|
-              s.awaiting_upload? && s.file_size == filesize
+              s.awaiting_upload? && s.file_name == filename && s.file_size == filesize
             end
 
             break if screenshot
@@ -154,7 +158,7 @@ module Spaceship
           puts("Failed to patch app screenshot. Update may have gone through so verifying") if Spaceship::Globals.verbose?
 
           screenshot = client.get_app_screenshot(app_screenshot_id: screenshot.id).first
-          raise error unless screenshot.complete?
+          raise error unless screenshot.upload_complete? || screenshot.complete?
         end
 
         # Wait for processing
