@@ -1,7 +1,6 @@
 require 'fastlane_core/device_manager'
 require 'fastlane_core/project'
 require 'pathname'
-require 'set'
 require_relative 'module'
 
 module Scan
@@ -19,13 +18,24 @@ module Scan
     def self.set_additional_default_values
       config = Scan.config
 
+      # The project and the simulators are kept on the module, and are only set below when this
+      # run has them. Start without the ones an earlier run in this process found, so a Swift
+      # package, or a project that doesn't test on a simulator, doesn't use those instead
+      Scan.project = nil
+      Scan.devices = nil
+
       # First, try loading the Scanfile from the current directory
       config.load_configuration_file(Scan.scanfile_name)
 
       prevalidate
 
-      # Detect the project if not SPM package
-      if Scan.config[:package_path].nil?
+      # Without a project to pick a simulator from, xcodebuild refuses an .xctestrun with no -destination
+      if xctestrun_without_project? && Scan.config[:destination].nil? && Array(Scan.config[:devices] || Scan.config[:device]).empty?
+        UI.user_error!("Pass `destination` (for example \"platform=macOS\") or `device` with `xctestrun` when there is no project")
+      end
+
+      # Detect the project if not SPM package, nor an .xctestrun run with no project around
+      if Scan.config[:package_path].nil? && !xctestrun_without_project?
         FastlaneCore::Project.detect_projects(config)
         Scan.project = FastlaneCore::Project.new(config)
 
@@ -38,21 +48,14 @@ module Scan
         Scan.project.select_scheme
       end
 
-      devices = Scan.config[:devices] || Array(Scan.config[:device]) # important to use Array(nil) for when the value is nil
-      if devices.count > 0
-        detect_simulator(devices, '', '', '', nil)
-      elsif Scan.project
-        if Scan.project.ios?
-          # An iPhone 5s is a reasonably small and useful default for tests
-          detect_simulator(devices, 'iOS', 'IPHONEOS_DEPLOYMENT_TARGET', 'iPhone 5s', nil)
-        elsif Scan.project.tvos?
-          detect_simulator(devices, 'tvOS', 'TVOS_DEPLOYMENT_TARGET', 'Apple TV 1080p', 'TV')
-        end
-      end
+      select_simulators
 
       detect_destination
 
       default_derived_data
+
+      # xcodebuild runs from the package directory, scan reads derived data from the current one
+      Scan.config[:derived_data_path] = File.expand_path(Scan.config[:derived_data_path]) if Scan.config[:package_path] && Scan.config[:derived_data_path].to_s != ""
 
       coerce_to_array_of_strings(:only_testing)
       coerce_to_array_of_strings(:skip_testing)
@@ -61,6 +64,24 @@ module Scan
       coerce_to_array_of_strings(:skip_test_configurations)
 
       return config
+    end
+
+    # An .xctestrun file can be run without a project: xcodebuild only needs the file
+    def self.xctestrun_without_project?
+      return false unless Scan.config[:xctestrun]
+      return false if Scan.config[:project] || Scan.config[:workspace]
+
+      Dir["./*.xcworkspace", "./*.xcodeproj"].empty?
+    end
+
+    # These options act on the simulators scan picks, and with only a destination
+    # (and no build settings to read) it has none
+    def self.verify_simulator_options_without_devices
+      options = [:reset_simulator, :reinstall_app, :prelaunch_simulator, :include_simulator_logs].select { |option| Scan.config[option] }
+      return if options.empty?
+
+      UI.user_error!("Set `device` or `devices` to use #{options.map { |option| "`#{option}`" }.join(', ')}: scan can't tell which simulators to use" \
+                     " from `destination` while fetching build settings is disallowed by #{Scan.project.xcodebuild_settings_lookup_disallowed_by}.")
     end
 
     def self.prevalidate
@@ -83,10 +104,48 @@ module Scan
       Scan.config[config_key] = config_value.map(&:to_s)
     end
 
+    # Pick the simulators from device(s) or destination, or a default for the project's platform
+    def self.select_simulators
+      # important to use Array(nil) for when the value is nil
+      explicit_devices = Scan.config[:devices] || Array(Scan.config[:device])
+      # With build settings lookups disallowed, `destination` is passed through to xcodebuild as is
+      lookup_disallowed = Scan.project&.xcodebuild_settings_lookup_disallowed_by
+      destination_devices, destination_udids = lookup_disallowed ? [[], []] : devices_from_destination(Scan.config[:destination])
+      if explicit_devices.any?
+        if destination_devices.any? || destination_udids.any?
+          UI.important("Both `device(s)` and `destination` provided; simulators are selected by `device(s)`, but xcodebuild still runs on `destination`")
+        end
+        destination_devices = []
+        destination_udids = []
+      end
+
+      devices = explicit_devices.any? ? explicit_devices : destination_devices
+      if devices.any? || destination_udids.any?
+        detect_simulator(devices, '', '', '', nil, destination_udids)
+      elsif Scan.project && Scan.config[:destination] && Scan.project.xcodebuild_settings_lookup_disallowed_by
+        # The destination already says where to test, so don't read build settings to pick a default simulator
+        verify_simulator_options_without_devices
+      elsif Scan.config[:destination] && !destination_includes_simulator?(Scan.config[:destination])
+        # A device, generic device or Mac destination: no simulator to pick, the host may have none
+        ignored = [:reset_simulator, :reinstall_app, :prelaunch_simulator, :include_simulator_logs].select { |option| Scan.config[option] }
+        UI.important("Ignoring #{ignored.map { |option| "`#{option}`" }.join(', ')}: `destination` has no simulator") if ignored.any?
+      elsif Scan.project
+        # Picking a default simulator reads the project's supported platforms
+        Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: %w(device devices destination))
+        if Scan.project.ios?
+          # An iPhone 5s is a reasonably small and useful default for tests
+          detect_simulator(devices, 'iOS', 'IPHONEOS_DEPLOYMENT_TARGET', 'iPhone 5s', nil)
+        elsif Scan.project.tvos?
+          detect_simulator(devices, 'tvOS', 'TVOS_DEPLOYMENT_TARGET', 'Apple TV 1080p', 'TV')
+        end
+      end
+    end
+
     def self.default_derived_data
       return unless Scan.project
 
       return unless Scan.config[:derived_data_path].to_s.empty?
+      Scan.project.verify_xcodebuild_settings_lookup_allowed!("BUILT_PRODUCTS_DIR", option: "derived_data_path")
       default_path = Scan.project.build_settings(key: "BUILT_PRODUCTS_DIR")
       # => /Users/.../Library/Developer/Xcode/DerivedData/app-bqrfaojicpsqnoglloisfftjhksc/Build/Products/Release-iphoneos
       # We got 3 folders up to point to ".../DerivedData/app-[random_chars]/"
@@ -195,7 +254,34 @@ module Scan
       /\s(?=\([\d\.]+\)$)/
     end
 
-    def self.detect_simulator(devices, requested_os_type, deployment_target_key, default_device_name, simulator_type_descriptor)
+    # A destination without a platform (e.g. only `id=`) may be a simulator
+    def self.destination_includes_simulator?(destination_value)
+      Array(destination_value).compact.any? do |destination|
+        pairs = destination.split(',').select { |pair| pair.include?('=') }.map { |pair| pair.split('=', 2).map(&:strip) }
+        platform = pairs.find { |key, _| key.delete_prefix('generic/') == 'platform' }&.last
+        platform.nil? || platform.downcase.include?('simulator')
+      end
+    end
+
+    # Returns [names_with_optional_os, udids] for simulator destinations
+    def self.devices_from_destination(destination_value)
+      names = []
+      udids = []
+      Array(destination_value).compact.each do |destination|
+        fields = destination.split(',').select { |pair| pair.include?('=') }.to_h { |pair| pair.split('=', 2).map(&:strip) }
+        next unless fields['platform'].to_s.downcase.include?('simulator')
+
+        if fields['id'] && !fields['id'].empty?
+          udids << fields['id'] # id is the most specific selector
+        elsif fields['name'] && !fields['name'].empty?
+          os = fields['OS']
+          names << (os =~ /\A\d+(\.\d+)*\z/ ? "#{fields['name']} (#{os})" : fields['name'])
+        end
+      end
+      [names, udids]
+    end
+
+    def self.detect_simulator(devices, requested_os_type, deployment_target_key, default_device_name, simulator_type_descriptor, udids = [])
       clear_cache
 
       deployment_target_version = get_deployment_target_version(deployment_target_key)
@@ -252,6 +338,15 @@ module Scan
           end
         end
 
+        udids.each do |udid|
+          found = simulators.select { |sim| sim.udid == udid }
+          if found.empty?
+            UI.test_failure!("No device found with UDID '#{udid}'") if Scan.config[:ensure_devices_found]
+            UI.error("Ignoring UDID '#{udid}', couldn't find matching simulator")
+          end
+          set_of_simulators.merge(found)
+        end
+
         set_of_simulators.to_a
       end
 
@@ -275,26 +370,21 @@ module Scan
       }.reject(&:nil?).first
     end
 
-    def self.min_xcode8?
-      Helper.xcode_at_least?("8.0")
-    end
-
     def self.detect_destination
       if Scan.config[:destination]
-        # No need to show below warnings message(s) for xcode13+, because
-        # Apple recommended to have destination in all xcodebuild commands
-        # otherwise, Apple will generate warnings in console logs
+        # No need to show a warning, because Apple recommends to have
+        # destination in all xcodebuild commands, otherwise, Apple will
+        # generate warnings in console logs
         # see: https://github.com/fastlane/fastlane/issues/19579
-        return if Helper.xcode_at_least?("13.0")
-
-        UI.important("It's not recommended to set the `destination` value directly")
-        UI.important("Instead use the other options available in `fastlane scan --help`")
-        UI.important("Using your value '#{Scan.config[:destination]}' for now")
-        UI.important("because I trust you know what you're doing...")
         return
       end
 
       # building up the destination now
+      if Scan.config[:catalyst_platform] == "macos" && Scan.project
+        # Whether this is a Mac Catalyst build reads the project's build settings
+        Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTS_MACCATALYST", option: "destination")
+      end
+
       if Scan.building_mac_catalyst_for_mac?
         Scan.config[:destination] = ["platform=macOS,variant=Mac Catalyst"]
       elsif Scan.devices && Scan.devices.count > 0
@@ -307,14 +397,15 @@ module Scan
 
         Scan.config[:destination] = Scan.devices.map { |d| "platform=#{d.os_type} Simulator,id=#{d.udid}" + arch }
       elsif Scan.project && Scan.project.mac_app?
-        Scan.config[:destination] = min_xcode8? ? ["platform=macOS"] : ["platform=OS X"]
+        Scan.config[:destination] = ["platform=macOS"]
       end
     end
 
     # get deployment target version
     def self.get_deployment_target_version(deployment_target_key)
       version = Scan.config[:deployment_target_version]
-      version ||= Scan.project.build_settings(key: deployment_target_key) if Scan.project
+      # With `device`/`devices` there is no deployment target to read: the key is empty
+      version ||= Scan.project.build_settings(key: deployment_target_key) if Scan.project && !deployment_target_key.to_s.empty?
       version ||= 0
       return version
     end

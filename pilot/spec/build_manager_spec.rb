@@ -126,7 +126,7 @@ describe "Build Manager" do
   end
 
   describe "distribute submits the build for review" do
-    let(:mock_base_client) { "fake api base client" }
+    let(:mock_base_client) { +"fake api base client" }
     let(:fake_build_manager) { Pilot::BuildManager.new }
 
     let(:app) do
@@ -392,6 +392,7 @@ describe "Build Manager" do
         })
         expect(Spaceship::ConnectAPI::Build).to receive(:get).and_return(ready_to_submit_mock_build).exactly(2).times
         expect(FastlaneCore::UI).to receive(:message).with("Waiting for build 123 to process export compliance")
+        expect(fake_build_manager).to receive(:sleep).with(5)
         expect(ready_to_submit_mock_build).to receive(:build_beta_detail).and_return(build_beta_detail).exactly(3).times
 
         # Expect beta groups fetched from app. This tests:
@@ -425,6 +426,92 @@ describe "Build Manager" do
         expect(FastlaneCore::UI).to receive(:success).with(/Successfully distributed build to/)
 
         fake_build_manager.distribute(options, build: ready_to_submit_mock_build)
+      end
+    end
+  end
+
+  describe "#distribute_build beta review submission states" do
+    let(:fake_build_manager) { Pilot::BuildManager.new }
+    let(:app) do
+      Spaceship::ConnectAPI::App.new("123-123-123-123", {
+        name: "Mock App"
+      })
+    end
+    let(:pre_release_version) do
+      Spaceship::ConnectAPI::PreReleaseVersion.new("123-123-123-123", {
+        version: "1.0"
+      })
+    end
+    let(:beta_group) do
+      Spaceship::ConnectAPI::BetaGroup.new("987", {
+        name: "Beta testers"
+      })
+    end
+    let(:options) do
+      {
+        distribute_external: true,
+        groups: ["Beta testers"],
+        submit_beta_review: true
+      }
+    end
+
+    def build_for_external_state(external_state)
+      build_beta_detail = Spaceship::ConnectAPI::BuildBetaDetail.new("321", {
+        internal_build_state: Spaceship::ConnectAPI::BuildBetaDetail::InternalState::READY_FOR_BETA_TESTING,
+        external_build_state: external_state
+      })
+
+      Spaceship::ConnectAPI::Build.new("123", {
+        version: "2",
+        uses_non_exempt_encryption: false,
+        app: app,
+        pre_release_version: pre_release_version,
+        build_beta_detail: build_beta_detail
+      })
+    end
+
+    let(:messages) { [] }
+
+    before(:each) do
+      allow(app).to receive(:get_beta_groups).and_return([beta_group])
+      allow(FastlaneCore::UI).to receive(:message) do |message|
+        messages << message
+      end
+    end
+
+    state_messages = {
+      "PROCESSING" => "Build 1.0 - 2 cannot be submitted for beta review (external state: PROCESSING)",
+      "PROCESSING_EXCEPTION" => "Build 1.0 - 2 cannot be submitted for beta review (external state: PROCESSING_EXCEPTION)",
+      "MISSING_EXPORT_COMPLIANCE" => "Build 1.0 - 2 cannot be submitted for beta review (external state: MISSING_EXPORT_COMPLIANCE)",
+      "READY_FOR_BETA_TESTING" => "Build 1.0 - 2 cannot be submitted for beta review (external state: READY_FOR_BETA_TESTING)",
+      "IN_BETA_TESTING" => "Build 1.0 - 2 has already been approved for beta testing (external state: IN_BETA_TESTING)",
+      "EXPIRED" => "Build 1.0 - 2 cannot be submitted for beta review (external state: EXPIRED)",
+      "READY_FOR_BETA_SUBMISSION" => nil,
+      "IN_EXPORT_COMPLIANCE_REVIEW" => "Build 1.0 - 2 cannot be submitted for beta review (external state: IN_EXPORT_COMPLIANCE_REVIEW)",
+      "WAITING_FOR_BETA_REVIEW" => "Build 1.0 - 2 has already been submitted for beta review (external state: WAITING_FOR_BETA_REVIEW)",
+      "IN_BETA_REVIEW" => "Build 1.0 - 2 has already been submitted for beta review (external state: IN_BETA_REVIEW)",
+      "BETA_REJECTED" => "Build 1.0 - 2 was rejected during beta review (external state: BETA_REJECTED)",
+      "BETA_APPROVED" => "Build 1.0 - 2 has already been approved for beta testing (external state: BETA_APPROVED)",
+      Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::NOT_APPLICABLE => "Build 1.0 - 2 cannot be submitted for beta review (external state: NOT_APPLICABLE)"
+    }
+
+    state_messages.each do |external_state, expected_message|
+      it "logs the external state and still adds groups for #{external_state}" do
+        build = build_for_external_state(external_state)
+
+        if expected_message
+          expect(build).not_to receive(:post_beta_app_review_submission)
+        else
+          expect(build).to receive(:post_beta_app_review_submission)
+        end
+        if external_state == "BETA_REJECTED"
+          expect(FastlaneCore::UI).to receive(:important).with(expected_message)
+        end
+        expect(build).to receive(:add_beta_groups).with(beta_groups: [beta_group])
+
+        fake_build_manager.send(:distribute_build, build, options)
+
+        expect(messages).to include(expected_message) if expected_message && external_state != "BETA_REJECTED"
       end
     end
   end

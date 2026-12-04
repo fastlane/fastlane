@@ -2,7 +2,7 @@
   <img src="/img/actions/snapshot.png" width="250">
 </p>
 
-###### Automate taking localized screenshots of your iOS, tvOS, and watchOS apps on every device
+###### Automate taking localized screenshots of your iOS, tvOS, watchOS, and macOS apps on every device
 
 <hr />
 <h4 align="center">
@@ -41,7 +41,7 @@ _snapshot_ runs completely in the background - you can do something else, while 
 
 # Features
 - Create hundreds of screenshots in multiple languages on all simulators
-- Take screenshots in multiple device simulators concurrently to cut down execution time (Xcode 9 only)
+- Take screenshots in multiple device simulators concurrently to cut down execution time
 - Configure it once, store the configuration in git
 - Do something else, while the computer takes the screenshots for you
 - Integrates with [_fastlane_](https://fastlane.tools) and [_deliver_](https://docs.fastlane.tools/actions/deliver/)
@@ -84,7 +84,6 @@ Here a few links to get started:
 - Create a new UI Test target in your Xcode project ([top part of this article](https://krausefx.com/blog/run-xcode-7-ui-tests-from-the-command-line))
 - Run `fastlane snapshot init` in your project folder
 - Add the ./SnapshotHelper.swift to your UI Test target (You can move the file anywhere you want)
-  - (Xcode 8 only) add the ./SnapshotHelperXcode8.swift to your UI Test target
 - (Objective C only) add the bridging header to your test class:
   - `#import "MYUITests-Swift.h"`  
     (The bridging header is named after your test target with `-Swift.h` appended.)
@@ -126,9 +125,9 @@ fastlane snapshot
 
 Your screenshots will be stored in the `./screenshots/` folder by default (or `./fastlane/screenshots` if you're using [_fastlane_](https://fastlane.tools))
 
-New with Xcode 9, *snapshot* can run multiple simulators concurrently. This is the default behavior in order to take your screenshots as quickly as possible. This can be disabled to run each device, one at a time, by setting the `:concurrent_simulators` option to `false`.
+*snapshot* can run multiple simulators concurrently. This is the default behavior in order to take your screenshots as quickly as possible. This can be disabled to run each device, one at a time, by setting the `:concurrent_simulators` option to `false`.
 
-**Note:** While running *snapshot* with Xcode 9, the simulators will not be visibly spawned. So, while you won't see the simulators running your tests, they will, in fact, be taking your screenshots.
+**Note:** The simulators will not be visibly spawned. So, while you won't see the simulators running your tests, they will, in fact, be taking your screenshots.
 
 If any error occurs while running the snapshot script on a device, that device will not have any screenshots, and _snapshot_ will continue with the next device or language. To stop the flow after the first error, run
 
@@ -248,6 +247,12 @@ fastlane snapshot update
 ```
 
 to update your `SnapshotHelper.swift` files. In case you modified your `SnapshotHelper.swift` and want to manually update the file, check out [SnapshotHelper.swift](https://github.com/fastlane/fastlane/blob/master/snapshot/lib/assets/SnapshotHelper.swift).
+
+## macOS apps
+
+When the scheme builds for macOS and `devices` isn't set, _snapshot_ runs the UI tests on this Mac (`devices(["Mac"])`). If the scheme also builds for iOS, set `devices` to use iOS simulators instead. Add `SnapshotHelper.swift` to the macOS UI test target, as for iOS.
+
+The macOS UI test runner is sandboxed and can't write where _snapshot_ reads the screenshots, so the helper attaches them to the test results, and _snapshot_ exports them from the result bundle it always writes on macOS. Update the helper to version 1.31 or newer (see [Update snapshot helpers](#update-snapshot-helpers)).
 
 ## Launch Arguments
 

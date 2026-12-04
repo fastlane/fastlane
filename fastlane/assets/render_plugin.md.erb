@@ -6,6 +6,10 @@
 
 <p class="via-text">via <%= @plugin.raw_hash["authors"] %></p>
 
+<%- if @plugin.data[:github_archived] -%>
+<p class="archived-text"><strong>Archived:</strong> the GitHub repo is read-only, so this plugin no longer gets fixes</p>
+
+<%- end -%>
 > <%= @plugin.info %>
 
 <% if @plugin.data[:actions].count > 0 %>

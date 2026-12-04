@@ -8,8 +8,13 @@ module Match
   class Options
     # This is match specific, as users can append storage specific options
     def self.append_option(option)
-      self.available_options # to ensure we created the initial `@available_options` array
-      @available_options << option
+      appended_options << option
+      # Plugins that memoize `available_options` (secrets_manager_storage 1.1.1) keep their list in `@available_options`
+      @available_options << option if @available_options
+    end
+
+    def self.appended_options
+      @appended_options ||= []
     end
 
     def self.default_platform
@@ -55,7 +60,7 @@ module Match
                                      env_name: "MATCH_GENERATE_APPLE_CERTS",
                                      description: "Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)",
                                      type: Boolean,
-                                     default_value: FastlaneCore::Helper.mac? && FastlaneCore::Helper.xcode_at_least?('11'),
+                                     default_value: FastlaneCore::Helper.mac?,
                                      default_value_dynamic: true),
         FastlaneCore::ConfigItem.new(key: :skip_provisioning_profiles,
                                      env_name: "MATCH_SKIP_PROVISIONING_PROFILES",
@@ -372,6 +377,21 @@ module Match
                                      description: "Skips setting the partition list (which can sometimes take a long time). Setting the partition list is usually needed to prevent Xcode from prompting to allow a cert to be used for signing",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :import_certificate_file_path,
+                                     env_name: "MATCH_IMPORT_CERTIFICATE_FILE_PATH",
+                                     description: "File path of the certificate (.cer) to be imported. Only works with match import action",
+                                     default_value: nil,
+                                     optional: true),
+        FastlaneCore::ConfigItem.new(key: :import_certificate_private_key_file_path,
+                                     env_name: "MATCH_IMPORT_CERTIFICATE_PRIVATE_KEY_FILE_PATH",
+                                     description: "File path of the certificate's private key (.p12) to be imported. Only works with match import action",
+                                     default_value: nil,
+                                     optional: true),
+        FastlaneCore::ConfigItem.new(key: :import_provisioning_profile_file_path,
+                                     env_name: "MATCH_IMPORT_PROVISIONING_PROFILE_FILE_PATH",
+                                     description: "File path of the provisioning profile (.mobileprovision or .provisionprofile) to be imported. Only works with match import action",
+                                     default_value: nil,
+                                     optional: true),
         FastlaneCore::ConfigItem.new(key: :force_legacy_encryption,
                                      env_name: "MATCH_FORCE_LEGACY_ENCRYPTION",
                                      description: "Force encryption to use legacy cbc algorithm for backwards compatibility with older match versions",
@@ -392,7 +412,7 @@ module Match
                                      verify_block: proc do |value|
                                        FastlaneCore::Globals.verbose = true if value
                                      end)
-      ]
+      ] + appended_options
     end
   end
   # rubocop:enable Metrics/ClassLength

@@ -255,6 +255,11 @@ describe Deliver::AppScreenshot do
         expect_display_type_from_file("tv-4k{3840x2160}.jpg").to eq(DisplayType::APP_APPLE_TV)
         expect_display_type_from_file("generic-4k{3840x2160}.jpg").to eq(DisplayType::APP_APPLE_TV)
       end
+
+      it "should ignore parent directory names" do
+        expect_display_type_from_file("/Users/me/Television/screenshots/appleTV/en-US/AppleTV{3840x2160}.jpg").to eq(DisplayType::APP_APPLE_TV)
+        expect_display_type_from_file("/Users/me/app_ipad_pro_129/screenshots/en-US/iPad-Portrait-12.9-inch{2048x2732}.jpg").to eq(DisplayType::APP_IPAD_PRO_3GEN_129)
+      end
     end
 
     describe "invalid display types" do

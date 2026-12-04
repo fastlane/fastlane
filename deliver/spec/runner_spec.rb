@@ -308,6 +308,91 @@ describe Deliver::Runner do
     end
   end
 
+  describe 'pricing preflight' do
+    around do |example|
+      FastlaneSpec::Env.with_env_values(
+        'DELIVER_PRICE_TIER' => nil,
+        'DELIVER_PRICE_POINT_ID' => nil,
+        'DELIVER_PRICE_BASE_TERRITORY' => nil,
+        'DELIVER_PRICE' => nil
+      ) { example.run }
+    end
+
+    def expect_no_uploads
+      expect(runner).not_to receive(:verify_version)
+      expect(runner).not_to receive(:reject_version_if_possible)
+      expect(runner).not_to receive(:upload_metadata)
+      expect(runner).not_to receive(:upload_binary)
+      expect(runner).not_to receive(:submit_for_review)
+    end
+
+    it 'rejects an unmatched customer price before creating or rejecting a version' do
+      app = Spaceship::ConnectAPI::App.new('app-id', {})
+      allow(Deliver).to receive(:cache).and_return(app: app)
+      allow(app).to receive(:fetch_app_price_schedule).and_return(nil)
+      allow(app).to receive(:get_app_price_points).with(filter: { territory: 'USA' }).and_return([])
+      options.merge!(price: '1.23', reject_if_possible: true)
+      expect_no_uploads
+      expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /No matching price point/)
+    end
+
+    it 'rejects a decimal price from the environment and a point ID from the Deliverfile' do
+      FastlaneSpec::Env.with_env_values('DELIVER_PRICE' => '0.99') do
+        config = FastlaneCore::Configuration.create(Deliver::Options.available_options, {})
+        config.config_file_options = { price_point_id: 'paid-point' }
+        runner.options = config
+        expect_no_uploads
+        expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /price and price_point_id/)
+      end
+    end
+
+    it 'does not validate unused pricing options when only verifying a binary' do
+      options.merge!(verify_only: true, price: '0.99', price_tier: 0)
+      expect_no_uploads
+      expect(runner).to receive(:verify_binary)
+      runner.run
+    end
+  end
+
+  describe :precheck_app do
+    let(:precheck_runner) { instance_double(Precheck::Runner) }
+
+    before do
+      allow(runner).to receive(:upload_metadata)
+      runner.options[:app_version] = nil
+      runner.options[:skip_app_version_update] = true
+      runner.options[:skip_binary_upload] = true
+      runner.options[:run_precheck_before_submit] = true
+      runner.options[:submit_for_review] = true
+      allow(Precheck::Runner).to receive(:new).and_return(precheck_runner)
+    end
+
+    it 'does not submit for review when precheck reports a blocking violation' do
+      expect(precheck_runner).to receive(:run).and_raise(
+        Precheck::Runner::BlockingViolationError.new,
+        'blocking precheck violations'
+      )
+
+      expect(runner).not_to receive(:submit_for_review)
+      expect(UI).to receive(:error).with('blocking precheck violations')
+
+      runner.run
+    end
+
+    it 're-raises other FastlaneErrors so the top-level runner can display them' do
+      expect(precheck_runner).to receive(:run).and_raise(
+        FastlaneCore::Interface::FastlaneError.new,
+        'precheck could not run'
+      )
+
+      expect(runner).not_to receive(:submit_for_review)
+      expect { runner.run }.to raise_error(
+        FastlaneCore::Interface::FastlaneError,
+        'precheck could not run'
+      )
+    end
+  end
+
   describe :upload_metadata do
     let(:fake_upload_metadata) { instance_double(Deliver::UploadMetadata, load_from_filesystem: nil, assign_defaults: nil, upload: nil) }
     let(:fake_upload_screenshots) { instance_double(Deliver::UploadScreenshots, collect_screenshots: [], upload: nil) }
@@ -362,6 +447,102 @@ describe Deliver::Runner do
       expect(fake_upload_screenshots).to receive(:upload).with(options, [])
 
       runner.upload_metadata
+    end
+  end
+
+  describe :reject_version_if_possible do
+    let(:app) { double('app') }
+    let(:items_only_submission) { double('items_only_submission', id: 'page-review', includes_app_store_version?: false) }
+    let(:app_version_submission) { double('app_version_submission', id: 'version-review', includes_app_store_version?: true) }
+    let(:api_platform) { Spaceship::ConnectAPI::Platform::IOS }
+
+    before do
+      allow(Deliver).to receive(:cache).and_return({ app: app })
+      allow(runner).to receive(:sleep)
+    end
+
+    it 'cancels the app-version review and leaves an items-only review running' do
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform)
+        .exactly(3).times.and_return(
+          [items_only_submission, app_version_submission],
+          [items_only_submission, app_version_submission],
+          [items_only_submission]
+        )
+      expect(items_only_submission).not_to receive(:cancel_submission)
+      expect(app_version_submission).to receive(:cancel_submission)
+      expect(runner).to receive(:sleep).with(15).once
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does nothing when only an items-only review is in progress' do
+      expect(app).to receive(:get_in_progress_review_submissions).once.and_return([items_only_submission])
+      expect(items_only_submission).not_to receive(:cancel_submission)
+      expect(runner).not_to receive(:sleep)
+
+      runner.reject_version_if_possible
+    end
+
+    it 'keeps waiting if cancellation takes longer than ten polls' do
+      pending_reviews = Array.new(12) { [app_version_submission] }
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform)
+        .exactly(13).times.and_return(*pending_reviews, [])
+      expect(app_version_submission).to receive(:cancel_submission)
+      expect(runner).to receive(:sleep).with(15).exactly(11).times
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does not cancel a review with missing app-version linkage' do
+      submission = Spaceship::ConnectAPI::ReviewSubmission.new('unknown-review', {})
+      response = Spaceship::ConnectAPI::Response.new(body: {
+        'data' => [{ 'type' => 'reviewSubmissionItems', 'id' => 'unknown-item' }]
+      })
+      allow(Spaceship::ConnectAPI).to receive(:get_review_submission_items)
+        .with(review_submission_id: submission.id, includes: 'appStoreVersion').and_return(response)
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform).and_return([submission])
+      expect(submission).not_to receive(:cancel_submission)
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does nothing when no review is in progress' do
+      expect(app).to receive(:get_in_progress_review_submissions).once.and_return([])
+      expect(runner).not_to receive(:sleep)
+
+      runner.reject_version_if_possible
+    end
+  end
+
+  describe :run do
+    context 'with custom_product_page_id' do
+      let(:fake_upload_screenshots) { instance_double(Deliver::UploadScreenshots) }
+      let(:fake_cpp_upload) { instance_double(Deliver::UploadCustomProductPageScreenshots) }
+      let(:screenshots) { [double('Deliver::AppScreenshot')] }
+
+      before do
+        options[:custom_product_page_id] = 'cpp-123'
+        options[:submit_for_review] = true
+        allow(Deliver::UploadScreenshots).to receive(:new).and_return(fake_upload_screenshots)
+        allow(fake_upload_screenshots).to receive(:collect_screenshots).with(options).and_return(screenshots)
+        allow(Deliver::UploadCustomProductPageScreenshots).to receive(:new).and_return(fake_cpp_upload)
+      end
+
+      it 'uploads the screenshots to the custom product page and does nothing else' do
+        expect(fake_cpp_upload).to receive(:upload).with(options, screenshots)
+
+        expect(runner).not_to receive(:verify_version)
+        expect(runner).not_to receive(:upload_metadata)
+        expect(runner).not_to receive(:upload_binary)
+        expect(runner).not_to receive(:precheck_app)
+        expect(runner).not_to receive(:submit_for_review)
+        expect(fake_upload_screenshots).not_to receive(:upload)
+
+        runner.run
+      end
     end
   end
 end

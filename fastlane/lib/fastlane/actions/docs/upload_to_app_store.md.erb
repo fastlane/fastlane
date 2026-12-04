@@ -82,6 +82,12 @@ Download existing metadata from App Store Connect
 fastlane deliver download_metadata
 ```
 
+Download existing metadata from App Store Connect and overwrite local metadata without prompting or when running without a TTY (e.g on CI server).
+
+```no-highlight
+fastlane deliver download_metadata --force
+```
+
 To get a list of available options run
 
 ```no-highlight
@@ -98,7 +104,7 @@ deliver
 deliver(
   submit_for_review: true,
   force: true,
-  metadata_path: "./metadata"
+  metadata_path: "./fastlane/metadata"
 )
 ```
 
@@ -188,6 +194,9 @@ Up to 3 videos per locale and per device type are uploaded, then ordered by file
 
 A preview poster frame is set using `preview_frame_time_code`.
 
+##### custom_product_page_id
+Upload the screenshots in `screenshots_path` to a Custom Product Page instead of the app version. When this option is set, _deliver_ only uploads screenshots. See [Custom Product Pages](#custom-product-pages).
+
 ##### metadata_path
 Path to the metadata you want to use. The folder has to be structured like this
 
@@ -208,11 +217,18 @@ force(true)
 If set to `true`, no HTML report will be generated before the actual upload. You can also pass `--force` when calling _deliver_.
 
 
-##### price_tier
-Pass the price tier as number. This will be active from the current day.
-```ruby-skip-tests
-price_tier 0
+##### App pricing
+
+Use one pricing option per upload. Set `price_tier: 0` for free, or pass a decimal string such as `price: "0.99"` for US$0.99 when the base territory is USA. Nonzero legacy tiers are unsupported. The change takes effect immediately. Existing country overrides are retained. Manage changes to a scheduled base price in App Store Connect.
+
+Pricing uses the app's existing base territory. For initial pricing, `price_base_territory` selects the base territory and defaults to USA when Apple supplies none. Storefront availability is configured separately.
+
+If multiple points have the same customer price, choose the app-specific ID with `price_point_id`. To list the points for a US base territory, run the following command.
+
+```no-highlight
+fastlane spaceship api GET "/v1/apps/<app id>/appPricePoints?filter[territory]=USA" --paginate
 ```
+
 ##### trade_representative_contact_information
 Trade Representative Contact information for Korean App Store. Available options: `first_name`, `last_name`, `address_line1`, `address_line2`, `address_line3`, `city_name`, `state`, `country`, `postal_code`, `phone_number`, `email_address`, `is_displayed_on_app_store`.
 
@@ -470,6 +486,28 @@ The action button that shows up for the default App Clip experience. The valid o
 See the [App Clip docs](#app-clips) for more info.
 </details>
 
+# Custom Product Pages
+
+_deliver_ can upload screenshots to a [Custom Product Page](https://developer.apple.com/app-store/custom-product-pages/) of your app. Pass the page's ID as `custom_product_page_id`:
+
+```no-highlight
+fastlane deliver --custom_product_page_id "2bd9652f-b015-4bbf-87cf-4d3e7f212e40" --screenshots_path "./screenshots/tarot"
+```
+
+```ruby
+deliver(
+  custom_product_page_id: "2bd9652f-b015-4bbf-87cf-4d3e7f212e40",
+  screenshots_path: "./screenshots/tarot",
+  overwrite_screenshots: true
+)
+```
+
+- **The ID**: in App Store Connect, open the page under _Custom Product Pages_. The ID is labeled _Product Page ID_ at the bottom of the page. It is also the `ppid` parameter of the page's URL.
+- **Only screenshots**: with `custom_product_page_id` set, _deliver_ uploads the screenshots to the page and does nothing else. The metadata, app previews, price tier and binary are not uploaded, precheck does not run, and nothing is submitted for review. A Custom Product Page is submitted for review on its own, in App Store Connect.
+- **The version**: the screenshots go to the newest version of the page that can still be changed (_Prepare for Submission_ or _Rejected_). A version that is in a review submission (_Ready for Review_) cannot be changed: remove it from the submission first. To change an approved page, create a new version of it in App Store Connect first.
+- **Languages**: the folder layout is the same as for `screenshots_path`. A language that the page does not have yet is added to it.
+- **Modes**: `overwrite_screenshots` deletes the page's screenshots in each uploaded language first, and `sync_screenshots` (with `FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS`) uploads and deletes only the screenshots that changed, as for the app version. `edit_live` and `skip_screenshots` cannot be used with `custom_product_page_id`.
+
 # Submit Build
 _deliver_ allows you to promote an existing build to production. Below are examples to select a previously uploaded build and submit it for review.
 
@@ -513,7 +551,7 @@ A detailed description about how your credentials are handled is available in a 
 
 ### How does this thing even work? Is magic involved? 🎩
 
-Your password will be stored in the macOS keychain, but can also be passed using environment variables. (More information available on [CredentialsManager](https://github.com/fastlane/fastlane/tree/master/credentials_manager))
+Use an App Store Connect API key, or pass your password in the `FASTLANE_PASSWORD` environment variable. _fastlane_ stores it in the macOS keychain only when `FASTLANE_STORE_PASSWORDS_IN_KEYCHAIN` is set. (More information available on [CredentialsManager](https://github.com/fastlane/fastlane/tree/master/credentials_manager))
 
 Before actually uploading anything to iTunes, _deliver_ will generate a HTML summary of the collected data.
 
@@ -839,31 +877,13 @@ DELIVER_ITMSTRANSPORTER_ADDITIONAL_UPLOAD_PARAMETERS="-t DAV" fastlane deliver
 ```
 
 ## HTTP Proxy
-iTunes Transporter is a Java application bundled with Xcode. In addition to utilizing the `DELIVER_ITMSTRANSPORTER_ADDITIONAL_UPLOAD_PARAMETERS="-t DAV"`, you need to configure the transporter application to use the proxy independently from the system proxy or any environment proxy settings. You can find the configuration file within Xcode:
-
-**for Xcode11 and later**
+By default, _deliver_ uploads with altool. If you upload with a separately installed Transporter instead (`FASTLANE_ITUNES_TRANSPORTER_USE_SHELL_SCRIPT` and `FASTLANE_ITUNES_TRANSPORTER_PATH`, as on Linux), it runs on its own Java runtime, which ignores the system proxy settings. Pass the proxy as Java options:
 
 ```no-highlight
-TOOLS_PATH=$( xcode-select -p )
-REL_PATH='../SharedFrameworks/ContentDeliveryServices.framework/Versions/A/itms/java/lib/net.properties'
-echo "$TOOLS_PATH/$REL_PATH"
+DELIVER_ITMSTRANSPORTER_ADDITIONAL_UPLOAD_PARAMETERS="-Dhttps.proxyHost=myproxy.example.com -Dhttps.proxyPort=8080" fastlane deliver
 ```
 
-**for Xcode10 or earlier**
-
-```no-highlight
-TOOLS_PATH=$( xcode-select -p )
-REL_PATH='../Applications/Application Loader.app/Contents/itms/java/lib/net.properties'
-echo "$TOOLS_PATH/$REL_PATH"
-```
-
-Add necessary proxy configuration values to the net.properties according to [Java Proxy Configuration](http://docs.oracle.com/javase/8/docs/technotes/guides/net/proxies.html).
-
-As an alternative to editing the properties files, proxy configuration can be specified on the command line directly:
-
-```no-highlight
-DELIVER_ITMSTRANSPORTER_ADDITIONAL_UPLOAD_PARAMETERS="-t DAV -Dhttp.proxyHost=myproxy.com -Dhttp.proxyPort=8080"
-```
+Its Java runtime turns off Basic authentication to HTTPS proxies (`jdk.http.auth.tunneling.disabledSchemes=Basic` in the Transporter's `java/conf/net.properties`).
 
 ## Limit
 App Store Connect has a limit of 150 binary uploads per day.

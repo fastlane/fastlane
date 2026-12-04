@@ -10,13 +10,20 @@
 
 import Foundation
 
-struct RubyCommand: RubyCommandable {
+public struct RubyCommand: RubyCommandable {
     var type: CommandType {
         return .action
     }
 
-    struct Argument {
-        enum ArgType {
+    public init(commandID: String, methodName: String, className: String?, args: [Argument]) {
+        self.commandID = commandID
+        self.methodName = methodName
+        self.className = className
+        self.args = args
+    }
+
+    public struct Argument {
+        public enum ArgType {
             case stringClosure
 
             var typeString: String {
@@ -28,10 +35,10 @@ struct RubyCommand: RubyCommandable {
         }
 
         let name: String
-        let value: Any?
+        public let value: Any?
         let type: ArgType?
 
-        init(name: String, value: Any?, type: ArgType? = nil) {
+        public init(name: String, value: Any?, type: ArgType? = nil) {
             self.name = name
             self.value = value
             self.type = type
@@ -81,15 +88,7 @@ struct RubyCommand: RubyCommandable {
 
     var closure: ((String) -> Void)? {
         let callbacks = args.filter { ($0.type != nil) && $0.type == .stringClosure }
-        guard let callback = callbacks.first else {
-            return nil
-        }
-
-        guard let callbackArgValue = callback.value else {
-            return nil
-        }
-
-        guard let callbackClosure = callbackArgValue as? ((String) -> Void) else {
+        guard let callback = callbacks.first, let callbackArgValue = callback.value, let callbackClosure = callbackArgValue as? ((String) -> Void) else {
             return nil
         }
         return callbackClosure

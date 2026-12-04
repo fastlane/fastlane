@@ -69,7 +69,7 @@ module Frameit
     end
 
     def mac?
-      device_name == 'MacBook'
+      device_name == 'Apple MacBook'
     end
 
     # The name of the orientation of a screenshot. Used to find the correct template
@@ -123,7 +123,12 @@ module Frameit
     end
 
     def language
-      @language ||= Pathname.new(path).parent.basename.to_s
+      @language ||= begin
+        folder = Pathname.new(path).parent
+        # Android screenshots are in <language>/images/<type>Screenshots/
+        folder = folder.parent.parent if folder.parent.basename.to_s == 'images'
+        folder.basename.to_s
+      end
     end
 
     def to_s

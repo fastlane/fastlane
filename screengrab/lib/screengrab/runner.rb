@@ -254,6 +254,7 @@ module Screengrab
           uninstall_apks(device_serial, @config[:app_package_name], @config[:tests_package_name])
           install_apks(device_serial, app_apk_path, tests_apk_path)
           grant_permissions(device_serial)
+          enable_clean_status_bar(device_serial, sdk_version)
         else
           kill_app(device_serial, @config[:app_package_name])
         end
@@ -319,7 +320,7 @@ module Screengrab
               # Determine if path needs the run-as permission
               run_as = needs_run_as ? " run-as #{@config[:app_package_name].shellescape.shellescape}" : ""
 
-              run_adb_command("-s #{device_serial.shellescape} shell#{run_as}  \"tar -cC #{dir} #{base}\" | tar -xv -f- -C #{tempdir}",
+              run_adb_command("-s #{device_serial.shellescape} exec-out#{run_as} tar -cC #{dir} #{base} | tar -xv -f- -C #{tempdir.shellescape}",
                               print_all: false,
                               print_command: true)
             end
