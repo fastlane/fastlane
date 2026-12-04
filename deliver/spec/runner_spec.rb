@@ -470,7 +470,8 @@ describe Deliver::Runner do
       screenshots_double = instance_double(Deliver::SyncScreenshots)
       expect(Deliver::SyncScreenshots).to receive(:new).with(
         app: Deliver.cache[:app],
-        platform: Spaceship::ConnectAPI::Platform.map(options[:platform])
+        platform: Spaceship::ConnectAPI::Platform.map(options[:platform]),
+        processing_timeout: options[:screenshot_processing_timeout]
       ).and_return(screenshots_double)
       expect(screenshots_double).to receive(:sync).with([])
       expect(fake_upload_screenshots).not_to receive(:upload)

@@ -257,6 +257,50 @@ describe Deliver::SyncScreenshots do
     end
   end
 
+  describe '#wait_for_complete' do
+    def app_screenshot(state, checksum: 'abc')
+      double('Spaceship::ConnectAPI::AppScreenshot', asset_delivery_state: { 'state' => state }, source_file_checksum: checksum, error?: state == 'FAILED')
+    end
+
+    def iterator_returning(*polls)
+      iterator = double('Deliver::AppScreenshotIterator')
+      allow(iterator).to receive(:each_app_screenshot).and_return(*polls.map { |shots| shots.map { |shot| [nil, nil, shot] } })
+      iterator
+    end
+
+    it 'waits until a processed screenshot has its checksum' do
+      subject = described_class.new
+      iterator = iterator_returning([app_screenshot('COMPLETE', checksum: nil)], [app_screenshot('COMPLETE')])
+      expect(subject).to receive(:sleep).once
+
+      result = subject.wait_for_complete(iterator)
+      expect(result.screenshot_count).to eq(1)
+      expect(result.failing_screenshots).to be_empty
+    end
+
+    it 'waits at most a minute between checks' do
+      subject = described_class.new
+      polls = Array.new(8) { [app_screenshot('UPLOAD_COMPLETE')] } + [[app_screenshot('COMPLETE')]]
+      iterator = iterator_returning(*polls)
+      intervals = []
+      allow(subject).to receive(:sleep) { |interval| intervals << interval }
+
+      subject.wait_for_complete(iterator)
+      expect(intervals).to eq([6, 7, 9, 13, 21, 37, 60, 60])
+    end
+
+    it 'stops waiting after the processing timeout and retries the unprocessed screenshots' do
+      subject = described_class.new(processing_timeout: 0)
+      stuck = app_screenshot('UPLOAD_COMPLETE')
+      iterator = iterator_returning([app_screenshot('COMPLETE'), stuck])
+      expect(subject).not_to receive(:sleep)
+
+      result = subject.wait_for_complete(iterator)
+      expect(result.failing_screenshots).to eq([stuck])
+      expect(result.processing?).to be(true)
+    end
+  end
+
   describe '#replace_screenshots' do
     subject { described_class.new }
 

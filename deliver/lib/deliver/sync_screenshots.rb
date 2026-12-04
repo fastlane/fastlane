@@ -31,9 +31,11 @@ module Deliver
 
     # `app` and `platform` select the edit App Store version that `sync` uploads to.
     # `sync_localizations` takes the localizations directly and needs neither.
-    def initialize(app: nil, platform: nil)
+    # `processing_timeout` (seconds) bounds the wait for App Store Connect to process the uploads; nil waits forever.
+    def initialize(app: nil, platform: nil, processing_timeout: nil)
       @app = app
       @platform = platform
+      @processing_timeout = processing_timeout
     end
 
     def sync_from_path(screenshots_path)
@@ -161,21 +163,31 @@ module Deliver
 
     def wait_for_complete(iterator)
       retry_count = 0
+      start_time = Time.now
       Helper.with_loading_indicator("Waiting for all the screenshots processed...") do
         loop do
           failing_screenshots = []
+          # App Store Connect publishes a screenshot's `sourceFileChecksum` shortly after its state becomes COMPLETE. (#30094)
+          incomplete_screenshots = []
           state_counts = iterator.each_app_screenshot.map { |_, _, app_screenshot| app_screenshot }.each_with_object({}) do |app_screenshot, hash|
             state = app_screenshot.asset_delivery_state['state']
             hash[state] ||= 0
             hash[state] += 1
             failing_screenshots << app_screenshot if app_screenshot.error?
+            incomplete_screenshots << app_screenshot if state == 'UPLOAD_COMPLETE' || (state == 'COMPLETE' && app_screenshot.source_file_checksum.nil?)
           end
 
           result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
-          return result unless result.processing?
+          return result if incomplete_screenshots.empty?
 
-          # sleep with exponential backoff
-          interval = 5 + (2**retry_count)
+          if @processing_timeout && Time.now - start_time >= @processing_timeout
+            # Retry them like failed ones: deleted, then uploaded again
+            UI.important("App Store Connect didn't finish processing #{incomplete_screenshots.count} screenshot(s) within #{@processing_timeout} seconds. They'll be uploaded again.")
+            return UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots + incomplete_screenshots)
+          end
+
+          # sleep with exponential backoff, at most a minute
+          interval = [5 + (2**retry_count), 60].min
           UI.message("There are still incomplete screenshots. Will check the states again in #{interval} secs - #{state_counts}")
           sleep(interval)
           retry_count += 1
