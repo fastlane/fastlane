@@ -178,7 +178,7 @@ module Deliver
       upload_metadata.upload
 
       if options[:sync_screenshots]
-        sync_screenshots = SyncScreenshots.new(app: Deliver.cache[:app], platform: Spaceship::ConnectAPI::Platform.map(options[:platform]))
+        sync_screenshots = SyncScreenshots.new(app: Deliver.cache[:app], platform: Spaceship::ConnectAPI::Platform.map(options[:platform]), processing_timeout: options[:screenshot_processing_timeout])
         sync_screenshots.sync(screenshots)
       else
         upload_screenshots.upload(options, screenshots)
