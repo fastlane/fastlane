@@ -222,6 +222,31 @@ describe Deliver::SyncScreenshots do
     end
   end
 
+  describe 'log lines' do
+    subject { described_class.new }
+
+    it 'prints the processing status before showing the waiting spinner, not while it spins' do
+      shot = ->(state) { double('Spaceship::ConnectAPI::AppScreenshot', asset_delivery_state: { 'state' => state }, error?: false) }
+      iterator = double('Deliver::AppScreenshotIterator')
+      allow(iterator).to receive(:each_app_screenshot).and_return([[nil, nil, shot.call('UPLOAD_COMPLETE')]], [[nil, nil, shot.call('COMPLETE')]])
+      expect(UI).to receive(:message).with(/There are still incomplete screenshots/).ordered
+      expect(FastlaneCore::Helper).to receive(:with_loading_indicator).with('Waiting for all the screenshots processed...').ordered.and_yield
+      expect(subject).to receive(:sleep).with(6)
+
+      expect(subject.wait_for_complete(iterator).screenshot_count).to eq(1)
+    end
+
+    it 'names a deleted screenshot by locale and file name' do
+      app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', id: 'abc-123', file_name: 'iPhone-04.png', delete!: nil)
+      allow(UI).to receive(:verbose)
+      expect(UI).to receive(:message).with(%r{\ADeleted 'cs/iPhone-04\.png' \([\d.e-]+ secs\)\z})
+
+      worker = subject.send(:create_delete_worker)
+      worker.batch_enqueue([Deliver::SyncScreenshots::DeleteScreenshotJob.new(app_screenshot, 'cs')])
+      worker.start
+    end
+  end
+
   describe '#sync' do
     it 'raises an ArgumentError without an app and a platform' do
       expect(FastlaneCore::Feature).not_to receive(:enabled?)
