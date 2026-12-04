@@ -236,7 +236,7 @@ describe Deliver::SyncScreenshots do
       expect(UI).to receive(:error).with("App Store Connect failed to process 'iPhone-04.png': IMAGE_TOOL_FAILURE - could not read").exactly(4).times
 
       expect { subject.replace_screenshots(double('iterator'), [double, double]) }
-        .to raise_error(FastlaneCore::Interface::FastlaneCrash, /after retrying \(2 local screenshots, 1 processed on App Store Connect, states: .*"FAILED" => 1/)
+        .to raise_error(FastlaneCore::Interface::FastlaneCrash, /after retrying \(2 local screenshots, 1 processed on App Store Connect, states: .*"FAILED" ?=> ?1/)
     end
   end
 
