@@ -100,10 +100,15 @@ module Deliver
       result = wait_for_complete(iterator)
       return if !result.processing? && result.screenshot_count == screenshots.count
 
+      status = "#{screenshots.count} local screenshots, #{result.screenshot_count} processed on App Store Connect, states: #{result.asset_delivery_state_counts}"
+      result.failing_screenshots.each do |app_screenshot|
+        UI.error("App Store Connect failed to process '#{app_screenshot.file_name}': #{app_screenshot.error_messages.join(', ')}")
+      end
       if retries.zero?
-        UI.crash!("Retried uploading screenshots #{retries} but there are still failures of processing screenshots." \
+        UI.crash!("Screenshots still don't match App Store Connect after retrying (#{status}). " \
                   "Check App Store Connect console to work out which screenshots processed unsuccessfully.")
       end
+      UI.important("Retrying the screenshot upload (#{status})")
 
       # retry with deleting failing screenshots
       result.failing_screenshots.each(&:delete!)
