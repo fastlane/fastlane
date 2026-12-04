@@ -32,9 +32,32 @@ describe Supply do
 
       it "does not raise error if only metadata" do
         Supply.config = {
-          metadata_path: 'some/path'
+          metadata_path: 'some/path',
+          skip_upload_changelogs: true
         }
         subject.verify_config!
+      end
+
+      describe "changelogs without a version code" do
+        let(:changelog_error) { "Cannot upload changelogs because no version code given - please specify :version_code, or use :skip_upload_changelogs" }
+
+        it "raises error when no binary is uploaded and no version code is given" do
+          Supply.config = { metadata_path: 'some/path', skip_upload_changelogs: false, aab: 'some/path/app.aab', skip_upload_aab: true }
+          expect { subject.verify_config! }.to raise_error(changelog_error)
+        end
+
+        {
+          "a version code" => { version_code: 1 },
+          "version codes to retain" => { version_codes_to_retain: [1] },
+          "an apk" => { apk: 'some/path/app.apk' },
+          "aab_paths" => { aab_paths: ['some/path/app.aab'] },
+          "skip_upload_changelogs" => { skip_upload_changelogs: true }
+        }.each do |description, config|
+          it "does not raise error with #{description}" do
+            Supply.config = { metadata_path: 'some/path', skip_upload_changelogs: false }.merge(config)
+            subject.verify_config!
+          end
+        end
       end
 
       it "does not raise error if only apk" do
