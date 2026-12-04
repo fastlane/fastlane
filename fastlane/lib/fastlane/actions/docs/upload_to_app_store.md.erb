@@ -229,6 +229,12 @@ If multiple points have the same customer price, choose the app-specific ID with
 fastlane spaceship api GET "/v1/apps/<app id>/appPricePoints?filter[territory]=USA" --paginate
 ```
 
+##### Initial App Store availability
+
+Set `initial_availability_territories: ["USA"]` (or `--initial_availability_territories USA`) to configure a new app's storefronts before submitting for review. Use App Store Connect's three-letter territory IDs (for example, `USA` for the United States). Only the listed storefronts are enabled, and new territories are not added automatically. Pricing is separate; for a free app use `price_tier: 0`.
+
+If availability already matches, _deliver_ leaves it unchanged. If it differs, manage it in App Store Connect. If an availability request times out or its result cannot be verified, check App Store Connect before retrying.
+
 ##### trade_representative_contact_information
 Trade Representative Contact information for Korean App Store. Available options: `first_name`, `last_name`, `address_line1`, `address_line2`, `address_line3`, `city_name`, `state`, `country`, `postal_code`, `phone_number`, `email_address`, `is_displayed_on_app_store`.
 

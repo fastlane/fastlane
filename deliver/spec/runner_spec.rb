@@ -354,6 +354,34 @@ describe Deliver::Runner do
     end
   end
 
+  describe 'initial availability' do
+    before do
+      options.merge!(initial_availability_territories: ['USA'], app_version: nil,
+                     skip_binary_upload: true, submit_for_review: true)
+    end
+
+    it 'applies availability after metadata and before submitting' do
+      availability = instance_double(Deliver::UploadAppAvailability)
+      apply = double('apply availability')
+      expect(Deliver::UploadAppAvailability).to receive(:new).and_return(availability)
+      expect(availability).to receive(:prepare).with(options).ordered.and_return(apply)
+      expect(runner).to receive(:upload_metadata).with(nil).ordered
+      expect(apply).to receive(:call).ordered
+      expect(runner).to receive(:precheck_app).ordered.and_return(true)
+      expect(runner).to receive(:submit_for_review).ordered
+      runner.run
+    end
+
+    it 'does not submit if availability cannot be applied' do
+      availability = instance_double(Deliver::UploadAppAvailability)
+      allow(Deliver::UploadAppAvailability).to receive(:new).and_return(availability)
+      allow(availability).to receive(:prepare).and_return(-> { raise Spaceship::UnexpectedResponse, 'Availability error' })
+      allow(runner).to receive(:upload_metadata)
+      expect(runner).not_to receive(:submit_for_review)
+      expect { runner.run }.to raise_error(Spaceship::UnexpectedResponse, 'Availability error')
+    end
+  end
+
   describe :precheck_app do
     let(:precheck_runner) { instance_double(Precheck::Runner) }
 
