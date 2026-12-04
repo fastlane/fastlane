@@ -116,6 +116,9 @@ describe FastlaneCore do
     end
 
     describe '#install_missing_wwdr_certificates' do
+      # Before any of the listed certificates expires
+      before { allow(Time).to receive(:now).and_return(Time.utc(2026, 12, 1)) }
+
       it 'should install all official WWDR certificates' do
         allow(FastlaneCore::CertChecker).to receive(:wwdr_keychain).and_return('login.keychain')
         allow(FastlaneCore::CertChecker).to receive(:installed_wwdr_certificates).and_return([])
@@ -135,6 +138,16 @@ describe FastlaneCore do
         expect(FastlaneCore::CertChecker).to receive(:install_wwdr_certificate).with('G6', { keychain: "login.keychain" })
         expect(FastlaneCore::CertChecker).to receive(:install_wwdr_certificate).with('DEV-ID-G1', { keychain: "login.keychain" })
         FastlaneCore::CertChecker.install_missing_wwdr_certificates
+      end
+
+      it 'should leave out an expired certificate without downloading it' do
+        allow(Time).to receive(:now).and_return(Time.utc(2027, 2, 1, 22, 12, 16)) # just after DEV-ID-G1 expired
+        allow(FastlaneCore::CertChecker).to receive(:wwdr_keychain).and_return('login.keychain')
+        allow(FastlaneCore::CertChecker).to receive(:installed_wwdr_certificates).and_return(['G2', 'G3', 'G4', 'G5', 'G6', 'DEV-ID-G2'])
+        expect(FastlaneCore::CertChecker).not_to receive(:install_wwdr_certificate)
+        expect(Open3).not_to receive(:capture3)
+
+        expect(FastlaneCore::CertChecker.install_missing_wwdr_certificates).to be(0)
       end
 
       it 'should download the WWDR certificate from correct URL' do
@@ -206,41 +219,18 @@ describe FastlaneCore do
       end
 
       describe 'checking the expiry date' do
-        # A generated certificate, listed as G6 so that it passes the SHA-256 check
-        def listed_certificate(not_after:)
-          key = OpenSSL::PKey::RSA.new(2048)
-          certificate = OpenSSL::X509::Certificate.new
-          certificate.version = 2
-          certificate.serial = 1
-          certificate.subject = certificate.issuer = OpenSSL::X509::Name.parse("/CN=Apple Worldwide Developer Relations Certification Authority/OU=G6")
-          certificate.public_key = key.public_key
-          certificate.not_before = not_after - 3600
-          certificate.not_after = not_after
-          certificate.sign(key, OpenSSL::Digest.new("SHA256"))
-
-          stub_const('WWDRCA_CERTIFICATES', [{
-            alias: 'G6',
-            sha256: Digest::SHA256.hexdigest(certificate.to_der),
-            url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG6.cer'
-          }])
-          certificate.to_der
-        end
-
-        it 'should not install a certificate that has expired' do
-          expired = listed_certificate(not_after: Time.utc(2020, 1, 2))
-          allow(Open3).to receive(:capture3) { |command| download(command, expired) }
+        it 'should not download a certificate that has expired' do
+          allow(Time).to receive(:now).and_return(Time.utc(2027, 2, 1, 22, 12, 16))
+          expect(Open3).not_to receive(:capture3)
           expect(Security::Certificate).not_to receive(:import)
-          expect(FastlaneCore::UI).to receive(:important).with("Not installing WWDR certificate 'G6': it expired on 2020-01-02")
+          expect(FastlaneCore::UI).to receive(:important).with("Not installing WWDR certificate 'DEV-ID-G1': it expired on 2027-02-01")
 
-          expect(FastlaneCore::CertChecker.install_wwdr_certificate('G6', keychain: 'login.keychain')).to be(false)
+          expect(FastlaneCore::CertChecker.install_wwdr_certificate('DEV-ID-G1', keychain: 'login.keychain')).to be(false)
         end
 
-        it 'should install a certificate that has not expired' do
-          current = listed_certificate(not_after: Time.now + 3600)
-          allow(Open3).to receive(:capture3) { |command| download(command, current) }
-          expect(Security::Certificate).to receive(:import).with(end_with(".cer"), keychain: 'login.keychain', trusted_applications: []).and_return(true)
-
-          expect(FastlaneCore::CertChecker.install_wwdr_certificate('G6', keychain: 'login.keychain')).to be(true)
+        it 'should list the expiry date of the certificate the hash pins' do
+          g6 = WWDRCA_CERTIFICATES.find { |c| c[:alias] == 'G6' }
+          expect(OpenSSL::X509::Certificate.new(apple_wwdr_g6).not_after).to eq(g6[:expires_at])
         end
       end
 
