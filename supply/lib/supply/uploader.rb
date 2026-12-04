@@ -178,6 +178,8 @@ module Supply
         UI.user_error!("Cannot provide both apk(s) and aab - use `skip_upload_apk`, `skip_upload_aab`, or  make sure to remove any existing .apk or .aab files that are no longer needed")
       end
 
+      verify_changelogs_have_version_code!(could_upload_apk)
+
       if Supply.config[:release_status] == Supply::ReleaseStatus::DRAFT && Supply.config[:rollout]
         UI.user_error!(%(Cannot specify rollout percentage when the release status is set to 'draft'))
       end
@@ -189,6 +191,17 @@ module Supply
       unless Supply.config[:version_codes_to_retain].nil?
         Supply.config[:version_codes_to_retain] = Supply.config[:version_codes_to_retain].map(&:to_i)
       end
+    end
+
+    # Without a version code, the changelog step would abort the run after everything else was uploaded
+    def verify_changelogs_have_version_code!(could_upload_apk)
+      return unless metadata_path && !Supply.config[:skip_upload_changelogs]
+
+      aab_paths = [Supply.config[:aab], Supply.config[:aab_paths]].flatten.compact
+      return if could_upload_apk || (!aab_paths.empty? && !Supply.config[:skip_upload_aab])
+      return if Supply.config[:version_code].to_s != "" || !Supply.config[:version_codes_to_retain].to_a.empty?
+
+      UI.user_error!("Cannot upload changelogs because no version code given - please specify :version_code, or use :skip_upload_changelogs")
     end
 
     def promote_track
