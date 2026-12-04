@@ -10,36 +10,43 @@ WWDRCA_CERTIFICATES = [
   {
     alias: 'G2',
     sha256: '9ed4b3b88c6a339cf1387895bda9ca6ea31a6b5ce9edf7511845923b0c8ac94c',
+    expires_at: Time.utc(2029, 5, 6, 23, 43, 24),
     url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG2.cer'
   },
   {
     alias: 'G3',
     sha256: 'dcf21878c77f4198e4b4614f03d696d89c66c66008d4244e1b99161aac91601f',
+    expires_at: Time.utc(2030, 2, 20),
     url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer'
   },
   {
     alias: 'G4',
     sha256: 'ea4757885538dd8cb59ff4556f676087d83c85e70902c122e42c0808b5bce14c',
+    expires_at: Time.utc(2030, 12, 10),
     url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer'
   },
   {
     alias: 'G5',
     sha256: '53fd008278e5a595fe1e908ae9c5e5675f26243264a5a6438c023e3ce2870760',
+    expires_at: Time.utc(2030, 12, 10),
     url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG5.cer'
   },
   {
     alias: 'G6',
     sha256: 'bdd4ed6e74691f0c2bfd01be0296197af1379e0418e2d300efa9c3bef642ca30',
+    expires_at: Time.utc(2036, 3, 19),
     url: 'https://www.apple.com/certificateauthority/AppleWWDRCAG6.cer'
   },
   {
     alias: 'DEV-ID-G1',
     sha256: '7afc9d01a62f03a2de9637936d4afe68090d2de18d03f29c88cfb0b1ba63587f',
+    expires_at: Time.utc(2027, 2, 1, 22, 12, 15),
     url: 'https://www.apple.com/certificateauthority/DeveloperIDCA.cer'
   },
   {
     alias: 'DEV-ID-G2',
     sha256: 'f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a',
+    expires_at: Time.utc(2031, 9, 17),
     url: 'https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer'
   }
 ]
@@ -130,7 +137,9 @@ module FastlaneCore
     def self.install_missing_wwdr_certificates(in_keychain: nil)
       # Install all Worldwide Developer Relations Intermediate Certificates listed here: https://www.apple.com/certificateauthority/
       keychain = in_keychain || wwdr_keychain
-      missing = WWDRCA_CERTIFICATES.map { |c| c[:alias] } - installed_wwdr_certificates(keychain: keychain)
+      # An expired certificate is never installed, so leave it out instead of downloading it on every run
+      current = WWDRCA_CERTIFICATES.select { |c| c[:expires_at] > Time.now }.map { |c| c[:alias] }
+      missing = current - installed_wwdr_certificates(keychain: keychain)
       missing.each do |cert_alias|
         install_wwdr_certificate(cert_alias, keychain: keychain)
       end
@@ -138,7 +147,14 @@ module FastlaneCore
     end
 
     def self.install_wwdr_certificate(cert_alias, keychain: nil)
-      url = WWDRCA_CERTIFICATES.find { |c| c[:alias] == cert_alias }.fetch(:url)
+      listed = WWDRCA_CERTIFICATES.find { |c| c[:alias] == cert_alias }
+      # The SHA-256 pin fixes the certificate, and with it its expiry date, so this is known before downloading
+      if listed.fetch(:expires_at) < Time.now
+        UI.important("Not installing WWDR certificate '#{cert_alias}': it expired on #{listed[:expires_at].strftime('%Y-%m-%d')}")
+        return false
+      end
+
+      url = listed.fetch(:url)
       file = Tempfile.new([File.basename(url, ".cer"), ".cer"])
       filename = file.path
       keychain ||= wwdr_keychain # backwards compatibility
@@ -163,11 +179,12 @@ module FastlaneCore
       UI.user_error!("Could not download WWDR certificate") unless status.success?
 
       begin
-        sha256 = Digest::SHA256.hexdigest(OpenSSL::X509::Certificate.new(File.binread(filename)).to_der)
+        certificate = OpenSSL::X509::Certificate.new(File.binread(filename))
       rescue OpenSSL::X509::CertificateError
         UI.user_error!("Could not install WWDR certificate: the download from #{url} is not a certificate")
       end
-      unless WWDRCA_CERTIFICATES.find { |c| c[:alias] == cert_alias }.fetch(:sha256).casecmp?(sha256)
+      sha256 = Digest::SHA256.hexdigest(certificate.to_der)
+      unless listed.fetch(:sha256).casecmp?(sha256)
         UI.important("Not installing WWDR certificate '#{cert_alias}': the download from #{url} is not the certificate fastlane expects (SHA-256 #{sha256})")
         return false
       end
