@@ -419,6 +419,15 @@ describe Deliver::Runner do
         'precheck could not run'
       )
     end
+
+    it 'names the error when precheck fails to finish' do
+      expect(precheck_runner).to receive(:run).and_raise(Spaceship::UnexpectedResponse, 'could not read in-app purchases')
+      allow(runner).to receive(:submit_for_review)
+
+      expect(UI).to receive(:error).with(/Spaceship::UnexpectedResponse: could not read in-app purchases/)
+
+      runner.run
+    end
   end
 
   describe :upload_metadata do
