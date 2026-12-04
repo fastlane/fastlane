@@ -154,8 +154,10 @@ module Pilot
 
       install = Pilot::TesterInstallInfo.new(app: app).install_for(tester)
       if install
-        rows << ["Latest Version", install.display_version]
-        rows << ["Latest Install Date", install.build]
+        if install.build
+          rows << ["Latest Version", install.display_version]
+          rows << ["Latest Install Date", install.build]
+        end
         rows << ["Installed", true]
       end
 

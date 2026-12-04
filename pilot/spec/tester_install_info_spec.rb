@@ -134,16 +134,28 @@ describe Pilot::TesterInstallInfo do
         expect(install.display_version).to eq("1.2.3 (1234)")
       end
 
-      it "returns nil when the only appBuildVersion is empty" do
-        expect(install_info.install_for(installed([device("")]))).to be_nil
-      end
-
       it "skips the lookup without an app" do
         expect(Spaceship::ConnectAPI::Build).not_to(receive(:all))
 
         install = Pilot::TesterInstallInfo.new(app: nil).install_for(installed([device("1234")]))
 
         expect(install.display_version).to eq("1234")
+      end
+    end
+
+    context "with public fields and no build" do
+      {
+        "no devices" => [],
+        "only an empty appBuildVersion" => [{ "appBuildVersion" => "", "platform" => "IOS" }],
+        "no device with a build version" => [{ "platform" => "IOS" }],
+        "appDevices absent" => nil
+      }.each do |description, devices|
+        it "returns an install without a build for an installed tester with #{description}" do
+          attributes = { state: "INSTALLED" }
+          attributes[:appDevices] = devices unless devices.nil?
+
+          expect(install_info.install_for(tester(attributes))).to have_attributes(version: nil, build: nil)
+        end
       end
     end
 
@@ -190,18 +202,6 @@ describe Pilot::TesterInstallInfo do
         it "returns nil for state #{state} even with devices" do
           expect(install_info.install_for(tester(state: state, appDevices: [device("1.2.3 (1234)")]))).to be_nil
         end
-      end
-
-      it "returns nil for an installed tester with no devices" do
-        expect(install_info.install_for(installed([]))).to be_nil
-      end
-
-      it "returns nil for an installed tester with appDevices absent" do
-        expect(install_info.install_for(tester(state: "INSTALLED"))).to be_nil
-      end
-
-      it "returns nil when no device has a build version" do
-        expect(install_info.install_for(installed([{ "platform" => "IOS" }]))).to be_nil
       end
 
       it "ignores devices without a build version" do

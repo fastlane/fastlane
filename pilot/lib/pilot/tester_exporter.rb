@@ -29,7 +29,7 @@ module Pilot
           group_names = tester.beta_groups.map(&:name).join(";") || ""
 
           install = install_info.install_for(tester)
-          if install
+          if install&.build
             install_version = install.display_version
             pretty_date = install.build
           end

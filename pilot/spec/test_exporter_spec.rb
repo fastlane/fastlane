@@ -83,6 +83,31 @@ describe Pilot::TesterExporter do
       end
     end
 
+    context "when installed testers have no build" do
+      let(:fake_app) { +"fake app" }
+      let(:testers) do
+        [
+          Spaceship::ConnectAPI::BetaTester.new("1", { firstName: "public", lastName: "tester", email: "public@tester.com", betaGroups: [], state: "INSTALLED", appDevices: [] }),
+          Spaceship::ConnectAPI::BetaTester.new("2", { firstName: "older", lastName: "tester", email: "older@tester.com", betaGroups: [], betaTesterState: "INSTALLED" })
+        ]
+      end
+
+      before(:each) do
+        allow(fake_app).to receive(:get_beta_testers).with(includes: "apps,betaGroups").and_return(testers)
+        allow(fake_tester_exporter).to receive(:find_app).with(apple_id: fake_apple_id, app_identifier: fake_app_identifier).and_return(fake_app)
+      end
+
+      it "leaves the version and install date empty" do
+        fake_tester_exporter.export_testers(fake_input_options)
+
+        expect(CSV.read(fake_testers_file_path)).to eq([
+                                                         ["First", "Last", "Email", "Groups", "Installed Version", "Install Date"],
+                                                         ["public", "tester", "public@tester.com", "", nil, nil],
+                                                         ["older", "tester", "older@tester.com", "", nil, nil]
+                                                       ])
+      end
+    end
+
     context "when installed testers have a bare build number" do
       let(:fake_app) { +"fake app" }
       let(:test_group) { Spaceship::ConnectAPI::BetaGroup.new("1", { name: "Test Group" }) }

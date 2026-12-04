@@ -191,6 +191,14 @@ describe Pilot::TesterManager do
 
         expect_find_to_print(tester, base_rows + [["Latest Version", "1.3.300 (1113)"], ["Latest Install Date", "1113"], ["Installed", true]])
       end
+
+      it "prints only the Installed row for an installed tester with no devices" do
+        expect_find_to_print(tester_with(state: "INSTALLED", appDevices: []), base_rows + [["Installed", true]])
+      end
+
+      it "prints only the Installed row for an installed tester whose metrics fields have no build" do
+        expect_find_to_print(tester_with(betaTesterState: "INSTALLED"), base_rows + [["Installed", true]])
+      end
     end
 
     describe "when asked to invite a new tester to specific existing custom groups" do

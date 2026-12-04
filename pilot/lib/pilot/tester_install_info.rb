@@ -21,11 +21,12 @@ module Pilot
       @versions_by_build = {}
     end
 
-    # @return [Install, nil] nil when the tester has not installed the app or has no install data
+    # @return [Install, nil] nil when the tester has not installed the app.
+    #   An installed tester whose record carries no build gets an Install without a build.
     def install_for(tester)
       if tester.state
         return nil unless tester.state == Spaceship::ConnectAPI::BetaTester::State::INSTALLED
-        return install_from_app_devices(tester.app_devices)
+        return install_from_app_devices(tester.app_devices) || Install.new(nil, nil)
       end
 
       return nil unless tester.beta_tester_state == Spaceship::ConnectAPI::BetaTesterMetric::BetaTesterState::INSTALLED
