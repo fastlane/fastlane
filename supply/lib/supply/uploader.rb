@@ -365,7 +365,7 @@ module Supply
         end
 
         paths.each do |path|
-          UI.message("⬆️  Uploading screenshot #{path}...")
+          UI.message("⬆️ Uploading screenshot #{path}...")
           client.upload_image(image_path: File.expand_path(path),
                               image_type: screenshot_type,
                                 language: language)
