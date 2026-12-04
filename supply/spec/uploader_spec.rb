@@ -591,6 +591,43 @@ describe Supply do
           expect(uploaded).to eq(%w[1_framed.png 2.png])
         end
       end
+
+      [false, true].each do |sync_image_upload|
+        it "deletes only the listed screenshot types that have no local screenshots (sync_image_upload: #{sync_image_upload})" do
+          Dir.mktmpdir do |metadata_path|
+            folder = File.join(metadata_path, 'en-US', Supply::IMAGES_FOLDER_NAME, 'phoneScreenshots')
+            FileUtils.mkdir_p(folder)
+            File.write(File.join(folder, '1.png'), '')
+            Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options, metadata_path: metadata_path, sync_image_upload: sync_image_upload,
+                                                                                                 clear_missing_screenshot_types: %w[phoneScreenshots sevenInchScreenshots])
+            client = double('client', upload_image: nil, fetch_images: [], clear_screenshot: nil)
+            allow(Supply::Client).to receive(:make_from_config).and_return(client)
+            cleared = []
+            allow(client).to receive(:clear_screenshots) { |image_type:, language:| cleared << [image_type, language] }
+
+            Supply::Uploader.new.upload_screenshots('en-US')
+
+            expected = [['sevenInchScreenshots', 'en-US']]
+            expected.unshift(['phoneScreenshots', 'en-US']) unless sync_image_upload
+            expect(cleared).to eq(expected)
+          end
+        end
+      end
+    end
+
+    describe 'clear_missing_screenshot_types' do
+      it 'rejects an unknown screenshot type' do
+        expect do
+          FastlaneCore::Configuration.create(Supply::Options.available_options, clear_missing_screenshot_types: ['sevenInch'])
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, /Unknown screenshot types: sevenInch/)
+      end
+
+      it 'reads a comma-separated list from the environment' do
+        FastlaneSpec::Env.with_env_values('SUPPLY_CLEAR_MISSING_SCREENSHOT_TYPES' => 'sevenInchScreenshots,tvScreenshots') do
+          config = FastlaneCore::Configuration.create(Supply::Options.available_options, {})
+          expect(config[:clear_missing_screenshot_types]).to eq(%w[sevenInchScreenshots tvScreenshots])
+        end
+      end
     end
 
     context 'when sync_image_upload is set' do
