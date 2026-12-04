@@ -171,6 +171,15 @@ describe Deliver::UploadAppAvailability do
     expect(create).to have_been_requested.once
   end
 
+  it 'does not verify a create when the read-back omits a catalog territory' do
+    stub_request(:get, app_url).to_return(missing, missing, configured)
+    catalog
+    territory_read(territory_page('USA', true, total: 1))
+    create = stub_request(:post, create_url).to_return(json({ data: { type: 'appAvailabilities', id: availability_id } }, status: 201))
+    expect { uploader.prepare(options).call }.to raise_error(FastlaneCore::Interface::FastlaneError, /Could not verify the new storefront availability/)
+    expect(create).to have_been_requested.once
+  end
+
   it 'does not treat an empty territory page as unconfigured' do
     stub_request(:get, app_url).to_return(configured)
     territory_read(json(data: [], links: {}))
