@@ -22,7 +22,7 @@ module Deliver
       cpp_id = options[:custom_product_page_id].to_s.strip
       UI.user_error!("You must provide :custom_product_page_id to upload screenshots to a custom product page") if cpp_id.empty?
 
-      sync = SyncScreenshots.new if options[:sync_screenshots]
+      sync = SyncScreenshots.new(processing_timeout: options[:screenshot_processing_timeout]) if options[:sync_screenshots]
       sync&.ensure_beta_enabled!
 
       app = Deliver.cache[:app]

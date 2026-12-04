@@ -31,9 +31,11 @@ module Deliver
 
     # `app` and `platform` select the edit App Store version that `sync` uploads to.
     # `sync_localizations` takes the localizations directly and needs neither.
-    def initialize(app: nil, platform: nil)
+    # `processing_timeout` (seconds) bounds the wait for App Store Connect to process the uploads; nil waits forever.
+    def initialize(app: nil, platform: nil, processing_timeout: nil)
       @app = app
       @platform = platform
+      @processing_timeout = processing_timeout
     end
 
     def sync_from_path(screenshots_path)
@@ -101,6 +103,9 @@ module Deliver
       return if !result.processing? && result.screenshot_count == screenshots.count
 
       status = "#{screenshots.count} local screenshots, #{result.screenshot_count} processed on App Store Connect, states: #{result.asset_delivery_state_counts}"
+      screenshots_to_delete, screenshots_to_upload = screenshots_to_sync(iterator, screenshots)
+      UI.error("Missing on App Store Connect: #{screenshots_to_upload.map(&:path).join(', ')}") unless screenshots_to_upload.empty?
+      UI.error("Not in the local screenshots: #{screenshots_to_delete.map(&:path).join(', ')}") unless screenshots_to_delete.empty?
       result.failing_screenshots.each do |app_screenshot|
         UI.error("App Store Connect failed to process '#{app_screenshot.file_name}': #{app_screenshot.error_messages.join(', ')}")
       end
@@ -117,8 +122,21 @@ module Deliver
 
     # This is a testable method that focuses on figuring out what to update
     def do_replace_screenshots(iterator, screenshots, delete_worker, upload_worker)
+      screenshots_to_delete, screenshots_to_upload = screenshots_to_sync(iterator, screenshots)
+
+      delete_jobs = screenshots_to_delete.map { |x| DeleteScreenshotJob.new(x.context[:app_screenshot], x.context[:locale]) }
+      delete_worker.batch_enqueue(delete_jobs)
+      delete_worker.start
+
+      upload_jobs = screenshots_to_upload.map { |x| UploadScreenshotJob.new(x.context[:app_screenshot_set], x.context[:screenshot].path) }
+      upload_worker.batch_enqueue(upload_jobs)
+      upload_worker.start
+    end
+
+    # Returns the remote screenshots to delete and the local ones to upload
+    def screenshots_to_sync(iterator, screenshots)
       remote_screenshots = iterator.each_app_screenshot.map do |localization, app_screenshot_set, app_screenshot|
-        ScreenshotComparable.create_from_remote(app_screenshot: app_screenshot, locale: localization.locale)
+        ScreenshotComparable.create_from_remote(app_screenshot: app_screenshot, app_screenshot_set: app_screenshot_set, locale: localization.locale)
       end
 
       local_screenshots = iterator.each_local_screenshot(screenshots.group_by(&:language)).map do |localization, app_screenshot_set, screenshot, index|
@@ -134,31 +152,41 @@ module Deliver
       screenshots_to_delete = remote_screenshots - local_screenshots
       screenshots_to_upload = local_screenshots - remote_screenshots
 
-      delete_jobs = screenshots_to_delete.map { |x| DeleteScreenshotJob.new(x.context[:app_screenshot], x.context[:locale]) }
-      delete_worker.batch_enqueue(delete_jobs)
-      delete_worker.start
+      # `Array#-` drops every copy of a key: delete the extra copies of the screenshots kept, keeping a processed one
+      (remote_screenshots - screenshots_to_delete).group_by(&:key).each_value do |copies|
+        next if copies.size == 1
+        screenshots_to_delete += copies.sort_by { |copy| copy.context[:app_screenshot].complete? ? 0 : 1 }.drop(1)
+      end
 
-      upload_jobs = screenshots_to_upload.map { |x| UploadScreenshotJob.new(x.context[:app_screenshot_set], x.context[:screenshot].path) }
-      upload_worker.batch_enqueue(upload_jobs)
-      upload_worker.start
+      [screenshots_to_delete, screenshots_to_upload]
     end
 
     def wait_for_complete(iterator)
       retry_count = 0
+      start_time = Time.now
       loop do
         failing_screenshots = []
+        # App Store Connect publishes a screenshot's `sourceFileChecksum` shortly after its state becomes COMPLETE. (#30094)
+        incomplete_screenshots = []
         state_counts = iterator.each_app_screenshot.map { |_, _, app_screenshot| app_screenshot }.each_with_object({}) do |app_screenshot, hash|
           state = app_screenshot.asset_delivery_state['state']
           hash[state] ||= 0
           hash[state] += 1
           failing_screenshots << app_screenshot if app_screenshot.error?
+          incomplete_screenshots << app_screenshot if state == 'UPLOAD_COMPLETE' || (state == 'COMPLETE' && app_screenshot.source_file_checksum.nil?)
         end
 
         result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
-        return result unless result.processing?
+        return result if incomplete_screenshots.empty?
 
-        # sleep with exponential backoff
-        interval = 5 + (2**retry_count)
+        if @processing_timeout && Time.now - start_time >= @processing_timeout
+          # Retry them like failed ones: deleted, then uploaded again
+          UI.important("App Store Connect didn't finish processing #{incomplete_screenshots.count} screenshot(s) within #{@processing_timeout} seconds. They'll be uploaded again.")
+          return UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots + incomplete_screenshots)
+        end
+
+        # sleep with exponential backoff, at most a minute
+        interval = [5 + (2**retry_count), 60].min
         # Printed before the spinner: a message printed while it spins lands on its line
         UI.message("There are still incomplete screenshots. Will check the states again in #{interval} secs - #{state_counts}")
         Helper.with_loading_indicator("Waiting for all the screenshots processed...") { sleep(interval) }
