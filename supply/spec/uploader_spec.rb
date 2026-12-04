@@ -679,6 +679,19 @@ describe Supply do
           uploader.upload_screenshots(language)
         end
 
+        it 'names the locale and screenshot type when checking and deleting screenshots' do
+          allow(Digest::SHA256).to receive(:file) { |file| instance_double(Digest::SHA256, hexdigest: "local-sha256-of-#{file}") }
+          allow(Dir).to receive(:glob).and_return(['image1.png'])
+          allow(client).to receive(:fetch_images).and_return([Supply::ImageListing.new('id_1', '_unused_', 'remote-sha256', '_unused_')])
+          allow(client).to receive(:clear_screenshot)
+          allow(client).to receive(:upload_image)
+          allow(UI).to receive(:message)
+          expect(UI).to receive(:message).with('🔍 Checking pt-BR sevenInchScreenshots checksums...')
+          expect(UI).to receive(:message).with('🚮 Deleting pt-BR sevenInchScreenshots screenshot id #id_1 as it does not exist locally or is out of order...')
+
+          Supply::Uploader.new.upload_screenshots(language)
+        end
+
         it 'should delete and re-upload screenshots that changed locally, as long as start of list is in order' do
           allow(Digest::SHA256).to receive(:file) { |file| instance_double(Digest::SHA256, hexdigest: "sha256-of-#{file}") }
           local_images = %w[image0.png image1.png new-image2.png new-image3.png]
