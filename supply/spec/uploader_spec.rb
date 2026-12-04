@@ -392,6 +392,17 @@ describe Supply do
         allow(client).to receive(:tracks).with('production').and_return([track])
         expect { subject.perform_upload_meta([1], 'production') }.to raise_error("Could not find release for version code '1' in track 'production' to update changelog")
       end
+
+      it 'uploads screenshots without a version code when changelogs are skipped' do
+        Supply.config = { track: 'production', metadata_path: metadata_dir, skip_upload_metadata: true, skip_upload_images: true, skip_upload_changelogs: true }
+        FileUtils.mkdir_p(File.join(metadata_dir, 'en-US'))
+        release = AndroidPublisher::TrackRelease.new(version_codes: ['1'])
+        allow(client).to receive(:tracks).with('production').and_return([AndroidPublisher::Track.new(releases: [release])])
+        allow(client).to receive(:listing_for_language).with('en-US')
+        expect(subject).to receive(:upload_screenshots).with('en-US')
+
+        subject.perform_upload_meta([], 'production')
+      end
     end
 
     describe '#perform_upload with version_codes_to_retain in promote-only mode' do

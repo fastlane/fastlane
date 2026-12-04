@@ -85,11 +85,9 @@ module Supply
 
     def perform_upload_meta(version_codes, track_name)
       if (!Supply.config[:skip_upload_metadata] || !Supply.config[:skip_upload_images] || !Supply.config[:skip_upload_changelogs] || !Supply.config[:skip_upload_screenshots]) && metadata_path
-        # Use version code from config if version codes is empty and no nil or empty string
+        # Use version code from config if version codes is empty. Keep it even when nil:
+        # metadata, images and screenshots are uploaded in this loop and don't need one
         version_codes = [Supply.config[:version_code]] if version_codes.empty?
-        version_codes = version_codes.reject do |version_code|
-          version_codes.to_s == ""
-        end
 
         version_codes.each do |version_code|
           UI.user_error!("Could not find folder #{metadata_path}") unless File.directory?(metadata_path)
