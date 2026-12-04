@@ -334,7 +334,7 @@ module Supply
         next unless path
 
         if Supply.config[:sync_image_upload]
-          UI.message("🔍 Checking #{image_type} checksum...")
+          UI.message("🔍 Checking #{language} #{image_type} checksum...")
           existing_images = client.fetch_images(image_type: image_type, language: language)
           sha256 = Digest::SHA256.file(path).hexdigest
           if existing_images.map(&:sha256).include?(sha256)
@@ -357,7 +357,7 @@ module Supply
         next unless paths.count > 0
 
         if Supply.config[:sync_image_upload]
-          UI.message("🔍 Checking #{screenshot_type} checksums...")
+          UI.message("🔍 Checking #{language} #{screenshot_type} checksums...")
           existing_images = client.fetch_images(image_type: screenshot_type, language: language)
           # Don't keep images that either don't exist locally, or that are out of order compared to the `paths` to upload
           first_path_checksum = Digest::SHA256.file(paths.first).hexdigest
@@ -367,7 +367,7 @@ module Supply
               paths.shift # Remove first path from the list of paths to be uploaded
               first_path_checksum = paths.empty? ? nil : Digest::SHA256.file(paths.first).hexdigest
             else
-              UI.message("🚮 Deleting #{language} screenshot id ##{image.id} as it does not exist locally or is out of order...")
+              UI.message("🚮 Deleting #{language} #{screenshot_type} screenshot id ##{image.id} as it does not exist locally or is out of order...")
               client.clear_screenshot(image_type: screenshot_type, language: language, image_id: image.id)
             end
           end
