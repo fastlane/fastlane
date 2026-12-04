@@ -266,6 +266,24 @@ describe Deliver::SyncScreenshots do
     end
   end
 
+  describe '#replace_screenshots' do
+    subject { described_class.new }
+
+    it 'names the counts, states and failing screenshots when retries run out' do
+      failing = double('Spaceship::ConnectAPI::AppScreenshot', file_name: 'iPhone-04.png', error_messages: ['IMAGE_TOOL_FAILURE - could not read'], delete!: nil)
+      result = Deliver::SyncScreenshots::UploadResult.new(asset_delivery_state_counts: { 'COMPLETE' => 1, 'FAILED' => 1 }, failing_screenshots: [failing])
+      allow(subject).to receive(:create_delete_worker)
+      allow(subject).to receive(:create_upload_worker)
+      expect(subject).to receive(:do_replace_screenshots).exactly(4).times
+      allow(subject).to receive(:wait_for_complete).and_return(result)
+      expect(UI).to receive(:important).with(/Retrying the screenshot upload \(2 local screenshots, 1 processed/).exactly(3).times
+      expect(UI).to receive(:error).with("App Store Connect failed to process 'iPhone-04.png': IMAGE_TOOL_FAILURE - could not read").exactly(4).times
+
+      expect { subject.replace_screenshots(double('iterator'), [double, double]) }
+        .to raise_error(FastlaneCore::Interface::FastlaneCrash, /after retrying \(2 local screenshots, 1 processed on App Store Connect, states: .*"FAILED" ?=> ?1/)
+    end
+  end
+
   describe '#sync' do
     it 'raises an ArgumentError without an app and a platform' do
       expect(FastlaneCore::Feature).not_to receive(:enabled?)

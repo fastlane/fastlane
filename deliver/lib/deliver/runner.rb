@@ -127,7 +127,7 @@ module Deliver
       rescue FastlaneCore::Interface::FastlaneError
         raise
       rescue => ex
-        UI.error("fastlane precheck just tried to inspect your app's metadata for App Store guideline violations and ran into a problem. We're not sure what the problem was, but precheck failed to finish. You can run it in verbose mode if you want to see the whole error. We'll have a fix out soon 🚀")
+        UI.error("fastlane precheck couldn't finish checking your app's metadata for App Store guideline violations: #{ex.class}: #{ex.message}. Run in verbose mode to see where it failed.")
         UI.verbose(ex.inspect)
         UI.verbose(ex.backtrace.join("\n"))
       end
