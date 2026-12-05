@@ -12,6 +12,7 @@ describe Frameit::Editor do
     let(:commands) { [] }
 
     before do
+      Frameit::Editor.clear_reusable_images
       allow(MiniMagick::Image).to receive(:open).with(source).and_return(image)
       allow(MiniMagick::Image).to receive(:open).with(template).and_return(frame)
       allow(Frameit::TemplateFinder).to receive(:get_template).and_return(template)
@@ -26,8 +27,9 @@ describe Frameit::Editor do
 
     # The one command that puts the screenshot into the frame
     def frame_command
-      expect(commands.count).to eq(1)
-      commands.first
+      frame_commands = commands.select { |args| args.include?("DstOver") }
+      expect(frame_commands.count).to eq(1)
+      frame_commands.first
     end
 
     def expect_in_order(args, *parts)
@@ -66,16 +68,21 @@ describe Frameit::Editor do
       expect_in_order(frame_command, [template, "(", source, ")", "-compose", "DstOver", "-geometry", "+88+80", "-composite"])
     end
 
-    it "rounds the screenshot's corners on an iPhone 14 in the same command" do
+    it "rounds the screenshot's corners on an iPhone 14, with a mask drawn once per screenshot size" do
       offset.delete('mask')
       iphone = Frameit::Screenshot.new(source, nil, { "force_device_type" => "iphone-14" }, Frameit::Platform::IOS)
-      described_class.new(iphone, {}).frame!
+      2.times { described_class.new(iphone, {}).frame! }
 
       width, height = iphone.size
-      expect_in_order(frame_command,
+      mask_commands = commands.select { |args| args.include?("canvas:none") }
+      expect(mask_commands.count).to eq(1)
+      expect(mask_commands.first).to match(["-size", "#{width}x#{height}", "canvas:none", "-draw", "roundrectangle 0,0,#{width},#{height},100,100", end_with(".miff")])
+
+      frame_commands = commands.select { |args| args.include?("DstOver") }
+      expect(frame_commands.count).to eq(2)
+      expect_in_order(frame_commands.last,
                       ["(", source],
-                      ["(", "-size", "#{width}x#{height}", "canvas:none", "-draw", "roundrectangle 0,0,#{width},#{height},100,100", ")"],
-                      ["-alpha", "on", "-channel", "A", "-compose", "DstIn", "-composite", "+channel", ")"],
+                      ["(", mask_commands.first.last, ")", "-alpha", "on", "-channel", "A", "-compose", "DstIn", "-composite", "+channel", ")"],
                       ["-compose", "DstOver", "-geometry", "+88+80", "-composite"])
     end
 

@@ -4,6 +4,7 @@ describe Frameit do
   describe Frameit::Editor do
     describe "frame!" do
       before do
+        Frameit::Editor.clear_reusable_images
         allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) { '' }
         allow(MiniMagick::Image).to receive(:open) { |path| MiniMagick::Image.new(path) }
         allow_any_instance_of(MiniMagick::Image).to receive(:height) { 1334 }
@@ -127,12 +128,22 @@ describe Frameit do
           expect(mogrify_args.flatten).not_to include("-crop")
         end
 
-        it "resizes and crops a background of another size in the final command, then resets the gravity" do
+        it "resizes and crops a background of another size once for screenshots of that size" do
           allow_any_instance_of(MiniMagick::Image).to receive(:height) { |image| image.path.end_with?(".jpg") ? 2000 : 1334 }
           frame_screenshot
-          final = convert_args.find { |args| args.include?("png:exclude-chunks=date,time") }
+          # Another screenshot of that size gets the same background
+          screenshot_path = './frameit/spec/fixtures/editor/escaped-apostrophes.png'
+          config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+          other = Frameit::Editor.new(Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil), config)
+          other.send(:generate_background).composite(double("device", path: "device.png")).render
+
           width, height = FastImage.size('./frameit/spec/fixtures/editor/apostrophes.png')
-          expect(final[1..8]).to eq(["-resize", "#{width}x#{height}^", "-gravity", "center", "-crop", "#{width}x#{height}+0+0", "+gravity", "("])
+          background_commands = convert_args.select { |args| args.include?("-crop") }
+          expect(background_commands.count).to eq(1)
+          expect(background_commands.first[1..]).to match(["-resize", "#{width}x#{height}^", "-gravity", "center", "-crop", "#{width}x#{height}+0+0", "+gravity", end_with(".miff")])
+
+          finals = convert_args.select { |args| args.include?("png:exclude-chunks=date,time") }
+          expect(finals.map(&:first)).to eq([background_commands.first.last] * 2)
         end
 
         it "draws, trims and writes the text in one command" do

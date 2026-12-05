@@ -20,6 +20,22 @@ module Frameit
     attr_accessor :image # the current image used for editing
     attr_accessor :space_to_device
 
+    @reusable_images = {}
+    @reusable_images_mutex = Mutex.new
+
+    # Images that are the same for every screenshot of a size, such as the resized background, are made once per run.
+    # The workers framing screenshots in parallel share them.
+    def self.reusable_image(key)
+      @reusable_images_mutex.synchronize do
+        @reusable_images[key] ||= yield
+      end
+    end
+
+    # Lets the images, and their temporary files, go once a run is done
+    def self.clear_reusable_images
+      @reusable_images_mutex.synchronize { @reusable_images.clear }
+    end
+
     def initialize(screenshot, config, debug_mode = false)
       @screenshot = screenshot
       @config = config
@@ -118,11 +134,7 @@ module Frameit
               screen.compose("CopyOpacity").composite
             end
             if rounded_corners
-              screen.stack do |mask|
-                mask.size("#{screenshot.size[0]}x#{screenshot.size[1]}")
-                mask.canvas('none')
-                mask.draw("roundrectangle 0,0,#{screenshot.size[0]},#{screenshot.size[1]},100,100")
-              end
+              screen.stack { |mask| mask << rounded_corners_mask.path }
               screen.alpha("on").channel("A").compose("DstIn").composite
               screen.channel.+
             end
@@ -132,6 +144,20 @@ module Frameit
           # Revert the rotation from above
           c.rotate(rotation) unless rotation.zero?
           c << tempfile.path
+        end
+      end
+    end
+
+    def rounded_corners_mask
+      width, height = screenshot.size
+      Editor.reusable_image([:rounded_corners_mask, width, height]) do
+        Frameit::Image.create(".miff", false) do |tempfile|
+          MiniMagick::Tool::Convert.new do |c|
+            c.size("#{width}x#{height}")
+            c.canvas('none')
+            c.draw("roundrectangle 0,0,#{width},#{height},100,100")
+            c << tempfile.path
+          end
         end
       end
     end
@@ -287,15 +313,21 @@ module Frameit
 
     # Returns a correctly sized background, drawn with the title and device by Canvas#render
     def generate_background
-      background = Frameit::Image.open(@config['background'])
+      path = @config['background']
+      width, height = screenshot.size
+      stat = File.exist?(path) && File.stat(path)
+      background = Editor.reusable_image([:background, File.expand_path(path), stat && stat.mtime, stat && stat.size, width, height]) do
+        image = Frameit::Image.open(path)
+        next image if image.height == height
 
-      if background.height != screenshot.size[1]
-        width, height = screenshot.size
-        operations = [
-          "-resize", "#{width}x#{height}^", # `^` says it should fill area
-          "-gravity", "center", "-crop", "#{width}x#{height}+0+0", "+gravity" # crop from center
-        ]
-        return Canvas.new(background, width: width, height: height, operations: operations)
+        Frameit::Image.create(".miff", false) do |tempfile|
+          MiniMagick::Tool::Convert.new do |c|
+            c << image.path
+            c.resize("#{width}x#{height}^") # `^` says it should fill area
+            c.gravity("center").crop("#{width}x#{height}+0+0").gravity.+ # crop from center
+            c << tempfile.path
+          end
+        end
       end
       Canvas.new(background)
     end
