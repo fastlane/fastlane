@@ -4,16 +4,22 @@ module Frameit
   # The background with the images composited onto it, drawn in one ImageMagick command by render.
   # Until then, each composite only records its options, so the full-size image is written once.
   class Canvas
-    attr_reader :width
-    attr_reader :height
-
     # operations: ImageMagick options applied to the background before compositing, such as a resize
-    def initialize(image, width:, height:, operations: [])
+    # width, height: its size after them, read from the image when not given
+    def initialize(image, width: nil, height: nil, operations: [])
       @image = image
       @width = width
       @height = height
       @operations = operations
       @layers = []
+    end
+
+    def width
+      @width ||= @image.width
+    end
+
+    def height
+      @height ||= @image.height
     end
 
     # Takes the options of MiniMagick::Image#composite, e.g. `{ |c| c.compose("Over") }`
