@@ -129,7 +129,6 @@ module Supply
                                      default_value_dynamic: true,
                                      optional: true,
                                      verify_block: proc do |value|
-                                       UI.user_error!("Could not find apk file at path '#{value}'") unless File.exist?(value)
                                        UI.user_error!("apk file is not an apk") unless value.end_with?('.apk')
                                      end),
         FastlaneCore::ConfigItem.new(key: :apk_paths,
@@ -143,7 +142,6 @@ module Supply
                                      verify_block: proc do |value|
                                        UI.user_error!("Could not evaluate array from '#{value}'") unless value.kind_of?(Array)
                                        value.each do |path|
-                                         UI.user_error!("Could not find apk file at path '#{path}'") unless File.exist?(path)
                                          UI.user_error!("file at path '#{path}' is not an apk") unless path.end_with?('.apk')
                                        end
                                      end),
@@ -157,7 +155,6 @@ module Supply
                                      default_value_dynamic: true,
                                      optional: true,
                                      verify_block: proc do |value|
-                                       UI.user_error!("Could not find aab file at path '#{value}'") unless File.exist?(value)
                                        UI.user_error!("aab file is not an aab") unless value.end_with?('.aab')
                                      end),
         FastlaneCore::ConfigItem.new(key: :aab_paths,
@@ -171,7 +168,6 @@ module Supply
                                      verify_block: proc do |value|
                                        UI.user_error!("Could not evaluate array from '#{value}'") unless value.kind_of?(Array)
                                        value.each do |path|
-                                         UI.user_error!("Could not find aab file at path '#{path}'") unless File.exist?(path)
                                          UI.user_error!("file at path '#{path}' is not an aab") unless path.end_with?('.aab')
                                        end
                                      end),
@@ -257,10 +253,7 @@ module Supply
                                      description: "Path to the mapping file to upload (mapping.txt or native-debug-symbols.zip alike)",
                                      short_option: "-d",
                                      conflicting_options: [:mapping_paths],
-                                     optional: true,
-                                     verify_block: proc do |value|
-                                       UI.user_error!("Could not find mapping file at path '#{value}'") unless File.exist?(value)
-                                     end),
+                                     optional: true),
         FastlaneCore::ConfigItem.new(key: :mapping_paths,
                                      env_name: "SUPPLY_MAPPING_PATHS",
                                      conflicting_options: [:mapping],
@@ -270,9 +263,6 @@ module Supply
                                      short_option: "-s",
                                      verify_block: proc do |value|
                                        UI.user_error!("Could not evaluate array from '#{value}'") unless value.kind_of?(Array)
-                                       value.each do |path|
-                                         UI.user_error!("Could not find mapping file at path '#{path}'") unless File.exist?(path)
-                                       end
                                      end),
         FastlaneCore::ConfigItem.new(key: :root_url,
                                      env_name: "SUPPLY_ROOT_URL",

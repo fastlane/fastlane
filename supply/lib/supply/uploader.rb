@@ -11,6 +11,7 @@ module Supply
       client.begin_edit(package_name: Supply.config[:package_name])
 
       verify_config!
+      verify_files_to_upload_exist!
 
       apk_version_codes = []
       apk_version_codes.concat(upload_apks) unless Supply.config[:skip_upload_apk]
@@ -59,6 +60,9 @@ module Supply
       download_urls = []
 
       package_name = Supply.config[:package_name]
+
+      verify_files_exist!("apk", [Supply.config[:apk], Supply.config[:apk_paths]].flatten.compact)
+      verify_files_exist!("aab", [Supply.config[:aab], Supply.config[:aab_paths]].flatten.compact)
 
       apk_paths = [Supply.config[:apk]] unless (apk_paths = Supply.config[:apk_paths])
       apk_paths.compact!
@@ -160,6 +164,22 @@ module Supply
       end
 
       client.update_track(Supply.config[:track], track)
+    end
+
+    # Checked here rather than when the options are set, so that a Supplyfile can name a file that a run doesn't upload
+    def verify_files_to_upload_exist!
+      apk_paths = Supply.config[:skip_upload_apk] ? [] : [Supply.config[:apk], Supply.config[:apk_paths]].flatten.compact
+      aab_paths = Supply.config[:skip_upload_aab] ? [] : [Supply.config[:aab], Supply.config[:aab_paths]].flatten.compact
+      verify_files_exist!("apk", apk_paths)
+      verify_files_exist!("aab", aab_paths)
+      # Mapping files are uploaded only with a binary
+      verify_files_exist!("mapping", [Supply.config[:mapping], Supply.config[:mapping_paths]].flatten.compact) unless (apk_paths + aab_paths).empty?
+    end
+
+    def verify_files_exist!(kind, paths)
+      paths.each do |path|
+        UI.user_error!("Could not find #{kind} file at path '#{path}'") unless File.exist?(path)
+      end
     end
 
     def verify_config!
