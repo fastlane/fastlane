@@ -9,6 +9,18 @@ describe Frameit::Image do
     expect([image.width, image.height]).to eq(FastImage.size(path))
   end
 
+  it "reads a MIFF's size from its header, without running ImageMagick" do
+    expect_any_instance_of(MiniMagick::Shell).not_to receive(:run)
+    Tempfile.create(["framed", ".miff"]) do |file|
+      file.write("id=ImageMagick  version=1.0\nclass=DirectClass  colors=0\ncolumns=1309  rows=2655  depth=8\n\f\n:\x1A")
+      file.write("\x00\xFF columns=1 rows=1".b) # pixels, which may contain anything
+      file.flush
+
+      image = described_class.new(file.path)
+      expect([image.width, image.height]).to eq([1309, 2655])
+    end
+  end
+
   it "asks ImageMagick for the size of other images, as FastImage turns a JPEG by its orientation" do
     allow_any_instance_of(MiniMagick::Image).to receive(:width).and_return(640)
     allow_any_instance_of(MiniMagick::Image).to receive(:height).and_return(480)
