@@ -484,8 +484,10 @@ module FastlaneCore
     def self.tilde_directory(prefix)
       case prefix
       when "~"
-        # $HOME as it is, even when relative, which File.expand_path refuses
-        ENV["HOME"].to_s.empty? ? Dir.home : ENV["HOME"]
+        home = ENV["HOME"].to_s
+        # Dir.home refuses a relative $HOME, which a shell uses as it is. Otherwise it's Dir.home, which
+        # also writes a Windows $HOME with / as File.expand_path does
+        home.empty? || File.absolute_path?(home) ? Dir.home : home
       when "~+"
         Dir.pwd
       when "~-"
