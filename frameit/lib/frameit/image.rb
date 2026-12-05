@@ -16,6 +16,13 @@ module Frameit
       header_size ? header_size[1] : super
     end
 
+    # The colorspace of a MIFF is in its header too
+    def [](value)
+      return miff_header[/\bcolorspace=(\S+)/, 1] || super if value == "%[colorspace]" && miff_header
+
+      super
+    end
+
     private
 
     # Not for JPEGs: FastImage swaps their width and height by their EXIF orientation, ImageMagick doesn't
@@ -27,12 +34,19 @@ module Frameit
 
     # A MIFF starts with a text header that has "columns=<width> rows=<height>"
     def miff_size
-      header = File.binread(path, 4096).to_s
-      return nil unless header.start_with?("id=ImageMagick")
+      header = miff_header
+      return nil unless header
 
       width = header[/\bcolumns=(\d+)/, 1]
       height = header[/\brows=(\d+)/, 1]
       [width.to_i, height.to_i] if width && height
+    end
+
+    def miff_header
+      return nil unless File.file?(path)
+
+      header = File.binread(path, 4096).to_s
+      header if header.start_with?("id=ImageMagick")
     end
   end
 end

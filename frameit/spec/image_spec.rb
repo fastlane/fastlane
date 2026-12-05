@@ -21,6 +21,16 @@ describe Frameit::Image do
     end
   end
 
+  it "reads a MIFF's colorspace from its header, without running ImageMagick" do
+    expect_any_instance_of(MiniMagick::Shell).not_to receive(:run)
+    Tempfile.create(["framed", ".miff"]) do |file|
+      file.write("id=ImageMagick  version=1.0\ncolumns=1309  rows=2655  depth=8\ncolorspace=sRGB\n\f\n:\x1A")
+      file.flush
+
+      expect(described_class.new(file.path)["%[colorspace]"]).to eq("sRGB")
+    end
+  end
+
   it "asks ImageMagick for the size of other images, as FastImage turns a JPEG by its orientation" do
     allow_any_instance_of(MiniMagick::Image).to receive(:width).and_return(640)
     allow_any_instance_of(MiniMagick::Image).to receive(:height).and_return(480)

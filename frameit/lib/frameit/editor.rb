@@ -47,7 +47,8 @@ module Frameit
 
       @frame_path = load_frame
       if @frame_path # Mac doesn't need a frame
-        self.frame = Frameit::Image.open(@frame_path)
+        # Read where it is: it's only read by the command that puts the screenshot into it
+        self.frame = Frameit::Image.new(@frame_path)
         # Rotate the frame according to the device orientation, in the command that puts the screenshot into it
         rotation = self.rotation_for_device_orientation
         @frame_operations = rotation.zero? ? [] : [["-rotate", rotation.to_s]]

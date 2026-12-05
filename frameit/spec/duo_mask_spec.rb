@@ -39,6 +39,7 @@ describe Frameit::Editor do
     end
 
     it "resizes and applies the screen mask before placing the screenshot behind the bezel" do
+      expect(MiniMagick::Image).not_to receive(:open).with(template) # the frame is read where it is
       described_class.new(screenshot, {}).frame!
 
       expect_in_order(frame_command,
