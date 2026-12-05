@@ -97,6 +97,67 @@ describe Supply do
       end
     end
 
+    describe "files to upload" do
+      let(:subject) { Supply::Uploader.new }
+
+      around do |example|
+        Dir.mktmpdir do |dir|
+          @dir = dir
+          example.run
+        end
+      end
+
+      def existing(name)
+        File.join(@dir, name).tap { |path| File.write(path, "") }
+      end
+
+      def missing(name)
+        File.join(@dir, name)
+      end
+
+      it "doesn't check the aab when skip_upload_aab is set" do
+        Supply.config = { aab: missing("app.aab"), skip_upload_aab: true }
+        expect { subject.verify_files_to_upload_exist! }.not_to raise_error
+      end
+
+      it "doesn't check the apks when skip_upload_apk is set" do
+        Supply.config = { apk_paths: [missing("app.apk")], skip_upload_apk: true }
+        expect { subject.verify_files_to_upload_exist! }.not_to raise_error
+      end
+
+      it "raises when an aab to upload is missing" do
+        Supply.config = { aab_paths: [existing("a.aab"), missing("b.aab")] }
+        expect { subject.verify_files_to_upload_exist! }.to raise_error("Could not find aab file at path '#{missing('b.aab')}'")
+      end
+
+      it "raises when an apk to upload is missing" do
+        Supply.config = { apk: missing("app.apk") }
+        expect { subject.verify_files_to_upload_exist! }.to raise_error("Could not find apk file at path '#{missing('app.apk')}'")
+      end
+
+      it "raises when the mapping of an uploaded binary is missing" do
+        Supply.config = { aab: existing("app.aab"), mapping: missing("mapping.txt") }
+        expect { subject.verify_files_to_upload_exist! }.to raise_error("Could not find mapping file at path '#{missing('mapping.txt')}'")
+      end
+
+      it "doesn't check the mapping when no binary is uploaded" do
+        Supply.config = { aab: missing("app.aab"), skip_upload_aab: true, mapping_paths: [missing("mapping.txt")] }
+        expect { subject.verify_files_to_upload_exist! }.not_to raise_error
+      end
+
+      it "accepts a missing path in the options" do
+        expect do
+          FastlaneCore::Configuration.create(Supply::Options.available_options, { aab: missing("app.aab"), mapping: missing("mapping.txt"), skip_upload_aab: true })
+        end.not_to raise_error
+      end
+
+      it "raises before uploading to internal app sharing when a file is missing" do
+        Supply.config = { package_name: "com.example", apk: existing("app.apk"), aab: missing("app.aab") }
+        expect(subject).not_to receive(:client)
+        expect { subject.perform_upload_to_internal_app_sharing }.to raise_error("Could not find aab file at path '#{missing('app.aab')}'")
+      end
+    end
+
     describe "#find_obbs" do
       let(:subject) { Supply::Uploader.new }
 
@@ -363,6 +424,7 @@ describe Supply do
         end
         allow(client).to receive(:begin_edit).and_return(nil)
         allow(client).to receive(:commit_current_edit!).and_return(nil)
+        allow_any_instance_of(Supply::Uploader).to receive(:verify_files_to_upload_exist!)
       end
 
       it 'should update track with correct version codes and optional changelog' do
@@ -519,6 +581,7 @@ describe Supply do
         # Simulate AAB upload returning a new version code
         allow(uploader).to receive(:upload_bundles).and_return([1_776_275_968])
         allow(uploader).to receive(:upload_mapping)
+        allow(uploader).to receive(:verify_files_to_upload_exist!)
 
         # update_track must be called with BOTH the new version AND the retained code
         expect(uploader).to receive(:update_track).with([1_776_275_968, 1_775_721_088])
