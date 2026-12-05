@@ -155,7 +155,14 @@ module Snapshot
     end
 
     def retry_tests(retries, command, language, locale, launch_args, devices)
-      UI.important("Retrying on devices: #{devices.join(', ')}")
+      failures_by_device = failed_devices
+      retry_devices = devices.select do |device|
+        failures = failures_by_device[device]
+        failures.nil? || failures.any?
+      end
+      retry_devices = devices if retry_devices.empty?
+
+      UI.important("Retrying on devices: #{retry_devices.join(', ')}")
       UI.important("Number of retries remaining: #{launcher_config.number_of_retries - retries - 1}")
 
       # Make sure all needed directories exist for next retry
@@ -166,7 +173,16 @@ module Snapshot
       # Clear errors so a successful retry isn't reported as an over failure
       self.collected_errors = []
 
-      execute(retries + 1, command: command, language: language, locale: locale, launch_args: launch_args, devices: devices)
+      unless retry_devices == devices
+        command = TestCommandGenerator.generate(
+          devices: retry_devices,
+          language: language,
+          locale: locale,
+          log_path: xcodebuild_log_path(language: language, locale: locale)
+        )
+      end
+
+      execute(retries + 1, command: command, language: language, locale: locale, launch_args: launch_args, devices: retry_devices)
     end
 
     def copy_screenshots(language: nil, locale: nil, launch_args: nil)

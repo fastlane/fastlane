@@ -59,4 +59,112 @@ describe Snapshot::SimulatorLauncher do
       end
     end
   end
+
+  describe "retrying failed devices" do
+    def write_test_summary(path, device_name, failure_messages)
+      test = {
+        "Duration" => 0.1,
+        "TestIdentifier" => "ExampleTests/testExample()",
+        "TestName" => "testExample()",
+        "TestObjectClass" => "IDESchemeActionTestSummary",
+        "TestStatus" => failure_messages.empty? ? "Success" : "Failure",
+        "TestSummaryGUID" => "4A24BFED-03E6-4FBE-BC5E-2D80023C06B4"
+      }
+      unless failure_messages.empty?
+        test["FailureSummaries"] = failure_messages.map do |message|
+          {
+            "FileName" => "ExampleTests.swift",
+            "LineNumber" => 1,
+            "Message" => message,
+            "PerformanceFailure" => false
+          }
+        end
+      end
+
+      plist = {
+        "FormatVersion" => "1.1",
+        "RunDestination" => { "Name" => device_name },
+        "TestableSummaries" => [
+          {
+            "ProjectPath" => "Example.xcodeproj",
+            "TargetName" => "ExampleUITests",
+            "TestName" => "ExampleTests",
+            "Tests" => [test]
+          }
+        ]
+      }
+      File.write(path, Plist::Emit.dump(plist))
+    end
+
+    let(:devices) { ["iPhone 17 Pro Max", "iPad Pro 13-inch (M5)"] }
+    let(:launcher_config) do
+      instance_double(
+        Snapshot::SimulatorLauncherConfiguration,
+        add_photos: nil,
+        add_videos: nil,
+        override_status_bar: false,
+        number_of_retries: 3,
+        stop_after_first_error: true
+      )
+    end
+    let(:launcher) { Snapshot::SimulatorLauncher.new(launcher_configuration: launcher_config) }
+    let(:initial_command) { ["xcodebuild", "both-devices"] }
+    let(:retry_command) { ["xcodebuild", "failed-device-only"] }
+    let(:test_results_path) { Dir.mktmpdir("snapshot-test-results") }
+
+    before do
+      allow(launcher).to receive(:prepare_for_launch)
+      allow(launcher).to receive(:cleanup_after_failure)
+      allow(launcher).to receive(:prepare_directories_for_launch)
+      allow(launcher).to receive(:copy_screenshots).and_return(true)
+      allow(launcher).to receive(:xcodebuild_log_path).and_return("snapshot.log")
+      allow(launcher).to receive(:test_results_path).and_return(test_results_path)
+    end
+
+    after do
+      FileUtils.rm_rf(test_results_path)
+    end
+
+    it "only retries the devices that failed" do
+      commands = []
+
+      expect(Snapshot::TestCommandGenerator).to receive(:generate).with(
+        devices: devices,
+        language: "en-US",
+        locale: nil,
+        log_path: "snapshot.log"
+      ).ordered.and_return(initial_command)
+      expect(Snapshot::TestCommandGenerator).to receive(:generate).with(
+        devices: ["iPad Pro 13-inch (M5)"],
+        language: "en-US",
+        locale: nil,
+        log_path: "snapshot.log"
+      ).ordered.and_return(retry_command)
+
+      write_test_summary(File.join(test_results_path, "iPhone_TestSummaries.plist"), "iPhone 17 Pro Max", [])
+      write_test_summary(File.join(test_results_path, "iPad_TestSummaries.plist"), "iPad Pro 13-inch (M5)", ["Test failed"])
+      allow(FastlaneCore::CommandExecutor).to receive(:execute) do |command:, error:, **|
+        commands << command
+        error.call("", 65) if commands.count == 1
+      end
+
+      launcher.launch_simultaneously(devices, "en-US", nil, [""])
+
+      expect(commands).to eq([initial_command, retry_command])
+    end
+
+    it "does not retry when all devices succeed" do
+      commands = []
+
+      expect(Snapshot::TestCommandGenerator).to receive(:generate).once.and_return(initial_command)
+      allow(FastlaneCore::CommandExecutor).to receive(:execute) do |command:, **|
+        commands << command
+      end
+
+      launcher.launch_simultaneously(devices, "en-US", nil, [""])
+
+      expect(commands).to eq([initial_command])
+    end
+  end
+
 end
