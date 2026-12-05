@@ -14,7 +14,7 @@ module Fastlane
       end
 
       def self.details
-        "If no default remote branch could be found, this action will return nil. Without remote_name, it uses the current branch's upstream remote when one is configured, or origin when it exists. This is a wrapper for the internal action Actions.git_remote_branch_name"
+        "If no default remote branch could be found, this action will return nil. Without remote_name, it uses the current branch's non-local upstream remote when one is configured, origin when it exists, or the only remote when there is exactly one. This is a wrapper for the internal action Actions.git_remote_branch_name"
       end
 
       def self.available_options
@@ -40,7 +40,7 @@ module Fastlane
 
       def self.example_code
         [
-          'git_remote_branch # Query git for the upstream remote, or origin',
+          'git_remote_branch # Query git for the upstream remote, origin, or only remote',
           'git_remote_branch(remote_name:"upstream") # Provide a remote name'
         ]
       end

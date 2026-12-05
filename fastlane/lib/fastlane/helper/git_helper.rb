@@ -153,8 +153,12 @@ module Fastlane
       unless remote_name
         current_branch = git_output.call("git", "branch", "--show-current").to_s.chomp
         remote_name = git_output.call("git", "config", "branch.#{current_branch}.remote").to_s.chomp unless current_branch.empty?
-        remote_name = nil if remote_name.to_s.empty?
-        remote_name = "origin" if remote_name.nil? && git_output.call("git", "remote").to_s.split("\n").include?("origin")
+        remote_name = nil if remote_name.to_s.empty? || remote_name == "."
+        if remote_name.nil?
+          remotes = git_output.call("git", "remote").to_s.split("\n")
+          remote_name = "origin" if remotes.include?("origin")
+          remote_name = remotes.first if remote_name.nil? && remotes.length == 1
+        end
       end
 
       unless remote_name

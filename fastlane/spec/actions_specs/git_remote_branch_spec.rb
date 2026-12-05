@@ -48,11 +48,6 @@ describe Fastlane do
     end
 
     describe "Git Remote Branch Action" do
-      before do
-        # Actions.sh returns its command instead of running it in specs; these examples exercise real git repositories.
-        allow(FastlaneCore::Helper).to receive(:sh_enabled?).and_return(true)
-      end
-
       it "uses the given remote name" do
         within_repository("fork" => "fork-default", "origin" => "origin-default", "upstream" => "upstream-default") do
           expect(run_git_remote_branch("upstream")).to eq("upstream-default")
@@ -71,6 +66,23 @@ describe Fastlane do
       it "uses origin on a detached HEAD" do
         within_repository("fork" => "fork-default", "origin" => "origin-default") do
           run_git("git", "checkout", "--detach", "HEAD")
+
+          expect(run_git_remote_branch).to eq("origin-default")
+        end
+      end
+
+      it "uses the only remote on a detached HEAD" do
+        within_repository("upstream" => "upstream-default") do
+          run_git("git", "checkout", "--detach", "HEAD")
+
+          expect(run_git_remote_branch).to eq("upstream-default")
+        end
+      end
+
+      it "skips a local branch upstream" do
+        within_repository("origin" => "origin-default") do
+          run_git("git", "branch", "local-upstream")
+          run_git("git", "branch", "--set-upstream-to=local-upstream")
 
           expect(run_git_remote_branch).to eq("origin-default")
         end
