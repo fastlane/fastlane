@@ -13,6 +13,7 @@ describe Frameit do
         allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
         # The text command prints the canvas size, then the trimmed text's size and offset on it
         allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { "3750x1334 300x60+10+20" }
+        allow_any_instance_of(MiniMagick::Image).to receive(:[]).with("%[colorspace]").and_return("sRGB")
 
         expect(Frameit::Offsets).to receive(:image_offset).and_return({
           "offset" => "+60+225",
@@ -39,10 +40,23 @@ describe Frameit do
       end
 
       it "writes the framed screenshot without date and time chunks" do
+        commands = []
+        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| commands << tool.args.dup && "3750x1334 300x60+10+20" }
+        expect_any_instance_of(MiniMagick::Image).not_to receive(:format) # the command that composes it writes the PNG
+        screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
+        config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+        screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
+        Frameit::Editor.new(screenshot, config).frame!
+
+        expect(commands.last.each_cons(2).to_a).to include(["-define", "png:exclude-chunks=date,time"])
+      end
+
+      it "writes a screenshot that's only framed without date and time chunks" do
         format_block = nil
         allow_any_instance_of(MiniMagick::Image).to receive(:format) { |_image, *_args, &block| format_block = block }
         screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
         config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+        config.delete('background') # no background: only the frame
         screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
         Frameit::Editor.new(screenshot, config).frame!
 
@@ -96,6 +110,23 @@ describe Frameit do
           expect(frame_commands.count).to eq(1)
           expect(frame_commands.first[1..2]).to match(["-resize", end_with("x")])
           expect(mogrify_args.flatten).not_to include("-rotate")
+        end
+
+        it "draws the background, the text and the device in one command, writing the PNG once" do
+          frame_screenshot
+          final = convert_args.select { |args| args.include?("png:exclude-chunks=date,time") }
+          expect(final.count).to eq(1)
+          expect(final.first.count("-composite")).to eq(2) # the title, then the device
+          expect(final.first).to include("-colorspace", "sRGB")
+          expect(mogrify_args.flatten).not_to include("-crop")
+        end
+
+        it "resizes and crops a background of another size in the final command, then resets the gravity" do
+          allow_any_instance_of(MiniMagick::Image).to receive(:height) { |image| image.path.end_with?(".jpg") ? 2000 : 1334 }
+          frame_screenshot
+          final = convert_args.find { |args| args.include?("png:exclude-chunks=date,time") }
+          width, height = FastImage.size('./frameit/spec/fixtures/editor/apostrophes.png')
+          expect(final[1..8]).to eq(["-resize", "#{width}x#{height}^", "-gravity", "center", "-crop", "#{width}x#{height}+0+0", "+gravity", "("])
         end
 
         it "draws, trims and writes the text in one command" do
