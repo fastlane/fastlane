@@ -501,12 +501,14 @@ describe Fastlane do
           expect(argument_after(result, "--package-path")).to eq("My App's Package/../SharedKit")
         end
 
-        it "rejects an empty path rather than passing an empty argument to swift" do
-          expect do
-            Fastlane::FastFile.new.parse("lane :test do
-              spm(package_path: '')
-            end").runner.execute(:test)
-          end.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+        it "rejects an empty path, naming the option, rather than passing an empty argument to swift", aggregate_failures: true do
+          [:scratch_path, :build_path, :package_path, :xcconfig].each do |key|
+            expect do
+              Fastlane::FastFile.new.parse("lane :test do
+                spm(#{key}: '')
+              end").runner.execute(:test)
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, "#{key} can't be empty: pass a path or leave it out")
+          end
         end
       end
 

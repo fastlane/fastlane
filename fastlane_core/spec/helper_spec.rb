@@ -306,6 +306,22 @@ describe FastlaneCore do
             expect(resolve(path)).to eq(path)
           end
         end
+
+        it "expands ~+ to the current directory and ~- to the previous one, as a shell does", aggregate_failures: true do
+          expect(resolve("~+/MyPackage")).to eq(File.join(Dir.pwd, "MyPackage"))
+          FastlaneSpec::Env.with_env_values("OLDPWD" => "/tmp/Previous") do
+            expect(resolve("~-/MyPackage")).to eq("/tmp/Previous/MyPackage")
+          end
+          FastlaneSpec::Env.with_env_values("OLDPWD" => nil) do
+            expect(resolve("~-/MyPackage")).to eq("~-/MyPackage")
+          end
+        end
+
+        it "uses a relative HOME as it is, as a shell does" do
+          FastlaneSpec::Env.with_env_values("HOME" => "relative home") do
+            expect(resolve("~/MyPackage")).to eq("relative home/MyPackage")
+          end
+        end
       end
 
       describe "with absolute: true" do
@@ -318,6 +334,16 @@ describe FastlaneCore do
 
         it "keeps a ~user with no such user as written instead of raising" do
           expect(resolve("~no-such-fastlane-user/a", absolute: true)).to eq("~no-such-fastlane-user/a")
+        end
+
+        it "makes a path under a relative HOME absolute" do
+          FastlaneSpec::Env.with_env_values("HOME" => "relative home") do
+            expect(resolve("~/MyPackage", absolute: true)).to eq(File.join(Dir.pwd, "relative home", "MyPackage"))
+          end
+        end
+
+        it "raises for a path File.expand_path can't take, rather than returning it relative" do
+          expect { resolve("My\0Package", absolute: true) }.to raise_error(ArgumentError)
         end
       end
 
