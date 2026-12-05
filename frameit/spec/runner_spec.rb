@@ -41,6 +41,11 @@ describe Frameit::Runner do
       end
     end
 
+    it "lets the images reused between screenshots go once the run is done" do
+      expect(Frameit::Editor).to receive(:clear_reusable_images)
+      with_screenshots(2) { |dir| run_in(dir, {}) }
+    end
+
     it "warns when there are more workers than CPUs" do
       allow(Etc).to receive(:nprocessors).and_return(3)
       expect(UI).to receive(:important).with("concurrent_workers is 4, but there are 3 CPUs: more workers than CPUs don't frame faster, and each one uses several hundred MB of memory")
