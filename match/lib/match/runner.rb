@@ -211,7 +211,7 @@ module Match
         self.files_to_commit << cert_path
         self.files_to_commit << private_key_path
 
-        # We pause to upload certs immediatly (or renewals) in case later logic fails, leaving
+        # We pause to upload certs immediately (or renewals) in case later logic fails, leaving
         # AppStore with a set of files de-synced from match storage. See fastlane/fastlane#30140
         save_changes_immediately!(params)
 
