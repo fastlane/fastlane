@@ -447,6 +447,41 @@ module FastlaneCore
     # files
     #
 
+    # The path for Ruby to use (File.exist?, messages, file access). By default a leading ~ or ~user is
+    # expanded and the rest is kept as written, for the tool to resolve. absolute: true uses
+    # File.expand_path, for a command that runs from another directory. An unknown ~user is kept as written
+    def self.resolve_path(path, absolute: false)
+      path = path.to_s
+      UI.user_error!("The path is empty") if path.empty?
+      return expand_tilde(path) unless absolute
+
+      begin
+        File.expand_path(path)
+      rescue ArgumentError
+        # File.expand_path raises for an unknown ~user
+        path
+      end
+    end
+
+    # resolve_path, escaped for a shell command
+    def self.shell_path(path, absolute: false)
+      resolve_path(path, absolute: absolute).shellescape
+    end
+
+    # Only the ~ part is expanded: File.expand_path would also drop a/.. without looking at a, which
+    # changes where a path through a symlink points
+    def self.expand_tilde(path)
+      return path unless path.start_with?("~")
+
+      user_part, rest = path.split("/", 2)
+      home = File.expand_path(user_part)
+      rest.nil? ? home : File.join(home, rest)
+    rescue ArgumentError
+      # Unknown ~user, which a shell also leaves as written
+      path
+    end
+    private_class_method :expand_tilde
+
     # checks if a given path is an executable file
     def self.executable?(cmd_path)
       if !cmd_path || File.directory?(cmd_path)
