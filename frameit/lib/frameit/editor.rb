@@ -102,7 +102,8 @@ module Frameit
       # Apply rounded corners for the specifically matched iPhone 14, 16, and 17 device identifiers
       rounded_corners = ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
 
-      @image = Frameit::Image.create(".png", false) do |tempfile|
+      # MIFF, as only the next command reads it: ImageMagick writes it ten times faster than a PNG
+      @image = Frameit::Image.create(".miff", false) do |tempfile|
         MiniMagick::Tool::Convert.new do |c|
           c << frame.path
           @frame_operations.each { |option, value| c << option << value }
