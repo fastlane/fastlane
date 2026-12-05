@@ -72,6 +72,8 @@ describe Frameit do
         let(:mogrify_args) { [] }
         let(:convert_args) { [] }
         let(:trimmed_sizes) { {} }
+        # The frame's bounds within its image, and the image's height: by default, no transparent rows
+        let(:frame_boxes) { ["752x1334+0+0 1334"] }
 
         before do
           allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) do |tool|
@@ -80,6 +82,7 @@ describe Frameit do
           end
           allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) do |tool|
             convert_args << tool.args.dup
+            next frame_boxes.last if tool.args.include?("extract")
             # Prints the size of the canvas it was asked for, then the trimmed text's size and offset on it
             canvas = tool.args[tool.args.index("-resize") + 1].delete("!").split("x").map { |size| size.to_f.round } if tool.args.include?("-draw")
             text = trimmed_sizes.keys.find { |t| tool.args.include?("text 0,0 '#{t}'") }
@@ -95,12 +98,13 @@ describe Frameit do
           allow_any_instance_of(MiniMagick::Image).to receive(:data).and_return({ "colorspace" => "sRGB" })
         end
 
-        def frame_screenshot(keyword: nil, padding: nil, show_complete_frame: nil)
+        def frame_screenshot(keyword: nil, padding: nil, show_complete_frame: nil, title_below_image: nil)
           screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
           config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
           config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
           config['padding'] = padding if padding
           config['show_complete_frame'] = show_complete_frame unless show_complete_frame.nil?
+          config['title_below_image'] = title_below_image unless title_below_image.nil?
           screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
           Frameit::Editor.new(screenshot, config).frame!
         end
@@ -164,6 +168,33 @@ describe Frameit do
           end
         end
 
+        def device_top
+          final = convert_args.find { |args| args.include?("png:exclude-chunks=date,time") }
+          final[final.rindex("-geometry") + 1].split("+").last.to_f
+        end
+
+        # The framed screenshot is 1334 high, like the frame image: its transparent rows keep their size
+        [[nil, -30], [true, 40]].each do |below, shift|
+          it "moves the device by the frame image's transparent rows#{' below it' if below}, so the visible frame is where the layout puts it" do
+            frame_screenshot(title_below_image: below)
+            without_rows = device_top
+            convert_args.clear
+            Frameit::Editor.clear_reusable_images
+            allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
+            frame_boxes << "752x1264+0+30 1334" # 30 transparent rows above the frame, 40 below
+
+            frame_screenshot(title_below_image: below)
+            expect(device_top - without_rows).to eq(shift)
+          end
+        end
+
+        it "measures each frame image once per run" do
+          frame_screenshot
+          allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
+          frame_screenshot
+          expect(convert_args.count { |args| args.include?("extract") }).to eq(1)
+        end
+
         it "draws, trims and writes the text in one command" do
           frame_screenshot
           text_commands = convert_args.select { |args| args.include?("-draw") }
@@ -216,7 +247,7 @@ describe Frameit do
           trimmed_sizes[" "] = "1x1-1-1" # what -trim leaves of an empty canvas
           frame_screenshot(keyword: " ")
 
-          canvas_commands = convert_args.reject { |args| args.include?("-draw") || args.include?("-composite") }
+          canvas_commands = convert_args.select { |args| args.first.to_s.end_with?("empty.png") && !args.include?("-draw") }
           expect(canvas_commands.count).to eq(1)
           expect(canvas_commands.first).to include("-resize")
           # Its empty trim box sits at the canvas' bottom corner, so the title is padded down to there
