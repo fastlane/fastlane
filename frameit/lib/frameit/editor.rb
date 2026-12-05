@@ -3,6 +3,7 @@ require 'mini_magick'
 require_relative 'template_finder'
 require_relative 'trim_box'
 require_relative 'canvas'
+require_relative 'image'
 require_relative 'module'
 require_relative 'offsets'
 require_relative 'config_parser'
@@ -30,7 +31,7 @@ module Frameit
 
       @frame_path = load_frame
       if @frame_path # Mac doesn't need a frame
-        self.frame = MiniMagick::Image.open(@frame_path)
+        self.frame = Frameit::Image.open(@frame_path)
         # Rotate the frame according to the device orientation, in the command that puts the screenshot into it
         rotation = self.rotation_for_device_orientation
         @frame_operations = rotation.zero? ? [] : [["-rotate", rotation.to_s]]
@@ -59,7 +60,7 @@ module Frameit
     end
 
     def prepare_image
-      @image = MiniMagick::Image.open(screenshot.path)
+      @image = Frameit::Image.open(screenshot.path)
     end
 
     def rotation_for_device_orientation
@@ -101,7 +102,7 @@ module Frameit
       # Apply rounded corners for the specifically matched iPhone 14, 16, and 17 device identifiers
       rounded_corners = ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
 
-      @image = MiniMagick::Image.create(".png", false) do |tempfile|
+      @image = Frameit::Image.create(".png", false) do |tempfile|
         MiniMagick::Tool::Convert.new do |c|
           c << frame.path
           @frame_operations.each { |option, value| c << option << value }
@@ -285,7 +286,7 @@ module Frameit
 
     # Returns a correctly sized background, drawn with the title and device by Canvas#render
     def generate_background
-      background = MiniMagick::Image.open(@config['background'])
+      background = Frameit::Image.open(@config['background'])
 
       if background.height != screenshot.size[1]
         width, height = screenshot.size
@@ -478,7 +479,7 @@ module Frameit
 
         if trimmed_size.include?("-")
           # Nothing to trim: keep the whole canvas, with an empty trim box at its far corner
-          text_image = MiniMagick::Image.create(".png", false) do |tempfile|
+          text_image = Frameit::Image.create(".png", false) do |tempfile|
             MiniMagick::Tool::Convert.new { |c| c << empty_path << "-resize" << "#{full_canvas[0]}x#{full_canvas[1]}!" << tempfile.path }
           end
           trimmed_size = "0x0+#{canvas_size.sub('x', '+')}"
@@ -561,7 +562,7 @@ module Frameit
         current_font = font(key)
         interline_spacing = @config['interline_spacing']
         output = nil
-        text_image = MiniMagick::Image.create(".png", false) do |tempfile|
+        text_image = Frameit::Image.create(".png", false) do |tempfile|
           output = MiniMagick::Tool::Convert.new do |c|
             c << empty_path
             c.resize("#{canvas[0]}x#{canvas[1]}!") # `!` says it should ignore the ratio
