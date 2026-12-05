@@ -295,7 +295,7 @@ module Frameit
         ]
         return Canvas.new(background, width: width, height: height, operations: operations)
       end
-      Canvas.new(background, width: background.width, height: background.height)
+      Canvas.new(background)
     end
 
     def put_device_into_background(background)
