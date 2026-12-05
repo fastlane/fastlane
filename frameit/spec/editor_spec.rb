@@ -11,7 +11,8 @@ describe Frameit do
         allow_any_instance_of(MiniMagick::Image).to receive(:composite) { |instance| instance }
         allow_any_instance_of(MiniMagick::Image).to receive(:format) {}
         allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
-        allow_any_instance_of(MiniMagick::Image).to receive(:identify).and_return("300x60+10+20")
+        # The text command prints the canvas size, then the trimmed text's size and offset on it
+        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { "3750x1334 300x60+10+20" }
 
         expect(Frameit::Offsets).to receive(:image_offset).and_return({
           "offset" => "+60+225",
@@ -22,7 +23,7 @@ describe Frameit do
       end
 
       it "properly frame screenshots with captions that include apostrophes" do
-        expect_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
+        expect_any_instance_of(MiniMagick::Tool::Convert).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
         screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
         config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
         screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
@@ -30,7 +31,7 @@ describe Frameit do
       end
 
       it "does not double escape apostrophes" do
-        expect_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
+        expect_any_instance_of(MiniMagick::Tool::Convert).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
         screenshot_path = './frameit/spec/fixtures/editor/escaped-apostrophes.png'
         config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
         screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
@@ -54,11 +55,18 @@ describe Frameit do
       # should not make the calls that leave the image as it is
       describe "ImageMagick passes" do
         let(:mogrify_args) { [] }
+        let(:convert_args) { [] }
+        let(:trimmed_sizes) { {} }
 
         before do
           allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) do |tool|
             mogrify_args << tool.args.dup
             ''
+          end
+          allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) do |tool|
+            convert_args << tool.args.dup
+            text = trimmed_sizes.keys.find { |t| tool.args.include?("text 0,0 '#{t}'") }
+            "3750x1334 #{trimmed_sizes.fetch(text, '300x60+10+20')}"
           end
           allow_any_instance_of(MiniMagick::Image).to receive(:composite) do |instance, *_args, &block|
             block&.call(double('composite command').as_null_object)
@@ -68,9 +76,10 @@ describe Frameit do
           allow_any_instance_of(MiniMagick::Image).to receive(:data).and_return({ "colorspace" => "sRGB" })
         end
 
-        def frame_screenshot
+        def frame_screenshot(keyword: nil)
           screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
           config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+          config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
           screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
           Frameit::Editor.new(screenshot, config).frame!
         end
@@ -81,11 +90,36 @@ describe Frameit do
           expect(mogrify_args.flatten).not_to include("-rotate")
         end
 
-        it "sizes the text canvas in the pass that draws the text" do
+        it "draws, trims and writes the text in one command" do
           frame_screenshot
-          text_passes = mogrify_args.select { |args| args.include?("-draw") }
-          expect(text_passes).not_to be_empty
-          expect(text_passes).to all(include("-resize"))
+          text_commands = convert_args.select { |args| args.include?("-draw") }
+          expect(text_commands.count).to eq(1)
+          expect(text_commands.first).to include("-resize", "-trim", "info:-")
+          expect(mogrify_args.flatten).not_to include("-draw", "-crop")
+        end
+
+        it "pads the trimmed texts to a common top and bottom" do
+          trimmed_sizes["Key"] = "200x50+10+30" # rows 30 to 80
+          trimmed_sizes["Don\\'t forget the apostrophes"] = "300x80+5+20" # rows 20 to 100
+          frame_screenshot(keyword: "Key")
+
+          splices = mogrify_args.select { |args| args.include?("-splice") }
+          expect(splices.count).to eq(1)
+          expect(splices.first).to include("-background", "none")
+          expect(splices.first.each_cons(4).to_a).to include(["-gravity", "North", "-splice", "0x10"], ["-gravity", "South", "-splice", "0x20"])
+        end
+
+        it "keeps the whole canvas for a text that draws nothing, like a blank keyword" do
+          trimmed_sizes[" "] = "1x1-1-1" # what -trim leaves of an empty canvas
+          frame_screenshot(keyword: " ")
+
+          canvas_commands = convert_args.reject { |args| args.include?("-draw") }
+          expect(canvas_commands.count).to eq(1)
+          expect(canvas_commands.first).to include("-resize")
+          # Its empty trim box sits at the canvas' bottom corner, so the title is padded down to there
+          splices = mogrify_args.select { |args| args.include?("-splice") }
+          expect(splices.count).to eq(1)
+          expect(splices.first.each_cons(4).to_a).to include(["-gravity", "South", "-splice", "0x1254"])
         end
 
         it "reads the colorspace without having ImageMagick describe the whole image" do
@@ -104,6 +138,7 @@ describe Frameit do
         allow_any_instance_of(MiniMagick::Image).to receive(:composite) { |instance| instance }
         allow_any_instance_of(MiniMagick::Image).to receive(:format) {}
         allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
+        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { "3750x1334 300x60+10+20" }
         allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
         Frameit.config = {}
       end
@@ -116,24 +151,24 @@ describe Frameit do
       end
 
       it "says the font may lack the characters when the text comes out empty" do
-        # ImageMagick's trim box for an image with nothing drawn on it
-        allow_any_instance_of(MiniMagick::Image).to receive(:identify).and_return("0x0+3750+1334")
+        # What -trim leaves of a canvas with nothing drawn on it
+        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| tool.args.include?("-trim") ? "3750x1334 1x1-1-1" : "" }
 
         expect { frame_screenshot }.to raise_error(FastlaneCore::Interface::FastlaneError, /The title 'Don't forget the apostrophes' came out empty.*ImageMagick's default, may not have these characters/)
       end
 
       it "asks for a font when ImageMagick has no default one" do
-        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call)
-          .and_raise(MiniMagick::Error, "`magick mogrify -draw text 0,0 'Hi'` failed with status: 1 and error:\nmogrify: unable to read font `' @ error/annotate.c/RenderFreetype/1704.")
+        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call)
+          .and_raise(MiniMagick::Error, "`magick convert -draw text 0,0 'Hi'` failed with status: 1 and error:\nconvert: unable to read font `' @ error/annotate.c/RenderFreetype/1704.")
 
         expect { frame_screenshot }.to raise_error(FastlaneCore::Interface::FastlaneError, /ImageMagick has no default font.*Set `font`/)
       end
 
       it "keeps other ImageMagick errors as they are" do
-        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call)
-          .and_raise(MiniMagick::Error, "mogrify: unable to open image")
+        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call)
+          .and_raise(MiniMagick::Error, "convert: unable to open image")
 
-        expect { frame_screenshot }.to raise_error(MiniMagick::Error, "mogrify: unable to open image")
+        expect { frame_screenshot }.to raise_error(MiniMagick::Error, "convert: unable to open image")
       end
     end
 
