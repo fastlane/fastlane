@@ -87,6 +87,14 @@ describe Frameit do
         it "does not rotate a portrait screenshot or its frame" do
           frame_screenshot
           expect(mogrify_args).not_to be_empty
+          expect((mogrify_args + convert_args).flatten).not_to include("-rotate")
+        end
+
+        it "resizes the frame and puts the screenshot into it in one command" do
+          frame_screenshot
+          frame_commands = convert_args.select { |args| args.include?("DstOver") }
+          expect(frame_commands.count).to eq(1)
+          expect(frame_commands.first[1..2]).to match(["-resize", end_with("x")])
           expect(mogrify_args.flatten).not_to include("-rotate")
         end
 
@@ -113,7 +121,7 @@ describe Frameit do
           trimmed_sizes[" "] = "1x1-1-1" # what -trim leaves of an empty canvas
           frame_screenshot(keyword: " ")
 
-          canvas_commands = convert_args.reject { |args| args.include?("-draw") }
+          canvas_commands = convert_args.reject { |args| args.include?("-draw") || args.include?("-composite") }
           expect(canvas_commands.count).to eq(1)
           expect(canvas_commands.first).to include("-resize")
           # Its empty trim box sits at the canvas' bottom corner, so the title is padded down to there

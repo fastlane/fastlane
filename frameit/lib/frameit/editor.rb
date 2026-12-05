@@ -30,8 +30,9 @@ module Frameit
       @frame_path = load_frame
       if @frame_path # Mac doesn't need a frame
         self.frame = MiniMagick::Image.open(@frame_path)
-        # Rotate the frame according to the device orientation
-        rotate_image(self.frame, self.rotation_for_device_orientation)
+        # Rotate the frame according to the device orientation, in the command that puts the screenshot into it
+        rotation = self.rotation_for_device_orientation
+        @frame_operations = rotation.zero? ? [] : [["-rotate", rotation.to_s]]
       elsif self.class == Editor
         # Couldn't find device frame (probably an iPhone 4, for which there are no images available any more)
         # Message is already shown elsewhere
@@ -81,81 +82,74 @@ module Frameit
       UI.success("Added frame: '#{File.expand_path(output_path)}'")
     end
 
-    # puts the screenshot into the frame
+    # puts the screenshot into the frame, in one ImageMagick command
     def put_into_frame
       # We have to rotate the screenshot, since the offset information is for portrait
       # only. Instead of doing the calculations ourselves, it's much easier to let
       # imagemagick do the hard lifting for landscape screenshots
       rotation = self.rotation_for_device_orientation
-      rotate_image(frame, -rotation)
-      rotate_image(@image, -rotation)
+      portrait_width, portrait_height = rotation.zero? ? [image.width, image.height] : [image.height, image.width]
 
       # Optional screen masks preserve asymmetric corners and camera cutouts.
       # A portrait mask is applied after normalizing the screenshot orientation.
       if offset['mask']
         mask_path = File.join(FrameDownloader.templates_path, offset['mask'])
         UI.user_error!("Could not find screen mask '#{mask_path}'") unless File.file?(mask_path)
-        mask = MiniMagick::Image.open(mask_path)
-        mask.resize("#{image.width}x#{image.height}!")
-        @image = image.composite(mask, "png") do |c|
-          c.compose("CopyOpacity")
-        end
-      end
-
-      # Debug Mode: Add filename to frame
-      if self.debug_mode
-        filename = File.basename(@frame_path, ".*")
-        filename.sub!('Apple', '') # remove 'Apple'
-
-        width = screenshot.size[0]
-        font_size = width / 20 # magic number that works well
-
-        offset_top = offset['offset'].split("+")[2].to_f
-        annotate_offset = "+0+#{offset_top}" # magic number that works semi well
-
-        frame.combine_options do |c|
-          c.gravity('North')
-          c.undercolor('#00000080')
-          c.fill('white')
-          c.pointsize(font_size)
-          c.annotate(annotate_offset.to_s, filename.to_s)
-        end
       end
 
       # Apply rounded corners for the specifically matched iPhone 14, 16, and 17 device identifiers
-      if ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
+      rounded_corners = ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
 
-        maskData = MiniMagick::Tool::Convert.new do |img|
-          img.size("#{screenshot.size[0]}x#{screenshot.size[1]}")
-          img.canvas('none')
-          img.draw("roundrectangle 0,0,#{screenshot.size[0]},#{screenshot.size[1]},100,100")
-          img << 'png:-'
-        end
+      @image = MiniMagick::Image.create(".png", false) do |tempfile|
+        MiniMagick::Tool::Convert.new do |c|
+          c << frame.path
+          @frame_operations.each { |option, value| c << option << value }
+          c.rotate(-rotation) unless rotation.zero?
+          add_debug_label(c) if self.debug_mode
 
-        # Create a mask
-        mask = MiniMagick::Image.read(maskData)
+          c.stack do |screen|
+            screen << image.path
+            screen.rotate(-rotation) unless rotation.zero?
+            if mask_path
+              screen.stack { |mask| mask << mask_path << "-resize" << "#{portrait_width}x#{portrait_height}!" }
+              screen.compose("CopyOpacity").composite
+            end
+            if rounded_corners
+              screen.stack do |mask|
+                mask.size("#{screenshot.size[0]}x#{screenshot.size[1]}")
+                mask.canvas('none')
+                mask.draw("roundrectangle 0,0,#{screenshot.size[0]},#{screenshot.size[1]},100,100")
+              end
+              screen.alpha("on").channel("A").compose("DstIn").composite
+              screen.channel.+
+            end
+          end
 
-        @image = @image.composite(mask, "png") do |c|
-          c.channel("A")
-          c.compose("DstIn")
-          c.alpha("on")
+          c.compose("DstOver").geometry(offset['offset']).composite
+          # Revert the rotation from above
+          c.rotate(rotation) unless rotation.zero?
+          c << tempfile.path
         end
       end
-
-      @image = frame.composite(image, "png") do |c|
-        c.compose("DstOver")
-        c.geometry(offset['offset'])
-      end
-
-      # Revert the rotation from above
-      rotate_image(frame, rotation)
-      rotate_image(@image, rotation)
     end
 
-    # Portrait screenshots need no rotation. ImageMagick would still decode and
-    # re-encode the whole image to rotate it by 0 degrees, so skip that pass.
-    def rotate_image(image, degrees)
-      image.rotate(degrees) unless degrees.zero?
+    # Debug Mode: Add filename to frame
+    def add_debug_label(convert)
+      filename = File.basename(@frame_path, ".*")
+      filename.sub!('Apple', '') # remove 'Apple'
+
+      width = screenshot.size[0]
+      font_size = width / 20 # magic number that works well
+
+      offset_top = offset['offset'].split("+")[2].to_f
+      annotate_offset = "+0+#{offset_top}" # magic number that works semi well
+
+      convert.gravity('North')
+      convert.undercolor('#00000080')
+      convert.fill('white')
+      convert.pointsize(font_size)
+      convert.annotate(annotate_offset.to_s, filename.to_s)
+      convert.gravity.+
     end
 
     def offset
@@ -319,8 +313,9 @@ module Frameit
       screenshot_width = self.screenshot.portrait? ? screenshot.size[0] : screenshot.size[1]
 
       multiplicator = (screenshot_width.to_f / offset['width'].to_f) # by how much do we have to change this?
-      new_frame_width = multiplicator * frame.width # the new width for the frame
-      frame.resize("#{new_frame_width.round}x") # resize it to the calculated width
+      frame_width = rotation_for_device_orientation.zero? ? frame.width : frame.height # once rotated to the device orientation
+      new_frame_width = multiplicator * frame_width # the new width for the frame
+      @frame_operations << ["-resize", "#{new_frame_width.round}x"] # resize it to the calculated width
       modify_offset(multiplicator) # modify the offset to properly insert the screenshot into the frame later
     end
 
