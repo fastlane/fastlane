@@ -5,9 +5,9 @@ module Fastlane
         cmd = ["swift"]
 
         cmd << (package_commands.include?(params[:command]) ? "package" : params[:command])
-        cmd << "--scratch-path #{params[:scratch_path]}" if params[:scratch_path]
-        cmd << "--build-path #{params[:build_path]}" if params[:build_path]
-        cmd << "--package-path #{params[:package_path]}" if params[:package_path]
+        cmd << "--scratch-path #{Helper.shell_path(params[:scratch_path])}" if params[:scratch_path]
+        cmd << "--build-path #{Helper.shell_path(params[:build_path])}" if params[:build_path]
+        cmd << "--package-path #{Helper.shell_path(params[:package_path])}" if params[:package_path]
         cmd << "--configuration #{params[:configuration]}" if params[:configuration]
         cmd << "--disable-sandbox" if params[:disable_sandbox]
         cmd << "--skip-update" if params[:skip_update]
@@ -29,7 +29,7 @@ module Fastlane
         cmd << "--enable-code-coverage" if params[:enable_code_coverage] && (params[:command] == 'generate-xcodeproj' || params[:command] == 'test')
         cmd << "--parallel" if params[:parallel] && params[:command] == 'test'
         if params[:xcconfig]
-          cmd << "--xcconfig-overrides #{params[:xcconfig]}"
+          cmd << "--xcconfig-overrides #{Helper.shell_path(params[:xcconfig])}"
         end
         if params[:xcpretty_output]
           cmd += ["2>&1", "|", "xcpretty", "--#{params[:xcpretty_output]}"]
