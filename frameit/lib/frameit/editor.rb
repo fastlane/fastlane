@@ -2,6 +2,7 @@ require 'mini_magick'
 
 require_relative 'template_finder'
 require_relative 'trim_box'
+require_relative 'canvas'
 require_relative 'module'
 require_relative 'offsets'
 require_relative 'config_parser'
@@ -76,7 +77,7 @@ module Frameit
     def store_result
       output_path = screenshot.output_path
       # Without the date and time chunks, framing the same screenshot again writes the same file
-      image.format("png") { |convert| convert.define("png:exclude-chunks=date,time") }
+      image.format("png") { |convert| convert.define("png:exclude-chunks=date,time") } unless @rendered
       image.write(output_path)
       Helper.hide_loading_indicator
       UI.success("Added frame: '#{File.expand_path(output_path)}'")
@@ -218,7 +219,8 @@ module Frameit
         end
       end
 
-      @image = put_device_into_background(background)
+      @image = put_device_into_background(background).render
+      @rendered = true # Canvas#render writes the PNG store_result would
 
       image
     end
@@ -281,15 +283,19 @@ module Frameit
       @title_below_image ||= @config['title_below_image']
     end
 
-    # Returns a correctly sized background image
+    # Returns a correctly sized background, drawn with the title and device by Canvas#render
     def generate_background
       background = MiniMagick::Image.open(@config['background'])
 
       if background.height != screenshot.size[1]
-        background.resize("#{screenshot.size[0]}x#{screenshot.size[1]}^") # `^` says it should fill area
-        background.merge!(["-gravity", "center", "-crop", "#{screenshot.size[0]}x#{screenshot.size[1]}+0+0"]) # crop from center
+        width, height = screenshot.size
+        operations = [
+          "-resize", "#{width}x#{height}^", # `^` says it should fill area
+          "-gravity", "center", "-crop", "#{width}x#{height}+0+0", "+gravity" # crop from center
+        ]
+        return Canvas.new(background, width: width, height: height, operations: operations)
       end
-      background
+      Canvas.new(background, width: background.width, height: background.height)
     end
 
     def put_device_into_background(background)
