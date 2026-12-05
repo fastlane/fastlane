@@ -49,6 +49,7 @@ describe Fastlane do
 
     describe "Git Remote Branch Action" do
       before do
+        # Actions.sh returns its command instead of running it in specs; these examples exercise real git repositories.
         allow(FastlaneCore::Helper).to receive(:sh_enabled?).and_return(true)
       end
 
