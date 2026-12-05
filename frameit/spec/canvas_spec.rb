@@ -25,6 +25,15 @@ describe Frameit::Canvas do
                                  ])
   end
 
+  it "reads the background's size only when asked, as ImageMagick may not be needed" do
+    allow(background).to receive_messages(width: 1600, height: 3000)
+    canvas = described_class.new(background)
+    canvas.composite(title)
+    expect(background).not_to have_received(:width)
+
+    expect([canvas.width, canvas.height]).to eq([1600, 3000])
+  end
+
   it "keeps the size it was given until it's rendered" do
     canvas = described_class.new(background, width: 1170, height: 2532)
     expect(canvas.composite(title)).to be(canvas)
