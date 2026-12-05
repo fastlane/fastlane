@@ -40,5 +40,17 @@ describe Frameit::Runner do
         expect(calls.map(&:last).uniq).to eq([Thread.current])
       end
     end
+
+    it "warns when there are more workers than CPUs" do
+      allow(Etc).to receive(:nprocessors).and_return(3)
+      expect(UI).to receive(:important).with("concurrent_workers is 4, but there are 3 CPUs: more workers than CPUs don't frame faster, and each one uses several hundred MB of memory")
+      with_screenshots(2) { |dir| run_in(dir, { concurrent_workers: 4 }) }
+    end
+
+    it "doesn't warn when there are as many workers as CPUs" do
+      allow(Etc).to receive(:nprocessors).and_return(3)
+      expect(UI).not_to receive(:important)
+      with_screenshots(2) { |dir| run_in(dir, { concurrent_workers: 3 }) }
+    end
   end
 end

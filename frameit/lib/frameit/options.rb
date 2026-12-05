@@ -99,7 +99,7 @@ module Frameit
                                        type: Boolean),
         FastlaneCore::ConfigItem.new(key: :concurrent_workers,
                                        env_name: "FRAMEIT_CONCURRENT_WORKERS",
-                                       description: "How many screenshots to frame at the same time",
+                                       description: "How many screenshots to frame at the same time. In a Fastfile, Etc.nprocessors uses one per CPU",
                                        type: Integer,
                                        default_value: 1,
                                        verify_block: proc do |value|

@@ -1,3 +1,4 @@
+require 'etc'
 require 'fastimage'
 
 require_relative 'frame_downloader'
@@ -24,7 +25,11 @@ module Frameit
       screenshots = Dir.glob("#{path}/**/*.{png,PNG}").uniq # uniq because thanks to {png,PNG} there are duplicates
 
       if screenshots.count > 0
-        workers = [Frameit.config[:concurrent_workers].to_i, screenshots.count].min
+        requested_workers = Frameit.config[:concurrent_workers].to_i
+        if requested_workers > Etc.nprocessors
+          UI.important("concurrent_workers is #{requested_workers}, but there are #{Etc.nprocessors} CPUs: more workers than CPUs don't frame faster, and each one uses several hundred MB of memory")
+        end
+        workers = [requested_workers, screenshots.count].min
         if workers > 1
           # Each screenshot runs its own ImageMagick commands, so they can be framed at the same time
           queue = Queue.new
