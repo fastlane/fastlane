@@ -45,7 +45,8 @@ module Scan
                                      description: "Path to the Swift Package",
                                      conflicting_options: [:project],
                                      verify_block: proc do |value|
-                                       v = File.expand_path(value.to_s)
+                                       # The same path the command's cd gets, so the check and the command agree
+                                       v = FastlaneCore::Helper.resolve_path(value)
                                        UI.user_error!("Package path not found at path '#{v}'") unless File.exist?(v)
                                        UI.user_error!("Package path invalid") unless File.directory?(v)
                                      end),
