@@ -88,6 +88,55 @@ describe Frameit do
           expect(text_passes).to all(include("-resize"))
         end
 
+        describe "blank texts" do
+          let(:composited) { [] }
+
+          before do
+            allow_any_instance_of(MiniMagick::Image).to receive(:composite) do |instance, other, *_args|
+              composited << other
+              instance
+            end
+          end
+
+          def frame_with(title:, keyword:)
+            screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
+            config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+            config['title'] = { 'text' => title.dup, 'color' => '#000000' }
+            config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
+            editor = Frameit::Editor.new(Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil), config)
+            editor.frame!
+            editor
+          end
+
+          def drawn_texts
+            mogrify_args.flat_map { |args| args.grep(/\Atext 0,0 /) }
+          end
+
+          it "leaves out a blank keyword, which would shrink the title" do
+            frame_with(title: "Title", keyword: " ")
+            expect(drawn_texts).to eq(["text 0,0 'Title'"])
+            expect(composited.count).to eq(3) # the title, the screenshot into its frame, the device
+          end
+
+          it "puts the keyword in place of a blank title" do
+            frame_with(title: " ", keyword: "Key")
+            expect(drawn_texts).to eq(["text 0,0 'Key'"])
+            expect(composited.count).to eq(3)
+          end
+
+          it "draws nothing when both are blank, and keeps the device where a title would put it" do
+            expected_space = frame_with(title: "Title", keyword: nil).space_to_device
+            mogrify_args.clear
+            composited.clear
+            allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
+
+            editor = frame_with(title: " ", keyword: " ")
+            expect(drawn_texts).to be_empty
+            expect(composited.count).to eq(2) # the screenshot into its frame, the device
+            expect(editor.space_to_device).to eq(expected_space)
+          end
+        end
+
         it "reads the colorspace without having ImageMagick describe the whole image" do
           expect_any_instance_of(MiniMagick::Image).not_to receive(:data)
           frame_screenshot

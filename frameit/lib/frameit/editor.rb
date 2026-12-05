@@ -370,6 +370,16 @@ module Frameit
 
       keyword = text_images[:keyword]
       title = text_images[:title]
+      # With a blank title, the keyword takes its place
+      if title.nil?
+        title = keyword
+        keyword = nil
+      end
+      if title.nil?
+        # Nothing to draw: keep the space of a title, so the device is where it is on the other screenshots
+        self.space_to_device += actual_font_size('title') + vertical_frame_padding
+        return background
+      end
 
       if stack_title && !keyword.nil? && !title.nil? && keyword.width > 0 && title.width > 0
         background = put_title_into_background_stacked(background, title, keyword)
@@ -443,6 +453,7 @@ module Frameit
     # This will build up to 2 individual images with the title and optional keyword, which will then be added to the real image
     def build_text_images(max_width, max_height)
       words = [:keyword, :title].keep_if { |a| fetch_text(a) } # optional keyword/title
+      words.reject! { |a| fetch_text(a).strip.empty? } # a blank text draws nothing, so it takes no space
       results = {}
       trim_boxes = {}
       top_vertical_trim_offset = Float::INFINITY # Init at a large value, as the code will search for a minimal value.
