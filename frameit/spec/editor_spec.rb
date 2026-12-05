@@ -37,6 +37,19 @@ describe Frameit do
         Frameit::Editor.new(screenshot, config).frame!
       end
 
+      it "writes the framed screenshot without date and time chunks" do
+        format_block = nil
+        allow_any_instance_of(MiniMagick::Image).to receive(:format) { |_image, *_args, &block| format_block = block }
+        screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
+        config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+        screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
+        Frameit::Editor.new(screenshot, config).frame!
+
+        convert = MiniMagick::Tool::Convert.new
+        format_block.call(convert)
+        expect(convert.args).to eq(["-define", "png:exclude-chunks=date,time"])
+      end
+
       # Every ImageMagick call reads and writes the whole image, so framing
       # should not make the calls that leave the image as it is
       describe "ImageMagick passes" do
