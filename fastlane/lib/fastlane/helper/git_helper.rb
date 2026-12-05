@@ -146,13 +146,24 @@ module Fastlane
 
     # Returns the default git remote branch name
     def self.git_remote_branch_name(remote_name)
-      # Rescues if not a git repo or no remote repo
-      if remote_name
-        Actions.sh("git remote show #{remote_name} | grep 'HEAD branch' | sed 's/.*: //'", log: false).chomp
-      else
-        # Query git for the current remote head
-        Actions.sh("variable=$(git remote) && git remote show $(echo \"$variable\" | head -1) | grep 'HEAD branch' | sed 's/.*: //'", log: false).chomp
+      git_output = lambda do |*command|
+        FastlaneCore::CommandExecutor.run(*command, print_command: false, separate_stderr: true, error: proc { nil })
       end
+
+      unless remote_name
+        current_branch = git_output.call("git", "branch", "--show-current").to_s.chomp
+        remote_name = git_output.call("git", "config", "branch.#{current_branch}.remote").to_s.chomp unless current_branch.empty?
+        remote_name = nil if remote_name.to_s.empty?
+        remote_name = "origin" if remote_name.nil? && git_output.call("git", "remote").to_s.split("\n").include?("origin")
+      end
+
+      unless remote_name
+        UI.verbose("Could not determine which git remote to use. Pass remote_name to git_remote_branch.")
+        return nil
+      end
+
+      output = FastlaneCore::CommandExecutor.run("git", "ls-remote", "--symref", remote_name, "HEAD", print_command: false, separate_stderr: true)
+      output[%r{^ref: refs/heads/(.+)\tHEAD$}, 1]
     rescue => err
       UI.verbose("Error getting git default remote branch: #{err.message}")
       nil
