@@ -114,6 +114,7 @@ describe Frameit do
           frame_commands = convert_args.select { |args| args.include?("DstOver") }
           expect(frame_commands.count).to eq(1)
           expect(frame_commands.first[1..2]).to match(["-resize", end_with("x")])
+          expect(frame_commands.first.last).to end_with(".miff") # only the final command reads it
           expect(mogrify_args.flatten).not_to include("-rotate")
         end
 
