@@ -79,8 +79,12 @@ describe Frameit do
           end
           allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) do |tool|
             convert_args << tool.args.dup
+            # Prints the size of the canvas it was asked for, then the trimmed text's size and offset on it
+            canvas = tool.args[tool.args.index("-resize") + 1].delete("!").split("x").map { |size| size.to_f.round } if tool.args.include?("-draw")
             text = trimmed_sizes.keys.find { |t| tool.args.include?("text 0,0 '#{t}'") }
-            "3750x1334 #{trimmed_sizes.fetch(text, '300x60+10+20')}"
+            trimmed = trimmed_sizes.fetch(text, '300x60+10+20')
+            trimmed = trimmed.call(canvas) if trimmed.respond_to?(:call)
+            "#{canvas&.join('x')} #{trimmed}"
           end
           allow_any_instance_of(MiniMagick::Image).to receive(:composite) do |instance, *_args, &block|
             block&.call(double('composite command').as_null_object)
@@ -90,10 +94,11 @@ describe Frameit do
           allow_any_instance_of(MiniMagick::Image).to receive(:data).and_return({ "colorspace" => "sRGB" })
         end
 
-        def frame_screenshot(keyword: nil)
+        def frame_screenshot(keyword: nil, padding: nil)
           screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
           config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
           config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
+          config['padding'] = padding if padding
           screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
           Frameit::Editor.new(screenshot, config).frame!
         end
@@ -137,6 +142,35 @@ describe Frameit do
           expect(mogrify_args.flatten).not_to include("-draw", "-crop")
         end
 
+        def text_canvases
+          convert_args.select { |args| args.include?("-draw") }.map { |args| args[args.index("-resize") + 1] }
+        end
+
+        # The image is 750x1334 with a padding of 50: the full canvas is 5 x 650 wide and 1234 high
+        it "draws the texts on a canvas just large enough for them, of the same parity as the full one" do
+          frame_screenshot(keyword: "Key")
+
+          expect(text_canvases.uniq.count).to eq(1) # the same canvas for both texts keeps them aligned
+          width, height = text_canvases.first.delete("!").split("x").map(&:to_i)
+          expect(width).to be < 3250
+          expect(height).to be < 1234
+          expect([(3250 - width) % 2, (1234 - height) % 2]).to eq([0, 0])
+        end
+
+        it "draws the texts again on the full canvas when one reaches the edge of the smaller one" do
+          trimmed_sizes["Key"] = ->(canvas) { canvas[0] < 3250 ? "#{canvas[0]}x50+0+30" : "200x50+10+30" }
+          frame_screenshot(keyword: "Key")
+
+          expect(text_canvases.count).to eq(4)
+          expect(text_canvases.last(2)).to eq(["3250.0x1234.0!", "3250.0x1234.0!"])
+        end
+
+        it "draws on the full canvas right away when its size isn't a whole number" do
+          frame_screenshot(padding: 50.25)
+
+          expect(text_canvases).to eq(["3247.5x1233.5!"])
+        end
+
         it "pads the trimmed texts to a common top and bottom" do
           trimmed_sizes["Key"] = "200x50+10+30" # rows 30 to 80
           trimmed_sizes["Don\\'t forget the apostrophes"] = "300x80+5+20" # rows 20 to 100
@@ -158,7 +192,7 @@ describe Frameit do
           # Its empty trim box sits at the canvas' bottom corner, so the title is padded down to there
           splices = mogrify_args.select { |args| args.include?("-splice") }
           expect(splices.count).to eq(1)
-          expect(splices.first.each_cons(4).to_a).to include(["-gravity", "South", "-splice", "0x1254"])
+          expect(splices.first.each_cons(4).to_a).to include(["-gravity", "South", "-splice", "0x1154"]) # to the full canvas' 1234 rows
         end
 
         it "reads the colorspace without having ImageMagick describe the whole image" do

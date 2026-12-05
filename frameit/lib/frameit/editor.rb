@@ -448,11 +448,12 @@ module Frameit
       trim_boxes = {}
       top_vertical_trim_offset = Float::INFINITY # Init at a large value, as the code will search for a minimal value.
       bottom_vertical_trim_offset = 0
-      words.each do |key|
-        # Create empty background
-        empty_path = File.join(Frameit::ROOT, "lib/assets/empty.png")
-        image_height = max_height # gets trimmed afterwards anyway, and on the iPad the `y` would get cut
+      empty_path = File.join(Frameit::ROOT, "lib/assets/empty.png")
+      image_height = max_height # gets trimmed afterwards anyway, and on the iPad the `y` would get cut
+      # Oversize as the text might be larger than the actual image
+      full_canvas = [max_width * 5.0, image_height]
 
+      texts = words.to_h do |key|
         current_font = font(key)
         text = fetch_text(key)
         UI.verbose("Using #{current_font} as font the #{key} of #{screenshot.path}") if current_font
@@ -460,38 +461,25 @@ module Frameit
 
         text.gsub!('\n', "\n")
         text.gsub!(/(?<!\\)(')/) { |s| "\\#{s}" } # escape unescaped apostrophes with a backslash
+        [key, text]
+      end
 
-        interline_spacing = @config['interline_spacing']
+      # Finding the text on the full canvas takes most of the time, so try a canvas just large enough for it first
+      small_canvas = text_canvas_for(texts, full_canvas)
+      drawn = draw_texts(texts, small_canvas, empty_path) if small_canvas
+      if drawn.nil? || drawn.values.any? { |_image, canvas_size, trimmed_size| reaches_canvas_edge?(canvas_size, trimmed_size) }
+        drawn = draw_texts(texts, full_canvas, empty_path)
+      end
 
-        # Draw the text on an oversized canvas and trim it in one command, so the canvas is never written to disk.
-        # The trimmed image keeps its offset on the canvas, which aligns the texts on a common baseline below.
-        canvas_size = nil
-        trimmed_size = nil
-        text_image = MiniMagick::Image.create(".png", false) do |tempfile|
-          output = MiniMagick::Tool::Convert.new do |c|
-            c << empty_path
-            # Oversize as the text might be larger than the actual image
-            c.resize("#{max_width * 5.0}x#{image_height}!") # `!` says it should ignore the ratio
-            c.font(current_font) if current_font
-            c.weight(@config[key.to_s]['font_weight']) if @config[key.to_s]['font_weight']
-            c.gravity("Center")
-            c.pointsize(actual_font_size(key))
-            c.interline_spacing(interline_spacing) if interline_spacing
-            c.fill(@config[key.to_s]['color'])
-            c.draw("text 0,0 '#{text}'")
-            c.format("%wx%h ").write("info:-")
-            c.trim
-            c.format("%wx%h%X%Y").write("info:-")
-            c.repage.+
-            c << tempfile.path
-          end
-          canvas_size, trimmed_size = output.split
-        end
+      words.each do |key|
+        text = texts[key]
+        current_font = font(key)
+        text_image, canvas_size, trimmed_size = drawn[key]
 
         if trimmed_size.include?("-")
           # Nothing to trim: keep the whole canvas, with an empty trim box at its far corner
           text_image = MiniMagick::Image.create(".png", false) do |tempfile|
-            MiniMagick::Tool::Convert.new { |c| c << empty_path << "-resize" << "#{max_width * 5.0}x#{image_height}!" << tempfile.path }
+            MiniMagick::Tool::Convert.new { |c| c << empty_path << "-resize" << "#{full_canvas[0]}x#{full_canvas[1]}!" << tempfile.path }
           end
           trimmed_size = "0x0+#{canvas_size.sub('x', '+')}"
         end
@@ -563,6 +551,63 @@ module Frameit
     rescue MiniMagick::Error => ex
       raise unless ex.message.include?("unable to read font `'")
       UI.user_error!("ImageMagick has no default font to draw the text for '#{screenshot.path}'. Set `font` for the title and keyword in Framefile.json")
+    end
+
+    # Draws each text on a canvas of the given size and trims it in one command, so the canvas is never written to disk.
+    # The trimmed image keeps its offset on the canvas, which aligns the texts on a common baseline.
+    # Returns { key => [image, canvas size, trimmed size and offset] }
+    def draw_texts(texts, canvas, empty_path)
+      texts.to_h do |key, text|
+        current_font = font(key)
+        interline_spacing = @config['interline_spacing']
+        output = nil
+        text_image = MiniMagick::Image.create(".png", false) do |tempfile|
+          output = MiniMagick::Tool::Convert.new do |c|
+            c << empty_path
+            c.resize("#{canvas[0]}x#{canvas[1]}!") # `!` says it should ignore the ratio
+            c.font(current_font) if current_font
+            c.weight(@config[key.to_s]['font_weight']) if @config[key.to_s]['font_weight']
+            c.gravity("Center")
+            c.pointsize(actual_font_size(key))
+            c.interline_spacing(interline_spacing) if interline_spacing
+            c.fill(@config[key.to_s]['color'])
+            c.draw("text 0,0 '#{text}'")
+            c.format("%wx%h ").write("info:-")
+            c.trim
+            c.format("%wx%h%X%Y").write("info:-")
+            c.repage.+
+            c << tempfile.path
+          end
+        end
+        [key, [text_image, *output.split]]
+      end
+    end
+
+    # A canvas a few lines high and wide for the texts, or nil when it wouldn't be smaller than the full one.
+    # Its sizes differ from the full canvas by even numbers, so the centered text lands on the same pixels.
+    def text_canvas_for(texts, full_canvas)
+      return nil unless full_canvas.all? { |size| size == size.round }
+
+      font_sizes = texts.keys.map { |key| actual_font_size(key) }
+      lines = texts.values.map { |text| text.split("\n") }
+      spacing = [@config['interline_spacing'].to_f, 0].max
+      width = (lines.flatten.map(&:length).max.to_i * font_sizes.max * 1.2).ceil
+      height = (lines.map(&:count).max * (font_sizes.max * 3 + spacing)).ceil
+
+      canvas = [width, height].zip(full_canvas).map do |needed, full|
+        full = full.round
+        needed >= full ? full : needed + ((full - needed) % 2)
+      end
+      canvas == full_canvas.map(&:round) ? nil : canvas
+    end
+
+    # Whether the text may continue past the canvas, or nothing was drawn
+    def reaches_canvas_edge?(canvas_size, trimmed_size)
+      return true if trimmed_size.include?("-")
+
+      canvas_width, canvas_height = canvas_size.split("x").map(&:to_i)
+      width, height, x, y = trimmed_size.split(/[x+]/).map(&:to_i)
+      x <= 0 || y <= 0 || x + width >= canvas_width || y + height >= canvas_height
     end
 
     # Fetches the title + keyword for this particular screenshot
