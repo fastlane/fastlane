@@ -355,10 +355,41 @@ module Frameit
         c.colorspace(colorspace) unless colorspace.to_s.empty?
 
         c.compose("Over")
-        c.geometry("+#{left_space}+#{device_top(background)}")
+        c.geometry("+#{left_space}+#{device_top(background) + visible_frame_shift}")
       end
 
       return image
+    end
+
+    # Frame images can have transparent rows above and below the frame. The device is moved by them,
+    # so that the frame people see, not its image, is where the texts are laid out against.
+    def visible_frame_shift
+      top, bottom = frame_margins
+      title_below_image ? bottom : -top
+    end
+
+    # The transparent rows above and below the frame in its image, scaled to the framed screenshot
+    def frame_margins
+      return [0, 0] unless @frame_path
+
+      rotation = rotation_for_device_orientation
+      top, bottom, height = Editor.reusable_image([:frame_margins, @frame_path, rotation]) do
+        output = MiniMagick::Tool::Convert.new do |c|
+          c << @frame_path
+          c.rotate(rotation) unless rotation.zero?
+          c.alpha("extract").threshold(0) # the frame, without its transparent rows
+          c.format("%@ %h")
+          c << "info:-"
+        end
+        # "<width>x<height>+<x>+<y> <image height>"
+        match = output.to_s.strip.match(/\A\d+x(\d+)\+\d+\+(\d+) (\d+)\z/)
+        box_height, box_top, full_height = match.captures.map(&:to_i) if match
+        full_height.to_i > 0 ? [box_top, full_height - box_top - box_height, full_height] : [0, 0, nil]
+      end
+      return [0, 0] unless height
+
+      scale = image.height.to_f / height
+      [(top * scale).round, (bottom * scale).round]
     end
 
     # Resize the frame as it's too low quality by default
