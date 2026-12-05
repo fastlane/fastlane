@@ -382,10 +382,10 @@ end
 To use the newly generated app in _deliver_, you need to add this line to your `Deliverfile`:
 
 ```ruby-skip-tests
-apple_id(ENV['PRODUCE_APPLE_ID'])
+app(ENV['PRODUCE_APPLE_ID'])
 ```
 
-This will tell _deliver_, which `App ID` to use, since the app is not yet available in the App Store.
+This will tell _deliver_ which numeric App Store Connect app ID to use, since the app is not yet available in the App Store. The `app` option corresponds to `DELIVER_APP_ID`; `apple_id` is the Apple account username option.
 
 You'll still have to fill out the remaining information (like screenshots, app description and pricing). You can use [_deliver_](https://docs.fastlane.tools/actions/deliver/) to upload your app metadata using a CLI
 
