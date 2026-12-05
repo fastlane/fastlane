@@ -65,6 +65,22 @@ describe Frameit::Editor do
       described_class.new(screenshot, {}).frame!
     end
 
+    it "rounds the corners of a landscape iPhone 14 screenshot with a mask of its size once turned to portrait" do
+      offset.delete('mask')
+      iphone = Frameit::Screenshot.new(source, nil, { "force_device_type" => "iphone-14" }, Frameit::Platform::IOS)
+      allow(iphone).to receive_messages(size: [2532, 1170], landscape_right?: true)
+      allow(image).to receive_messages(width: 1170, height: 2532) # turned to portrait before the mask is drawn
+      mask_args = nil
+      allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| (mask_args = tool.args.dup) && '' }
+      allow(MiniMagick::Image).to receive(:read).and_return(mask)
+      allow(image).to receive(:composite).with(mask, 'png').and_return(masked_image)
+      allow(frame).to receive(:composite).with(masked_image, 'png').and_return(result)
+
+      described_class.new(iphone, {}).frame!
+
+      expect(mask_args).to eq(["-size", "1170x2532", "canvas:none", "-draw", "roundrectangle 0,0,1170,2532,100,100", "png:-"])
+    end
+
     it "reports a missing mask before compositing the screenshot" do
       allow(File).to receive(:file?).with(mask_path).and_return(false)
       expect(image).not_to receive(:composite)

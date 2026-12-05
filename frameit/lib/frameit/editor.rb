@@ -125,10 +125,13 @@ module Frameit
       # Apply rounded corners for the specifically matched iPhone 14, 16, and 17 device identifiers
       if ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
 
+        # The size of the screenshot as rotated above: a landscape one is in portrait by now
+        width = image.width
+        height = image.height
         maskData = MiniMagick::Tool::Convert.new do |img|
-          img.size("#{screenshot.size[0]}x#{screenshot.size[1]}")
+          img.size("#{width}x#{height}")
           img.canvas('none')
-          img.draw("roundrectangle 0,0,#{screenshot.size[0]},#{screenshot.size[1]},100,100")
+          img.draw("roundrectangle 0,0,#{width},#{height},100,100")
           img << 'png:-'
         end
 
