@@ -95,11 +95,12 @@ describe Frameit do
           allow_any_instance_of(MiniMagick::Image).to receive(:data).and_return({ "colorspace" => "sRGB" })
         end
 
-        def frame_screenshot(keyword: nil, padding: nil)
+        def frame_screenshot(keyword: nil, padding: nil, show_complete_frame: nil)
           screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
           config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
           config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
           config['padding'] = padding if padding
+          config['show_complete_frame'] = show_complete_frame unless show_complete_frame.nil?
           screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
           Frameit::Editor.new(screenshot, config).frame!
         end
@@ -144,6 +145,23 @@ describe Frameit do
 
           finals = convert_args.select { |args| args.include?("png:exclude-chunks=date,time") }
           expect(finals.map(&:first)).to eq([background_commands.first.last] * 2)
+        end
+
+        # The background is 750 wide with a padding of 50 on each side
+        it "shrinks the framed screenshot to the background's width in the command that frames it" do
+          frame_screenshot
+          frame_command = convert_args.find { |args| args.include?("DstOver") }
+          expect(frame_command.last(3)).to match(["-resize", "650.0x>", end_with(".miff")])
+          expect(mogrify_args.flatten).not_to include("650.0x")
+        end
+
+        [{ show_complete_frame: true }, { padding: "5%" }].each do |layout|
+          it "shrinks the framed screenshot in a pass of its own with #{layout}, as its size decides by how much" do
+            frame_screenshot(**layout)
+            frame_command = convert_args.find { |args| args.include?("DstOver") }
+            expect(frame_command.join(" ")).not_to include("x>")
+            expect(mogrify_args.select { |args| args.include?("-resize") }).not_to be_empty
+          end
         end
 
         it "draws, trims and writes the text in one command" do
