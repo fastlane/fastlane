@@ -14,6 +14,7 @@ require_relative 'upload_metadata'
 require_relative 'upload_app_clip_default_experience_metadata'
 require_relative 'upload_app_clip_default_experience_header_images'
 require_relative 'upload_screenshots'
+require_relative 'upload_creative_assets'
 require_relative 'upload_custom_product_page_screenshots'
 require_relative 'sync_screenshots'
 require_relative 'sync_app_previews'
@@ -56,6 +57,10 @@ module Deliver
         UI.important("Verify flag is set, only package validation will take place and no submission will be made")
         verify_binary
         return
+      end
+
+      if options[:creative_assets]&.any? && (options[:edit_live] || options[:use_live_version])
+        UI.user_error!("'creative_assets' requires an editable version and cannot be used with 'edit_live' or 'use_live_version'.")
       end
 
       if options[:custom_product_page_id]
@@ -155,6 +160,9 @@ module Deliver
 
     # Upload all metadata, screenshots, pricing information, etc. to App Store Connect
     def upload_metadata(pricing = UploadPriceTier.new.prepare(options))
+      creative_assets = UploadCreativeAssets.new if options[:creative_assets]&.any?
+      creative_assets&.check(options)
+
       # App clip experience metadata upload must happen before the upload metadata step. The app
       # clip app store review detail upload depends on there being a valid app clip default
       # experience on the edit version.
@@ -194,6 +202,8 @@ module Deliver
         )
         previews.sync_from_path
       end
+
+      creative_assets&.upload(options)
 
       pricing&.call
     end
