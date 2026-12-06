@@ -13,6 +13,9 @@ module Snapshot
       configuration_file_path = File.expand_path(Snapshot.snapfile_name)
       config.load_configuration_file(Snapshot.snapfile_name)
 
+      # The report only reads output_directory: it needs no project or simulators
+      return if config[:report_only]
+
       # Detect the project
       FastlaneCore::Project.detect_projects(config)
       Snapshot.project = FastlaneCore::Project.new(config)

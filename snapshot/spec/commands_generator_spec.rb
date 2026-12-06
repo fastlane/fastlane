@@ -1,4 +1,5 @@
 require 'snapshot/commands_generator'
+require 'tmpdir'
 require 'snapshot/reset_simulators'
 
 describe Snapshot::CommandsGenerator do
@@ -31,6 +32,23 @@ describe Snapshot::CommandsGenerator do
       Snapshot::CommandsGenerator.start
 
       expect(Snapshot.config[:output_directory]).to eq('output/dir')
+    end
+  end
+
+  describe ":run with report_only" do
+    it "writes screenshots.html from output_directory without looking for the project or simulators" do
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "en-US"))
+        File.write(File.join(dir, "en-US", "iPhone 15-01Main.png"), "")
+        stub_commander_runner_args(['--report_only', '--output_directory', dir, '--skip_open_summary'])
+
+        expect(FastlaneCore::Project).not_to receive(:detect_projects)
+        expect(Snapshot::DependencyChecker).not_to receive(:check_simulators)
+
+        Snapshot::CommandsGenerator.start
+
+        expect(File.read(File.join(dir, "screenshots.html"))).to include("en-US/iPhone 15-01Main.png")
+      end
     end
   end
 
