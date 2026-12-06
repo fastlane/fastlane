@@ -101,7 +101,8 @@ module Frameit
     end
 
     # puts the screenshot into the frame, in one ImageMagick command
-    def put_into_frame
+    # shrink_to_width: the width to shrink the framed screenshot to, if it's wider
+    def put_into_frame(shrink_to_width: nil)
       # We have to rotate the screenshot, since the offset information is for portrait
       # only. Instead of doing the calculations ourselves, it's much easier to let
       # imagemagick do the hard lifting for landscape screenshots
@@ -143,6 +144,7 @@ module Frameit
           c.compose("DstOver").geometry(offset['offset']).composite
           # Revert the rotation from above
           c.rotate(rotation) unless rotation.zero?
+          c.resize("#{shrink_to_width}x>") if shrink_to_width # `>` only shrinks
           c << tempfile.path
         end
       end
@@ -226,7 +228,8 @@ module Frameit
 
       if self.frame # we have no frame on le mac
         resize_frame!
-        put_into_frame
+        shrink_to_width = width_to_shrink_in_frame_command(background)
+        put_into_frame(shrink_to_width: shrink_to_width)
 
         # Decrease the size of the framed screenshot to fit into the defined padding + background
         frame_width = background.width - horizontal_frame_padding * 2
@@ -243,7 +246,7 @@ module Frameit
         else
           # the screenshot size is only limited by width.
           # If higher than the frame, the screenshot is cut off at the bottom
-          @image.resize("#{frame_width}x") if frame_width < @image.width
+          @image.resize("#{frame_width}x") if shrink_to_width.nil? && frame_width < @image.width
         end
       end
 
@@ -251,6 +254,15 @@ module Frameit
       @rendered = true # Canvas#render writes the PNG store_result would
 
       image
+    end
+
+    # The width complex_framing shrinks the framed screenshot to, when the command that frames it can do it:
+    # without show_complete_frame, and with a padding that doesn't depend on the framed screenshot's size
+    def width_to_shrink_in_frame_command(background)
+      return nil if @config['show_complete_frame'] || @config['padding'].to_s.include?('%')
+
+      width = background.width - horizontal_frame_padding * 2
+      width == width.round ? width : nil
     end
 
     # Horizontal adding around the frames
