@@ -2,25 +2,37 @@ require 'fastimage'
 require 'mini_magick'
 
 module Frameit
-  # Reads a PNG's size from its header: MiniMagick asks ImageMagick, which decodes the whole image
+  # Reads the size of a PNG or MIFF from its header: MiniMagick asks ImageMagick, which decodes the whole image
   class Image < MiniMagick::Image
     def width(*args)
       return super if args.any?
 
-      png_size ? png_size[0] : super
+      header_size ? header_size[0] : super
     end
 
     def height(*args)
       return super if args.any?
 
-      png_size ? png_size[1] : super
+      header_size ? header_size[1] : super
     end
 
     private
 
-    # Only for PNGs: FastImage swaps a JPEG's width and height by its EXIF orientation, ImageMagick doesn't
-    def png_size
-      FastImage.size(path) if FastImage.type(path) == :png
+    # Not for JPEGs: FastImage swaps their width and height by their EXIF orientation, ImageMagick doesn't
+    def header_size
+      return FastImage.size(path) if FastImage.type(path) == :png
+
+      miff_size
+    end
+
+    # A MIFF starts with a text header that has "columns=<width> rows=<height>"
+    def miff_size
+      header = File.binread(path, 4096).to_s
+      return nil unless header.start_with?("id=ImageMagick")
+
+      width = header[/\bcolumns=(\d+)/, 1]
+      height = header[/\brows=(\d+)/, 1]
+      [width.to_i, height.to_i] if width && height
     end
   end
 end
