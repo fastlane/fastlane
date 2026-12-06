@@ -142,6 +142,12 @@ Also by default, _snapshot_ will open the HTML after all is done. This can be sk
 fastlane snapshot --stop_after_first_error --skip_open_summary
 ```
 
+To regenerate the HTML from the screenshots already in `output_directory`, without running the UI tests, use `report_only`, on the command line or in your lane
+
+```no-highlight
+fastlane snapshot --report_only
+```
+
 There are a lot of options available that define how to build your app, for example
 
 ```no-highlight
