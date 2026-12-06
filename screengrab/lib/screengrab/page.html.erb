@@ -62,9 +62,21 @@
       #imageInfo:hover {
         z-index: 20;
       }
+      #framedToggle {
+        float: right;
+        background-color: #f1f1f1;
+        border: 1px solid #ccc;
+        cursor: pointer;
+        padding: 14px 16px;
+        font-size: 17px;
+      }
+      #framedToggle.active {
+        background-color: #ccc;
+      }
     </style>
   </head>
-  <body><% image_counter = 0 %><% @data.each do |language, content| %>
+  <body><% if @framed_paths.any? %>
+    <button id="framedToggle" onclick="toggleFramed(this)">Framed</button><% end %><% image_counter = 0 %><% @data.each do |language, content| %>
     <h1 id="<%= ERB::Util.h(language) %>" class="language"><%= ERB::Util.h(language) %></h1>
     <hr>
     <table><% content.each do |device_name, screens| %>
@@ -76,7 +88,7 @@
       <tr><% screens.each do |screen_path| %><% next if screen_path.include?"_framed.png" %>
         <td><% image_counter += 1 %>
           <a href="<%= ERB::Util.h(screen_path) %>" target="_blank" class="screenshotLink">
-            <img class="screenshot" src="<%= ERB::Util.h(screen_path) %>" style="width: 100%;" alt="<%= ERB::Util.h(language) %> <%= ERB::Util.h(device_name) %>" data-counter="<%= image_counter %>">
+            <img class="screenshot" src="<%= ERB::Util.h(screen_path) %>" style="width: 100%;" alt="<%= ERB::Util.h(language) %> <%= ERB::Util.h(device_name) %>"<% if @framed_paths[screen_path] %> data-original="<%= ERB::Util.h(screen_path) %>" data-framed="<%= ERB::Util.h(@framed_paths[screen_path]) %>"<% end %> data-counter="<%= image_counter %>">
           </a>
         </td><% end %>
       </tr><% end %>
@@ -90,6 +102,17 @@
       var imageDisplay   = document.getElementById('imageDisplay');
       var imageInfo      = document.getElementById('imageInfo');
       var screenshotLink = document.getElementsByClassName('screenshotLink');
+
+      function toggleFramed(button) {
+        var framed = button.className.indexOf("active") == -1;
+        button.className = framed ? "active" : "";
+        var images = document.querySelectorAll("img[data-framed]");
+        for (var i = 0; i < images.length; i++) {
+          var path = framed ? images[i].dataset.framed : images[i].dataset.original;
+          images[i].setAttribute("src", path);
+          images[i].parentNode.setAttribute("href", path);
+        }
+      }
 
       function doClick(el) {
         if (document.createEvent) {
