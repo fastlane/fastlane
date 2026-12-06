@@ -675,6 +675,7 @@ module Frameit
     # A canvas a few lines high and wide for the texts, or nil when it wouldn't be smaller than the full one.
     # Its sizes differ from the full canvas by even numbers, so the centered text lands on the same pixels.
     def text_canvas_for(texts, full_canvas)
+      return nil if texts.empty? # both blank: draw_texts has nothing to draw
       return nil unless full_canvas.all? { |size| size == size.round }
 
       font_sizes = texts.keys.map { |key| actual_font_size(key) }

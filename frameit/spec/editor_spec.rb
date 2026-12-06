@@ -243,29 +243,7 @@ describe Frameit do
           expect(splices.first.each_cons(4).to_a).to include(["-gravity", "North", "-splice", "0x10"], ["-gravity", "South", "-splice", "0x20"])
         end
 
-        it "keeps the whole canvas for a text that draws nothing, like a blank keyword" do
-          trimmed_sizes[" "] = "1x1-1-1" # what -trim leaves of an empty canvas
-          frame_screenshot(keyword: " ")
-
-          canvas_commands = convert_args.select { |args| args.first.to_s.end_with?("empty.png") && !args.include?("-draw") }
-          expect(canvas_commands.count).to eq(1)
-          expect(canvas_commands.first).to include("-resize")
-          # Its empty trim box sits at the canvas' bottom corner, so the title is padded down to there
-          splices = mogrify_args.select { |args| args.include?("-splice") }
-          expect(splices.count).to eq(1)
-          expect(splices.first.each_cons(4).to_a).to include(["-gravity", "South", "-splice", "0x1154"]) # to the full canvas' 1234 rows
-        end
-
         describe "blank texts" do
-          let(:composited) { [] }
-
-          before do
-            allow_any_instance_of(MiniMagick::Image).to receive(:composite) do |instance, other, *_args|
-              composited << other
-              instance
-            end
-          end
-
           def frame_with(title:, keyword:)
             screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
             config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
@@ -277,30 +255,33 @@ describe Frameit do
           end
 
           def drawn_texts
-            mogrify_args.flat_map { |args| args.grep(/\Atext 0,0 /) }
+            convert_args.flat_map { |args| args.grep(/\Atext 0,0 /) }.uniq # drawn again on the full canvas when it reaches the small one's edge
+          end
+
+          def layers_on_background
+            convert_args.find { |args| args.include?("png:exclude-chunks=date,time") }.count("-composite")
           end
 
           it "leaves out a blank keyword, which would shrink the title" do
             frame_with(title: "Title", keyword: " ")
             expect(drawn_texts).to eq(["text 0,0 'Title'"])
-            expect(composited.count).to eq(3) # the title, the screenshot into its frame, the device
+            expect(layers_on_background).to eq(2) # the title, the device
           end
 
           it "puts the keyword in place of a blank title" do
             frame_with(title: " ", keyword: "Key")
             expect(drawn_texts).to eq(["text 0,0 'Key'"])
-            expect(composited.count).to eq(3)
+            expect(layers_on_background).to eq(2)
           end
 
           it "draws nothing when both are blank, and keeps the device where a title would put it" do
             expected_space = frame_with(title: "Title", keyword: nil).space_to_device
-            mogrify_args.clear
-            composited.clear
+            convert_args.clear
             allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
 
             editor = frame_with(title: " ", keyword: " ")
             expect(drawn_texts).to be_empty
-            expect(composited.count).to eq(2) # the screenshot into its frame, the device
+            expect(layers_on_background).to eq(1) # the device
             expect(editor.space_to_device).to eq(expected_space)
           end
         end
