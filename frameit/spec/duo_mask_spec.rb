@@ -74,7 +74,8 @@ describe Frameit::Editor do
       iphone = Frameit::Screenshot.new(source, nil, { "force_device_type" => "iphone-14" }, Frameit::Platform::IOS)
       2.times { described_class.new(iphone, {}).frame! }
 
-      width, height = [image.width, image.height]
+      width = image.width
+      height = image.height
       mask_commands = commands.select { |args| args.include?("canvas:none") }
       expect(mask_commands.count).to eq(1)
       expect(mask_commands.first).to match(["-size", "#{width}x#{height}", "canvas:none", "-draw", "roundrectangle 0,0,#{width},#{height},100,100", end_with(".miff")])
