@@ -136,7 +136,7 @@ module Frameit
               screen.compose("CopyOpacity").composite
             end
             if rounded_corners
-              screen.stack { |mask| mask << rounded_corners_mask.path }
+              screen.stack { |mask| mask << rounded_corners_mask(portrait_width, portrait_height).path }
               screen.alpha("on").channel("A").compose("DstIn").composite
               screen.channel.+
             end
@@ -151,8 +151,8 @@ module Frameit
       end
     end
 
-    def rounded_corners_mask
-      width, height = screenshot.size
+    # The size of the screenshot as turned above: a landscape one is in portrait by now
+    def rounded_corners_mask(width, height)
       Editor.reusable_image([:rounded_corners_mask, width, height]) do
         Frameit::Image.create(".miff", false) do |tempfile|
           MiniMagick::Tool::Convert.new do |c|
