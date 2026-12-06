@@ -1,7 +1,11 @@
 require 'fastimage'
+require 'fastlane_core/ui/errors/fastlane_error'
 require_relative 'module'
 
 module Frameit
+  class UnsupportedScreenSizeError < FastlaneCore::Interface::FastlaneError
+  end
+
   class Device
     REQUIRED_PRIORITY = 999
 
@@ -67,8 +71,7 @@ module Frameit
       return found_device if found_device
 
       # no device detected - show error and return nil
-      UI.user_error!("Unsupported screen size #{size} for path '#{path}'")
-      return nil
+      raise UnsupportedScreenSizeError.new, "Unsupported screen size #{size} for path '#{path}'"
     end
 
     # Previously ENV[FRAMEIT_FORCE_DEVICE_TYPE] was matched to Deliver::AppScreenshot display type strings.
