@@ -123,6 +123,20 @@ describe Frameit::Runner do
       run_with_image_sizes(entries, { use_platform: Frameit::Platform::ANDROID })
     end
 
+    it "lists verbose unsupported screen size paths in path order" do
+      unsupported_sizes = Queue.new
+      unsupported_sizes << "Unsupported screen size [1, 1] for path 'fastlane/metadata/en-US/zeta.png'"
+      unsupported_sizes << "Unsupported screen size [2, 2] for path 'fastlane/metadata/en-US/alpha.png'"
+
+      allow_any_instance_of(Frameit::FrameDownloader).to receive(:frames_exist?).and_return(true)
+      allow(FastlaneCore::Globals).to receive(:verbose?).and_return(true)
+      expect(UI).to receive(:important).with("Skipped 2 images with unsupported screen sizes:")
+      expect(UI).to receive(:verbose).with("Unsupported screen size [2, 2] for path 'fastlane/metadata/en-US/alpha.png'").ordered
+      expect(UI).to receive(:verbose).with("Unsupported screen size [1, 1] for path 'fastlane/metadata/en-US/zeta.png'").ordered
+
+      Frameit::Runner.new.report_unsupported_screen_sizes(unsupported_sizes)
+    end
+
     it "continues reporting unrelated framing errors" do
       editor = double("editor", should_skip?: false)
       allow(editor).to receive(:frame!).and_raise("render failed")

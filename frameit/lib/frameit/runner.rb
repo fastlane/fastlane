@@ -111,11 +111,16 @@ module Frameit
       size_label = count == 1 ? "size" : "sizes"
       if FastlaneCore::Globals.verbose?
         UI.important("Skipped #{count} #{image_label} with unsupported screen #{size_label}:")
-        count.times { UI.verbose(unsupported_sizes.pop) }
+        messages = Array.new(count) { unsupported_sizes.pop }
+        messages.sort_by { |message| unsupported_screen_size_sort_key(message) }.each { |message| UI.verbose(message) }
       else
         paths_label = count == 1 ? "its path" : "their paths"
         UI.important("Skipped #{count} #{image_label} with unsupported screen #{size_label}; run with --verbose to list #{paths_label}")
       end
+    end
+
+    def unsupported_screen_size_sort_key(message)
+      message[/for path '(.*)'\z/, 1] || message
     end
 
     def log_error(error)
