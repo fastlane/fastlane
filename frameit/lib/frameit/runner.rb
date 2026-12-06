@@ -48,6 +48,8 @@ module Frameit
       else
         UI.error("Could not find screenshots in current directory: '#{File.expand_path(path)}'")
       end
+    ensure
+      Editor.clear_reusable_images
     end
 
     # show_progress: the loading indicator is shared, so it is only shown when framing one screenshot at a time
