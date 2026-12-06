@@ -450,7 +450,6 @@ module Frameit
       words.each do |key|
         # Create empty background
         empty_path = File.join(Frameit::ROOT, "lib/assets/empty.png")
-        text_image = MiniMagick::Image.open(empty_path)
         image_height = max_height # gets trimmed afterwards anyway, and on the iPad the `y` would get cut
 
         current_font = font(key)
@@ -463,30 +462,43 @@ module Frameit
 
         interline_spacing = @config['interline_spacing']
 
-        # Size the canvas and add the actual title in a single pass, as every
-        # pass reads and writes the whole oversized canvas
-        text_image.combine_options do |i|
-          # Oversize as the text might be larger than the actual image. We're trimming afterwards anyway
-          i.resize("#{max_width * 5.0}x#{image_height}!") # `!` says it should ignore the ratio
-          i.font(current_font) if current_font
-          i.weight(@config[key.to_s]['font_weight']) if @config[key.to_s]['font_weight']
-          i.gravity("Center")
-          i.pointsize(actual_font_size(key))
-          i.draw("text 0,0 '#{text}'")
-          i.interline_spacing(interline_spacing) if interline_spacing
-          i.fill(@config[key.to_s]['color'])
+        # Draw the text on an oversized canvas and trim it in one command, so the canvas is never written to disk.
+        # The trimmed image keeps its offset on the canvas, which aligns the texts on a common baseline below.
+        canvas_size = nil
+        trimmed_size = nil
+        text_image = MiniMagick::Image.create(".png", false) do |tempfile|
+          output = MiniMagick::Tool::Convert.new do |c|
+            c << empty_path
+            # Oversize as the text might be larger than the actual image
+            c.resize("#{max_width * 5.0}x#{image_height}!") # `!` says it should ignore the ratio
+            c.font(current_font) if current_font
+            c.weight(@config[key.to_s]['font_weight']) if @config[key.to_s]['font_weight']
+            c.gravity("Center")
+            c.pointsize(actual_font_size(key))
+            c.interline_spacing(interline_spacing) if interline_spacing
+            c.fill(@config[key.to_s]['color'])
+            c.draw("text 0,0 '#{text}'")
+            c.format("%wx%h ").write("info:-")
+            c.trim
+            c.format("%wx%h%X%Y").write("info:-")
+            c.repage.+
+            c << tempfile.path
+          end
+          canvas_size, trimmed_size = output.split
+        end
+
+        if trimmed_size.include?("-")
+          # Nothing to trim: keep the whole canvas, with an empty trim box at its far corner
+          text_image = MiniMagick::Image.create(".png", false) do |tempfile|
+            MiniMagick::Tool::Convert.new { |c| c << empty_path << "-resize" << "#{max_width * 5.0}x#{image_height}!" << tempfile.path }
+          end
+          trimmed_size = "0x0+#{canvas_size.sub('x', '+')}"
         end
 
         results[key] = text_image
 
-        # Natively trimming the image with .trim will result in the loss of the common baseline between the text in all images when side-by-side.
-        # Hence retrieve the calculated trim bounding box without actually trimming:
-        calculated_trim_box = text_image.identify do |b|
-          b.format("%@") # CALCULATED: trim bounding box (without actually trimming), see: http://www.imagemagick.org/script/escape.php
-        end
-
-        # Create a Trimbox object from the MiniMagick .identify string with syntax "<width>x<height>+<offset_x>+<offset_y>":
-        trim_box = Frameit::Trimbox.new(calculated_trim_box)
+        # Create a Trimbox object from the string with syntax "<width>x<height>+<offset_x>+<offset_y>":
+        trim_box = Frameit::Trimbox.new(trimmed_size)
         if trim_box.width == 0 && !text.strip.empty?
           UI.user_error!("The #{key} '#{text.gsub("\\'", "'")}' came out empty for '#{screenshot.path}': its font, #{current_font || "ImageMagick's default"}, may not have these characters. Set a font that has them, per language with `fonts`")
         end
@@ -505,10 +517,14 @@ module Frameit
         trim_boxes[key] = trim_box
       end
 
-      # Crop text images:
+      # Pad the trimmed text images to the common top and bottom:
       words.each do |key|
         # Get matching trim box:
         trim_box = trim_boxes[key]
+        next if trim_box.width == 0 # the whole canvas, as nothing was drawn
+
+        trimmed_top = trim_box.offset_y
+        trimmed_bottom = trim_box.offset_y + trim_box.height
 
         # Adjust the trim box based on top_vertical_trim_offset and bottom_vertical_trim_offset to maintain the text baseline:
         # Determine the trim area by maintaining the same vertical top offset based on the smallest value from all trim boxes (top_vertical_trim_offset).
@@ -530,8 +546,16 @@ module Frameit
           UI.verbose("Trim box for key \"#{key}\" is adjusted to align bottom: #{trim_box.json_string_format}")
         end
 
-        # Crop image with (adjusted) trim box parameters in MiniMagick string format:
-        results[key].crop(trim_box.string_format)
+        # Add the transparent rows between the trimmed text and the adjusted trim box:
+        pad_top = trimmed_top - trim_box.offset_y
+        pad_bottom = (trim_box.offset_y + trim_box.height) - trimmed_bottom
+        next if pad_top == 0 && pad_bottom == 0
+
+        results[key].combine_options do |c|
+          c.background("none")
+          c.gravity("North").splice("0x#{pad_top}") if pad_top > 0
+          c.gravity("South").splice("0x#{pad_bottom}") if pad_bottom > 0
+        end
       end
 
       results
