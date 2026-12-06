@@ -74,7 +74,8 @@ describe Frameit::Editor do
       iphone = Frameit::Screenshot.new(source, nil, { "force_device_type" => "iphone-14" }, Frameit::Platform::IOS)
       2.times { described_class.new(iphone, {}).frame! }
 
-      width, height = iphone.size
+      width = image.width
+      height = image.height
       mask_commands = commands.select { |args| args.include?("canvas:none") }
       expect(mask_commands.count).to eq(1)
       expect(mask_commands.first).to match(["-size", "#{width}x#{height}", "canvas:none", "-draw", "roundrectangle 0,0,#{width},#{height},100,100", end_with(".miff")])
@@ -85,6 +86,19 @@ describe Frameit::Editor do
                       ["(", source],
                       ["(", mask_commands.first.last, ")", "-alpha", "on", "-channel", "A", "-compose", "DstIn", "-composite", "+channel", ")"],
                       ["-compose", "DstOver", "-geometry", "+88+80", "-composite"])
+    end
+
+    it "rounds a landscape iPhone 14 screenshot with a mask of its size once turned to portrait" do
+      offset.delete('mask')
+      iphone = Frameit::Screenshot.new(source, nil, { "force_device_type" => "iphone-14" }, Frameit::Platform::IOS)
+      allow(iphone).to receive(:landscape_right?).and_return(true)
+      allow(image).to receive_messages(width: 2532, height: 1170)
+      described_class.new(iphone, {}).frame!
+
+      mask_commands = commands.select { |args| args.include?("canvas:none") }
+      expect(mask_commands.count).to eq(1)
+      expect(mask_commands.first).to match(["-size", "1170x2532", "canvas:none", "-draw", "roundrectangle 0,0,1170,2532,100,100", end_with(".miff")])
+      expect_in_order(frame_command, ["(", source, "-rotate", "-90"], ["(", mask_commands.first.last, ")"])
     end
 
     it "reports a missing mask before compositing the screenshot" do

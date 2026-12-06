@@ -24,6 +24,8 @@ module Snapshot
 
       Snapshot.config[:output_directory] = File.expand_path(Snapshot.config[:output_directory])
 
+      return ReportsGenerator.new.generate if Snapshot.config[:report_only]
+
       verify_helper_is_current
 
       # Also print out the path to the used Xcode installation

@@ -243,17 +243,47 @@ describe Frameit do
           expect(splices.first.each_cons(4).to_a).to include(["-gravity", "North", "-splice", "0x10"], ["-gravity", "South", "-splice", "0x20"])
         end
 
-        it "keeps the whole canvas for a text that draws nothing, like a blank keyword" do
-          trimmed_sizes[" "] = "1x1-1-1" # what -trim leaves of an empty canvas
-          frame_screenshot(keyword: " ")
+        describe "blank texts" do
+          def frame_with(title:, keyword:)
+            screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
+            config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
+            config['title'] = { 'text' => title.dup, 'color' => '#000000' }
+            config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
+            editor = Frameit::Editor.new(Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil), config)
+            editor.frame!
+            editor
+          end
 
-          canvas_commands = convert_args.select { |args| args.first.to_s.end_with?("empty.png") && !args.include?("-draw") }
-          expect(canvas_commands.count).to eq(1)
-          expect(canvas_commands.first).to include("-resize")
-          # Its empty trim box sits at the canvas' bottom corner, so the title is padded down to there
-          splices = mogrify_args.select { |args| args.include?("-splice") }
-          expect(splices.count).to eq(1)
-          expect(splices.first.each_cons(4).to_a).to include(["-gravity", "South", "-splice", "0x1154"]) # to the full canvas' 1234 rows
+          def drawn_texts
+            convert_args.flat_map { |args| args.grep(/\Atext 0,0 /) }.uniq # drawn again on the full canvas when it reaches the small one's edge
+          end
+
+          def layers_on_background
+            convert_args.find { |args| args.include?("png:exclude-chunks=date,time") }.count("-composite")
+          end
+
+          it "leaves out a blank keyword, which would shrink the title" do
+            frame_with(title: "Title", keyword: " ")
+            expect(drawn_texts).to eq(["text 0,0 'Title'"])
+            expect(layers_on_background).to eq(2) # the title, the device
+          end
+
+          it "puts the keyword in place of a blank title" do
+            frame_with(title: " ", keyword: "Key")
+            expect(drawn_texts).to eq(["text 0,0 'Key'"])
+            expect(layers_on_background).to eq(2)
+          end
+
+          it "draws nothing when both are blank, and keeps the device where a title would put it" do
+            expected_space = frame_with(title: "Title", keyword: nil).space_to_device
+            convert_args.clear
+            allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
+
+            editor = frame_with(title: " ", keyword: " ")
+            expect(drawn_texts).to be_empty
+            expect(layers_on_background).to eq(1) # the device
+            expect(editor.space_to_device).to eq(expected_space)
+          end
         end
 
         it "reads the colorspace without having ImageMagick describe the whole image" do

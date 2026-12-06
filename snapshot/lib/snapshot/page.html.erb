@@ -29,6 +29,9 @@
       #sortMenu button.active {
         background-color: #ccc;
       }
+      #sortMenu #framedToggle {
+        float: right;
+      }
       .deviceName {
         display: block;
         font-size: 30px;
@@ -93,7 +96,8 @@
   <body>
     <div id="sortMenu">
       <button id="defaultTab" class="tabLink" onclick="openTab(event, 'byLanguage')">By Language</button>
-      <button class="tabLink" onclick="openTab(event, 'byScreen')">By Screen</button>
+      <button class="tabLink" onclick="openTab(event, 'byScreen')">By Screen</button><% if @framed_paths.any? %>
+      <button id="framedToggle" onclick="toggleFramed(this)">Framed</button><% end %>
     </div>
     <div id="byLanguage" class="tabContent"><h1 class="tabTitle">By Language:</h1><% image_counter = 0 %><% @data_by_language.each do |language, content| %>
       <h2 id="<%= ERB::Util.h(language) %>"><%= ERB::Util.h(language) %></h2>
@@ -107,7 +111,7 @@
         <tr><% screens.each do |screen_path| %><% next if screen_path.include?"_framed.png" %>
           <td><% image_counter += 1 %>
             <a href="<%= ERB::Util.h(screen_path) %>" target="_blank" class="screenshotLink">
-              <img class="screenshot" src="<%= ERB::Util.h(screen_path) %>" style="width: 100%;" alt="<%= ERB::Util.h(language) %> <%= ERB::Util.h(device_name) %>" data-tab="1" data-counter="<%= image_counter %>">
+              <img class="screenshot" src="<%= ERB::Util.h(screen_path) %>" style="width: 100%;" alt="<%= ERB::Util.h(language) %> <%= ERB::Util.h(device_name) %>"<% if @framed_paths[screen_path] %> data-original="<%= ERB::Util.h(screen_path) %>" data-framed="<%= ERB::Util.h(@framed_paths[screen_path]) %>"<% end %> data-tab="1" data-counter="<%= image_counter %>">
             </a>
           </td><% end %>
         </tr><% end %>
@@ -125,7 +129,7 @@
         <tr><% screens.each do |language, screen_path| %><% next if screen_path.include?"_framed.png" %>
           <td><% image_counter += 1 %>
             <a href="<%= ERB::Util.h(screen_path) %>" target="_blank" class="screenshotLink">
-              <img class="screenshot" src="<%= ERB::Util.h(screen_path) %>" style="width: 100%;" alt="<%= ERB::Util.h(language) %> <%= ERB::Util.h(device_name) %>" data-tab="2" data-counter="<%= image_counter %>">
+              <img class="screenshot" src="<%= ERB::Util.h(screen_path) %>" style="width: 100%;" alt="<%= ERB::Util.h(language) %> <%= ERB::Util.h(device_name) %>"<% if @framed_paths[screen_path] %> data-original="<%= ERB::Util.h(screen_path) %>" data-framed="<%= ERB::Util.h(@framed_paths[screen_path]) %>"<% end %> data-tab="2" data-counter="<%= image_counter %>">
             </a>
             <div class="caption"><%= ERB::Util.h(language) %></div>
           </td><% end %>
@@ -182,6 +186,17 @@
         }
         document.getElementById(tabName).style.display = "block";
         evt.currentTarget.className += " active";
+      }
+
+      function toggleFramed(button) {
+        var framed = button.className.indexOf("active") == -1;
+        button.className = framed ? "active" : "";
+        var images = document.querySelectorAll("img[data-framed]");
+        for (var i = 0; i < images.length; i++) {
+          var path = framed ? images[i].dataset.framed : images[i].dataset.original;
+          images[i].setAttribute("src", path);
+          images[i].parentNode.setAttribute("href", path);
+        }
       }
 
       function doClick(el) {

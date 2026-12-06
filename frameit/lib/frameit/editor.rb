@@ -136,7 +136,7 @@ module Frameit
               screen.compose("CopyOpacity").composite
             end
             if rounded_corners
-              screen.stack { |mask| mask << rounded_corners_mask.path }
+              screen.stack { |mask| mask << rounded_corners_mask(portrait_width, portrait_height).path }
               screen.alpha("on").channel("A").compose("DstIn").composite
               screen.channel.+
             end
@@ -151,8 +151,8 @@ module Frameit
       end
     end
 
-    def rounded_corners_mask
-      width, height = screenshot.size
+    # The size of the screenshot as turned above: a landscape one is in portrait by now
+    def rounded_corners_mask(width, height)
       Editor.reusable_image([:rounded_corners_mask, width, height]) do
         Frameit::Image.create(".miff", false) do |tempfile|
           MiniMagick::Tool::Convert.new do |c|
@@ -449,6 +449,16 @@ module Frameit
 
       keyword = text_images[:keyword]
       title = text_images[:title]
+      # With a blank title, the keyword takes its place
+      if title.nil?
+        title = keyword
+        keyword = nil
+      end
+      if title.nil?
+        # Nothing to draw: keep the space of a title, so the device is where it is on the other screenshots
+        self.space_to_device += actual_font_size('title') + vertical_frame_padding
+        return background
+      end
 
       if stack_title && !keyword.nil? && !title.nil? && keyword.width > 0 && title.width > 0
         background = put_title_into_background_stacked(background, title, keyword)
@@ -522,6 +532,7 @@ module Frameit
     # This will build up to 2 individual images with the title and optional keyword, which will then be added to the real image
     def build_text_images(max_width, max_height)
       words = [:keyword, :title].keep_if { |a| fetch_text(a) } # optional keyword/title
+      words.reject! { |a| fetch_text(a).strip.empty? } # a blank text draws nothing, so it takes no space
       results = {}
       trim_boxes = {}
       top_vertical_trim_offset = Float::INFINITY # Init at a large value, as the code will search for a minimal value.
@@ -664,6 +675,7 @@ module Frameit
     # A canvas a few lines high and wide for the texts, or nil when it wouldn't be smaller than the full one.
     # Its sizes differ from the full canvas by even numbers, so the centered text lands on the same pixels.
     def text_canvas_for(texts, full_canvas)
+      return nil if texts.empty? # both blank: draw_texts has nothing to draw
       return nil unless full_canvas.all? { |size| size == size.round }
 
       font_sizes = texts.keys.map { |key| actual_font_size(key) }

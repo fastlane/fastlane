@@ -5,7 +5,7 @@ require_relative 'reports_generator'
 require_relative 'module'
 
 module Screengrab
-  class Runner
+  class Runner # rubocop:disable Metrics/ClassLength
     attr_accessor :number_of_retries
 
     def initialize(executor = FastlaneCore::CommandExecutor,
@@ -18,6 +18,8 @@ module Screengrab
     end
 
     def run
+      return ReportsGenerator.new.generate if @config[:report_only]
+
       # Standardize the locales
       FastlaneCore::PrintTable.print_values(config: @config, hide_keys: [], title: "Summary for screengrab #{Fastlane::VERSION}")
 
