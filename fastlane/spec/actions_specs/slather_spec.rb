@@ -145,11 +145,32 @@ describe Fastlane do
       end
 
       it "requires project to be specified if .slather.yml is not found" do
-        expect do
-          Fastlane::FastFile.new.parse("lane :test do
-            slather
-          end").runner.execute(:test)
-        end.to raise_error(FastlaneCore::Interface::FastlaneError)
+        Dir.mktmpdir do |dir|
+          Dir.chdir(dir) do
+            expect do
+              Fastlane::FastFile.new.parse("lane :test do
+                slather
+              end").runner.execute(:test)
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, "You have to provide a project with `:proj`, use a .slather.yml or run it in a Swift package")
+          end
+        end
+      end
+
+      it "does not require project in a Swift package" do
+        allow(FastlaneCore::FastlaneFolder).to receive(:path).and_return(nil)
+        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.8.6'))
+
+        Dir.mktmpdir do |dir|
+          Dir.chdir(dir) do
+            File.write('Package.swift', '')
+
+            result = Fastlane::FastFile.new.parse("lane :test do
+              slather
+            end").runner.execute(:test)
+
+            expect(result).to eq("slather coverage")
+          end
+        end
       end
 
       it "does not require project if .slather.yml is found" do
@@ -402,6 +423,33 @@ describe Fastlane do
             let(:version) { '2.4.1' }
             it "pass the validation" do
               expect(action.validate_params!(param)).to be_truthy
+            end
+          end
+        end
+
+        describe "with a Swift package and no project" do
+          around do |example|
+            Dir.mktmpdir do |dir|
+              Dir.chdir(dir) do
+                File.write('Package.swift', '')
+                example.run
+              end
+            end
+          end
+
+          context "when slather version is 2.8.5" do
+            let(:version) { '2.8.5' }
+            it "does not pass the validation" do
+              expect do
+                action.validate_params!({})
+              end.to raise_error(FastlaneCore::Interface::FastlaneError, 'Swift packages are supported since slather 2.8.6, update slather or provide a project with `:proj`')
+            end
+          end
+
+          context "when slather version is 2.8.6" do
+            let(:version) { '2.8.6' }
+            it "pass the validation" do
+              expect { action.validate_params!({}) }.not_to raise_error
             end
           end
         end
