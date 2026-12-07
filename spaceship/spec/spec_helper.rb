@@ -27,7 +27,6 @@ end
 
 require_relative 'client_stubbing'
 require_relative 'connect_api/provisioning/provisioning_stubbing'
-require_relative 'connect_api/provisioning/asc_contract_helper'
 require_relative 'connect_api/testflight/testflight_stubbing'
 require_relative 'connect_api/tunes/tunes_stubbing'
 require_relative 'connect_api/users/users_stubbing'

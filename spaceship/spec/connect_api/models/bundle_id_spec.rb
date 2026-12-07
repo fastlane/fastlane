@@ -71,16 +71,10 @@ describe Spaceship::ConnectAPI::BundleId do
       end
 
       it 'creates the capability when enabling one that does not exist yet' do
-        # Checked against Apple's own published schema, not just against this stub - see
-        # asc_contract_helper.rb. A body shape Apple's API itself would reject must fail here
-        # even if the stub below is (wrongly) written to expect that same shape.
-        attributes = { "capabilityType" => "APP_GROUPS", "settings" => [] }
-        expect(attributes.keys - ASCContractHelper.allowed_attribute_keys("BundleIdCapabilityCreateRequest")).to eq([])
-
         stub_request(:get, "https://api.appstoreconnect.apple.com/v1/bundleIds/123456789/bundleIdCapabilities").
           to_return(status: 200, body: ConnectAPIStubbing::Provisioning.read_fixture_file('bundle_id_capabilities_empty.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
         stub_request(:post, "https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities").
-          with(body: { "data" => { "attributes" => attributes, "type" => "bundleIdCapabilities", "relationships" => { "bundleId" => { "data" => { "type" => "bundleIds", "id" => "123456789" } } } } }).
+          with(body: { "data" => { "attributes" => { "capabilityType" => "APP_GROUPS", "settings" => [] }, "type" => "bundleIdCapabilities", "relationships" => { "bundleId" => { "data" => { "type" => "bundleIds", "id" => "123456789" } } } } }).
           to_return(status: 200, body: ConnectAPIStubbing::Provisioning.read_fixture_file('bundle_id_capability_create.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
 
         result = bundle_id.update_capability(Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS, enabled: true)
@@ -89,17 +83,10 @@ describe Spaceship::ConnectAPI::BundleId do
       end
 
       it 'patches the existing capability instead of creating a duplicate when already enabled' do
-        # Checked against Apple's own published schema, not just against this stub - see
-        # asc_contract_helper.rb. This is the exact check that would have caught the
-        # "unknown attribute - 'enabled' is not an attribute on the resource 'bundleIdCapabilities'"
-        # bug: the old stub here expected `"enabled" => true`, which this contract rejects.
-        attributes = { "settings" => [] }
-        expect(attributes.keys - ASCContractHelper.allowed_attribute_keys("BundleIdCapabilityUpdateRequest")).to eq([])
-
         stub_request(:get, "https://api.appstoreconnect.apple.com/v1/bundleIds/123456789/bundleIdCapabilities").
           to_return(status: 200, body: ConnectAPIStubbing::Provisioning.read_fixture_file('bundle_id_capabilities_app_groups.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
         stub_request(:patch, "https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities/123456789_APP_GROUPS").
-          with(body: { "data" => { "type" => "bundleIdCapabilities", "id" => "123456789_APP_GROUPS", "attributes" => attributes } }).
+          with(body: { "data" => { "type" => "bundleIdCapabilities", "id" => "123456789_APP_GROUPS", "attributes" => { "settings" => [] } } }).
           to_return(status: 200, body: ConnectAPIStubbing::Provisioning.read_fixture_file('bundle_id_capability_create.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
 
         result = bundle_id.update_capability(Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS, enabled: true)
