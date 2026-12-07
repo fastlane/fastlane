@@ -1,6 +1,6 @@
 describe Match do
   describe Match::Runner do
-    let(:fake_storage) { "fake_storage" }
+    let(:fake_storage) { +"fake_storage" }
     let(:keychain) { 'login.keychain' }
     let(:mock_cert) { double }
     let(:cert_path) { "./match/spec/fixtures/test.cer" }
@@ -58,6 +58,8 @@ describe Match do
         ]
       )
 
+      expect(fake_storage).to receive(:clear_changes)
+
       Match::Importer.new.import_cert(config, cert_path: cert_path, p12_path: p12_path, profile_path: ios_profile_path)
     end
 
@@ -74,6 +76,8 @@ describe Match do
           File.join(repo_dir, "profiles", "appstore", "AppStore_tools.fastlane.app.provisionprofile")
         ]
       )
+
+      expect(fake_storage).to receive(:clear_changes)
 
       Match::Importer.new.import_cert(config, cert_path: cert_path, p12_path: p12_path, profile_path: osx_profile_path)
     end
@@ -92,7 +96,142 @@ describe Match do
         ]
       )
 
+      expect(fake_storage).to receive(:clear_changes)
+
       Match::Importer.new.import_cert(config, cert_path: cert_path, p12_path: p12_path)
+    end
+
+    it "imports a .mobileprovision (iOS provision) into the match repo without a .cert and .p12" do
+      repo_dir = Dir.mktmpdir
+      setup_fake_storage(repo_dir, config)
+
+      # UI will prompt 2x for cert/key which we are not providing
+      expect(UI).to receive(:input).and_return("")
+      expect(UI).to receive(:input).and_return("")
+
+      # because no cert/key provided ConnectAPI operations will be skipped
+      expect(Spaceship::ConnectAPI).not_to receive(:login)
+      expect(Spaceship::ConnectAPI::Certificate).not_to receive(:all)
+      expect(fake_storage).to receive(:save_changes!).with(
+        files_to_commit: [
+          File.join(repo_dir, "profiles", "appstore", "AppStore_tools.fastlane.app.mobileprovision")
+        ]
+      )
+
+      expect(fake_storage).to receive(:clear_changes)
+
+      Match::Importer.new.import_cert(config, cert_path: nil, p12_path: nil, profile_path: ios_profile_path)
+    end
+
+    it "imports a .provisionprofile (osx provision) into the match repo without a .cert and .p12" do
+      repo_dir = Dir.mktmpdir
+      setup_fake_storage(repo_dir, config)
+
+      # UI will prompt 2x for cert/key which we are not providing
+      expect(UI).to receive(:input).and_return("")
+      expect(UI).to receive(:input).and_return("")
+
+      # because no cert/key provided ConnectAPI operations will be skipped
+      expect(Spaceship::ConnectAPI).not_to receive(:login)
+      expect(Spaceship::ConnectAPI::Certificate).not_to receive(:all)
+      expect(fake_storage).to receive(:save_changes!).with(
+        files_to_commit: [
+          File.join(repo_dir, "profiles", "appstore", "AppStore_tools.fastlane.app.provisionprofile")
+        ]
+      )
+
+      expect(fake_storage).to receive(:clear_changes)
+
+      Match::Importer.new.import_cert(config, cert_path: nil, p12_path: nil, profile_path: osx_profile_path)
+    end
+
+    context "with the paths given as options" do
+      it "imports a .cert, .p12 and .mobileprovision without prompting" do
+        config[:import_certificate_file_path] = cert_path
+        config[:import_certificate_private_key_file_path] = p12_path
+        config[:import_provisioning_profile_file_path] = ios_profile_path
+
+        repo_dir = Dir.mktmpdir
+        setup_fake_storage(repo_dir, config)
+
+        expect(UI).not_to receive(:input)
+        expect(Spaceship::ConnectAPI).to receive(:login)
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:all).and_return([mock_cert])
+        expect(fake_storage).to receive(:save_changes!).with(
+          files_to_commit: [
+            File.join(repo_dir, "certs", "distribution", "#{mock_cert.id}.cer"),
+            File.join(repo_dir, "certs", "distribution", "#{mock_cert.id}.p12"),
+            File.join(repo_dir, "profiles", "appstore", "AppStore_tools.fastlane.app.mobileprovision")
+          ]
+        )
+        expect(fake_storage).to receive(:clear_changes)
+
+        Match::Importer.new.import_cert(config)
+      end
+
+      it "imports a .cert and .p12 without prompting for a profile" do
+        config[:import_certificate_file_path] = cert_path
+        config[:import_certificate_private_key_file_path] = p12_path
+
+        repo_dir = Dir.mktmpdir
+        setup_fake_storage(repo_dir, config)
+
+        expect(UI).not_to receive(:input)
+        expect(Spaceship::ConnectAPI).to receive(:login)
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:all).and_return([mock_cert])
+        expect(fake_storage).to receive(:save_changes!).with(
+          files_to_commit: [
+            File.join(repo_dir, "certs", "distribution", "#{mock_cert.id}.cer"),
+            File.join(repo_dir, "certs", "distribution", "#{mock_cert.id}.p12")
+          ]
+        )
+        expect(fake_storage).to receive(:clear_changes)
+
+        Match::Importer.new.import_cert(config)
+      end
+
+      it "imports a .provisionprofile alone without prompting or logging in" do
+        config[:import_provisioning_profile_file_path] = osx_profile_path
+
+        repo_dir = Dir.mktmpdir
+        setup_fake_storage(repo_dir, config)
+
+        expect(UI).not_to receive(:input)
+        expect(Spaceship::ConnectAPI).not_to receive(:login)
+        expect(Spaceship::ConnectAPI::Certificate).not_to receive(:all)
+        expect(fake_storage).to receive(:save_changes!).with(
+          files_to_commit: [
+            File.join(repo_dir, "profiles", "appstore", "AppStore_tools.fastlane.app.provisionprofile")
+          ]
+        )
+        expect(fake_storage).to receive(:clear_changes)
+
+        Match::Importer.new.import_cert(config)
+      end
+
+      it "fails on a .cer and .p12 path that does not exist instead of importing the profile alone" do
+        config[:import_certificate_file_path] = "./match/spec/fixtures/missing.cer"
+        config[:import_certificate_private_key_file_path] = "./match/spec/fixtures/missing.p12"
+        config[:import_provisioning_profile_file_path] = ios_profile_path
+
+        expect(Match::Storage).not_to receive(:from_params)
+
+        expect do
+          Match::Importer.new.import_cert(config)
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, "Certificate does not exist at path: ./match/spec/fixtures/missing.cer")
+      end
+
+      it "fails on a profile path that does not exist" do
+        config[:import_certificate_file_path] = cert_path
+        config[:import_certificate_private_key_file_path] = p12_path
+        config[:import_provisioning_profile_file_path] = "./match/spec/fixtures/missing.mobileprovision"
+
+        expect(Match::Storage).not_to receive(:from_params)
+
+        expect do
+          Match::Importer.new.import_cert(config)
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, "Provisioning profile does not exist at path: ./match/spec/fixtures/missing.mobileprovision")
+      end
     end
 
     it "imports a .cert and .p12 when the type is set to developer_id" do
@@ -111,11 +250,13 @@ describe Match do
         ]
       )
 
+      expect(fake_storage).to receive(:clear_changes)
+
       Match::Importer.new.import_cert(developer_id_config, cert_path: cert_path, p12_path: p12_path)
     end
 
     def setup_fake_storage(repo_dir, config)
-      expect(Match::Storage::GitStorage).to receive(:configure).with(
+      expect(Match::Storage::GitStorage).to receive(:configure).with({
         git_url: config[:git_url],
         shallow_clone: true,
         skip_docs: false,
@@ -127,22 +268,8 @@ describe Match do
         git_bearer_authorization: nil,
         clone_branch_directly: false,
         type: config[:type],
-        platform: config[:platform],
-        google_cloud_bucket_name: "",
-        google_cloud_keys_file: "",
-        google_cloud_project_id: "",
-        s3_bucket: nil,
-        s3_region: nil,
-        s3_access_key: nil,
-        s3_secret_access_key: nil,
-        s3_object_prefix: nil,
-        readonly: false,
-        username: config[:username],
-        team_id: nil,
-        team_name: nil,
-        api_key_path: nil,
-        api_key: nil
-      ).and_return(fake_storage)
+        platform: config[:platform]
+      }).and_return(fake_storage)
 
       expect(fake_storage).to receive(:download).and_return(nil)
       allow(fake_storage).to receive(:working_directory).and_return(repo_dir)

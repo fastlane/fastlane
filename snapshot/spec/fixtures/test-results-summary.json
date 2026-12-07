@@ -1,0 +1,64 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "DC36B4B1-3167-4D80-AA6F-28377A13BA04",
+        "deviceName": "iPhone 17 Pro Max",
+        "modelName": "iPhone 17 Pro Max",
+        "osBuildNumber": "23C55",
+        "osVersion": "26.2",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 8,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    },
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "44DD2FBA-C716-4D78-AAFC-EC7C36AE7BCD",
+        "deviceName": "iPad Pro 13-inch (M5)",
+        "modelName": "iPad Pro 13-inch (M5)",
+        "osBuildNumber": "23C55",
+        "osVersion": "26.2",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 1,
+      "passedTests": 0,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "HabitTrackerScreenshots · Built with macOS 26.2",
+  "expectedFailures": 0,
+  "failedTests": 1,
+  "finishTime": 1788942208.919,
+  "passedTests": 8,
+  "result": "Failed",
+  "skippedTests": 0,
+  "startTime": 1788942193.34,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertTrue failed - the habit detail screen did not appear",
+      "targetName": "HabitTrackerScreenshots",
+      "testIdentifier": 1,
+      "testIdentifierString": "HabitTrackerScreenshotTests/testHabitDetailScreen()",
+      "testIdentifierURL": "test://com.apple.xcode/HabitTracker/HabitTrackerScreenshots/HabitTrackerScreenshotTests/testHabitDetailScreen",
+      "testName": "testHabitDetailScreen()"
+    }
+  ],
+  "title": "Test - HabitTrackerScreenshots",
+  "topInsights": [],
+  "totalTestCount": 9
+}
