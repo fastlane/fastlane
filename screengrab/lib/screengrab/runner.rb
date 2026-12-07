@@ -111,9 +111,7 @@ module Screengrab
     end
 
     def device_type_specified?
-      return @config.specified?(:device_type) if @config.respond_to?(:specified?)
-
-      @config.key?(:device_type)
+      @config.specified?(:device_type)
     end
 
     def infer_device_type(device_serial)
