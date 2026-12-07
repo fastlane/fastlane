@@ -2,9 +2,7 @@
 # Each fails with an API key; most work with an Apple ID login. Tracked in #30801.
 # A new finding fails `rake asc_api_check`: fix the request, or add it here with a reason.
 
-# Reached from a tool with an API key: fixed or guarded by open pull requests
-- finding: unknown_key PATCH /v1/bundleIdCapabilities/{id} body.data.attributes.enabled
-  reason: produce enable_services; #30795 removes it
+# Reached from a tool with an API key: fixed or guarded by pull requests
 - finding: unknown_path POST /v1/bulkBetaTesterAssignments
   reason: pilot add; #30470 uses betaTesters with an API key, keeps this for Apple ID
 - finding: unknown_path GET /v1/apps/{id}/buildDeliveries
