@@ -93,6 +93,23 @@ refreshed from Apple's live spec with
 `ruby spaceship/spec/connect_api/fixtures/provisioning/update_asc_openapi_contract.rb`. Add a new
 schema to that script's `SCHEMA_NAMES` (and re-run it) before referencing it from a spec.
 
+While you're tracking down a mismatch like this, `fastlane spaceship api` (added in #30595) sends
+one request through spaceship's own credentials and prints Apple's raw response, so you can check
+an endpoint's real accepted attributes directly instead of reading the OpenAPI spec by hand:
+
+```sh
+bundle exec fastlane spaceship api PATCH /v1/bundleIdCapabilities/<id> \
+  --body '{"data":{"type":"bundleIdCapabilities","id":"<id>","attributes":{"enabled":true,"settings":[]}}}' \
+  --api_key_path key.json
+```
+
+Sending `enabled` here returns Apple's real rejection ("unknown attribute - 'enabled' is not an
+attribute on the resource 'bundleIdCapabilities'") - a fast, live confirmation of exactly the
+mismatch the `ASCContractHelper` assertion above exists to catch automatically. It needs live
+credentials and a real bundle ID, so treat it as a one-off check while diagnosing the fix, not a
+replacement for the spec: the spec must stay deterministic and runnable in CI without a network
+call to Apple.
+
 #### Running the suite as several processes
 
 This is what CI runs, so it is the one to run before pushing. The suite is a lot faster split across processes, and a split is also a harsher test than any seed: a worker gets a subset no random order produces, so a spec that depends on another file having run first fails there.
