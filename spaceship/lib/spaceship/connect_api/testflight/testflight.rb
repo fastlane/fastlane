@@ -173,6 +173,11 @@ module Spaceship
           test_flight_request_client.get("#{Version::V1}/betaBuildMetrics", params)
         end
 
+        # Install, session, crash, invite and feedback counts for one build, as data points over a period
+        def get_beta_build_usages(build_id:)
+          test_flight_request_client.get("#{Version::V1}/builds/#{build_id}/metrics/betaBuildUsages")
+        end
+
         #
         # betaGroups
         #

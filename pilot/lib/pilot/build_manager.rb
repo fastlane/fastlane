@@ -218,28 +218,28 @@ module Pilot
       end
 
       # Get processing builds
-      build_deliveries = app.get_build_deliveries.map do |build_delivery|
+      processing_builds = app.get_builds(filter: { processingState: "PROCESSING" }, includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
-          build_delivery.cf_build_short_version_string,
-          build_delivery.cf_build_version
+          build.app_version,
+          build.version
         ]
       end
 
       # Get processed builds
-      builds = app.get_builds(includes: "betaBuildMetrics,preReleaseVersion", sort: "-uploadedDate").map do |build|
+      builds = app.get_builds(includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
           build.app_version,
           build.version,
-          (build.beta_build_metrics || []).map(&:install_count).compact.reduce(:+)
+          build.fetch_install_count
         ]
       end
 
-      # Only show table if there are any build deliveries
-      unless build_deliveries.empty?
+      # Only show table if there are any processing builds
+      unless processing_builds.empty?
         puts(Terminal::Table.new(
                title: "#{app.name} Processing Builds".green,
                headings: ["Version #", "Build #"],
-               rows: FastlaneCore::PrintTable.transform_output(build_deliveries)
+               rows: FastlaneCore::PrintTable.transform_output(processing_builds)
         ))
       end
 
