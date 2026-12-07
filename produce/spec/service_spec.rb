@@ -14,6 +14,32 @@ describe Produce::Service do
     }.merge(overrides))
   end
 
+  describe "#available_services" do
+    let(:fake_bundle_id) { double("service_bundle_id", name: "Example") }
+
+    before do
+      config_with
+      allow_any_instance_of(Produce::Service).to receive(:bundle_id).and_return(fake_bundle_id)
+    end
+
+    it "fails with a clear message with an API key, without calling Apple" do
+      allow(Spaceship::ConnectAPI).to receive(:token).and_return(fake_token)
+      expect(Spaceship::ConnectAPI::Capabilities).not_to receive(:all)
+
+      expect do
+        Produce::Service.available_services(nil, [])
+      end.to raise_error(FastlaneCore::Interface::FastlaneError, %r{needs a username/password login session})
+    end
+
+    it "lists the capabilities with an Apple ID login" do
+      allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+      capabilities = [double("capability")]
+      expect(Spaceship::ConnectAPI::Capabilities).to receive(:all).and_return(capabilities)
+
+      expect(Produce::Service.available_services(nil, [])).to eq(capabilities)
+    end
+  end
+
   describe "#update (App Store Connect API key path)" do
     def options_with(services)
       option_class = Class.new
