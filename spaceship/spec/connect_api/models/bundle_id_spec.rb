@@ -86,7 +86,7 @@ describe Spaceship::ConnectAPI::BundleId do
         stub_request(:get, "https://api.appstoreconnect.apple.com/v1/bundleIds/123456789/bundleIdCapabilities").
           to_return(status: 200, body: ConnectAPIStubbing::Provisioning.read_fixture_file('bundle_id_capabilities_app_groups.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
         stub_request(:patch, "https://api.appstoreconnect.apple.com/v1/bundleIdCapabilities/123456789_APP_GROUPS").
-          with(body: { "data" => { "type" => "bundleIdCapabilities", "id" => "123456789_APP_GROUPS", "attributes" => { "enabled" => true, "settings" => [] } } }).
+          with(body: { "data" => { "type" => "bundleIdCapabilities", "id" => "123456789_APP_GROUPS", "attributes" => { "settings" => [] } } }).
           to_return(status: 200, body: ConnectAPIStubbing::Provisioning.read_fixture_file('bundle_id_capability_create.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
 
         result = bundle_id.update_capability(Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS, enabled: true)

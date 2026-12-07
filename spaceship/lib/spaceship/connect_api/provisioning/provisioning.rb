@@ -91,13 +91,17 @@ module Spaceship
 
         # Modify a Capability Configuration — patches the bundleIdCapability resource
         # directly (attributes at the top level), not the bundleId it belongs to.
+        #
+        # `enabled` is accepted for API symmetry with the other capability methods, but
+        # the bundleIdCapabilities resource has no `enabled` attribute — only already-enabled
+        # capabilities are ever patched here (see BundleId#update_capability), so it's never
+        # sent on the wire; Apple rejects it with "unknown attribute" when it is.
         def patch_bundle_id_capability_configuration(bundle_id_capability_id:, enabled: false, settings: [])
           body = {
             data: {
               type: "bundleIdCapabilities",
               id: bundle_id_capability_id,
               attributes: {
-                enabled: enabled,
                 settings: settings
               }
             }

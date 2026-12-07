@@ -68,6 +68,10 @@ module Deliver
         return
       end
 
+      if options[:reset_ratings] && !options[:skip_metadata] && Spaceship::ConnectAPI.token
+        UI.user_error!("'reset_ratings' needs a username/password login session: the App Store Connect API has no endpoint to reset ratings.")
+      end
+
       availability = UploadAppAvailability.new.prepare(options)
       pricing = UploadPriceTier.new.prepare(options)
 
