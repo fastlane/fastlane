@@ -1,0 +1,95 @@
+# Requests spaceship sends that Apple's App Store Connect API spec does not define, accepted for now.
+# Each fails with an API key; most work with an Apple ID login. Tracked in #30801.
+# A new finding fails `rake asc_api_check`: fix the request, or add it here with a reason.
+
+# Reached from a tool with an API key: fixed or guarded by open pull requests
+- finding: unknown_key PATCH /v1/bundleIdCapabilities/{id} body.data.attributes.enabled
+  reason: produce enable_services; #30795 removes it
+- finding: unknown_path POST /v1/bulkBetaTesterAssignments
+  reason: pilot add; #30470 uses betaTesters with an API key, keeps this for Apple ID
+- finding: unknown_path GET /v1/apps/{id}/buildDeliveries
+  reason: pilot builds; #30798 moves to builds filtered on processingState
+- finding: unknown_path GET /v1/appStoreVersions/{id}/resetRatingsRequest
+  reason: deliver reset_ratings, Apple ID only; #30799 stops with an API key
+- finding: unknown_path POST /v1/resetRatingsRequests
+  reason: deliver reset_ratings, Apple ID only; #30799
+- finding: unknown_path DELETE /v1/resetRatingsRequests/{id}
+  reason: deliver reset_ratings, Apple ID only; #30799
+- finding: unknown_path GET /v1/capabilities
+  reason: produce available_services, Apple ID only; #30800 stops with an API key
+
+# Apple ID only by design: the tool always logs in with an Apple ID
+- finding: unknown_verb POST /v1/apps documented GET
+  reason: produce app creation
+- finding: unknown_path GET /v1/apps/{id}/dataUsages
+  reason: app privacy details actions
+- finding: unknown_path POST /v1/appDataUsages
+  reason: app privacy details actions
+- finding: unknown_path DELETE /v1/appDataUsages/{id}
+  reason: app privacy details actions
+- finding: unknown_path GET /v1/appDataUsageCategories
+  reason: app privacy details actions
+- finding: unknown_path GET /v1/appDataUsagePurposes
+  reason: app privacy details actions
+- finding: unknown_path GET /v1/apps/{id}/dataUsagePublishState
+  reason: app privacy details actions
+- finding: unknown_path PATCH /v1/appDataUsagesPublishState/{id}
+  reason: app privacy details actions
+
+# No tool caller; a documented replacement exists (#30801)
+- finding: unknown_value GET /v1/builds include=betaBuildMetrics
+  reason: get_builds default includes (#21104)
+- finding: unknown_key PATCH /v1/apps/{id} body.data.relationships
+  reason: App#update with prices or territories; appPriceSchedules, v2/appAvailabilities (#30635)
+- finding: unknown_key PATCH /v1/apps/{id} body.included
+  reason: App#update with prices or territories; appPriceSchedules, v2/appAvailabilities (#30635)
+- finding: unknown_path GET /v1/apps/{id}/availableTerritories
+  reason: v2/appAvailabilities/{id}/territoryAvailabilities (#29650)
+- finding: unknown_path GET /v1/appPrices
+  reason: appPriceSchedules
+- finding: unknown_path GET /v1/appPrices/{id}
+  reason: appPriceSchedules
+- finding: unknown_path POST /v1/appStoreVersionSubmissions
+  reason: reviewSubmissions
+- finding: deprecated_op GET /v1/appStoreVersions/{id}/appStoreVersionSubmission
+  reason: reviewSubmissions
+- finding: deprecated_op DELETE /v1/appStoreVersionSubmissions/{id}
+  reason: reviewSubmissions
+- finding: unknown_path GET /v1/betaBuildMetrics
+  reason: builds/{id}/metrics/betaBuildUsages
+- finding: unknown_path GET /v1/betaTesterMetrics
+  reason: betaTesters/{id}/metrics/betaTesterUsages
+- finding: unknown_path GET /v1/betaFeedbacks
+  reason: betaFeedbackScreenshotSubmissions, betaFeedbackCrashSubmissions
+- finding: unknown_path DELETE /v1/betaFeedbacks/{id}
+  reason: betaFeedbackScreenshotSubmissions, betaFeedbackCrashSubmissions
+- finding: unknown_path GET /v1/sandboxTesters
+  reason: v2/sandboxTesters
+
+# No tool caller, no documented replacement (#30801)
+- finding: unknown_path POST /v1/sandboxTesters
+  reason: sandbox tester create
+- finding: unknown_path DELETE /v1/sandboxTesters/{id}
+  reason: sandbox tester delete
+- finding: unknown_path GET /v1/apps/{id}/customAppUsers
+  reason: custom app users
+- finding: unknown_path POST /v1/customAppUsers
+  reason: custom app users
+- finding: unknown_path DELETE /v1/customAppUsers/{id}
+  reason: custom app users
+- finding: unknown_path GET /v1/apps/{id}/customAppOrganizations
+  reason: custom app organizations
+- finding: unknown_path POST /v1/customAppOrganizations
+  reason: custom app organizations
+- finding: unknown_path DELETE /v1/customAppOrganizations/{id}
+  reason: custom app organizations
+- finding: unknown_path GET /v1/resolutionCenterThreads
+  reason: resolution center
+- finding: unknown_path GET /v1/resolutionCenterThreads/{id}/resolutionCenterMessages
+  reason: resolution center
+- finding: unknown_path GET /v1/reviewRejections
+  reason: resolution center
+- finding: unknown_verb DELETE /v1/appInfos/{id} documented GET, PATCH
+  reason: app info delete
+- finding: unknown_verb DELETE /v1/betaAppReviewSubmissions/{id} documented GET
+  reason: beta app review submission delete
