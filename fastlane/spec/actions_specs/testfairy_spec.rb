@@ -150,6 +150,20 @@ describe Fastlane do
         end.not_to(raise_error)
       end
 
+      it "uploads the given apk when a bundle task also ran" do
+        allow(FastlaneCore::FastlaneFolder).to receive(:path).and_return(nil)
+        Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::GRADLE_AAB_OUTPUT_PATH] = './fastlane/spec/fixtures/fastfiles/Fastfile2'
+
+        result = Fastlane::FastFile.new.parse("lane :test do
+          testfairy({
+            apk: './fastlane/spec/fixtures/fastfiles/Fastfile1',
+            api_key: 'thisistest',
+          })
+        end").runner.execute(:test)
+
+        expect(result).to eq('./fastlane/spec/fixtures/fastfiles/Fastfile1')
+      end
+
       it "works with valid optional parameters" do
         allow(FastlaneCore::FastlaneFolder).to receive(:path).and_return(nil)
         expect do

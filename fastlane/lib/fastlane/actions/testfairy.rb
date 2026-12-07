@@ -196,8 +196,6 @@ module Fastlane
           FastlaneCore::ConfigItem.new(key: :aab,
                                        env_name: 'TESTFAIRY_AAB_PATH',
                                        description: 'Path to your AAB file for Android',
-                                       default_value: Actions.lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH],
-                                       default_value_dynamic: true,
                                        optional: true,
                                        conflicting_options: [:apk, :ipa],
                                        verify_block: proc do |value|
@@ -313,7 +311,12 @@ module Fastlane
             api_key: "...",
             apk: "../build/app/outputs/apk/qa/release/app-qa-release.apk",
             comment: "Build #{lane_context[SharedValues::BUILD_NUMBER]}",
-           )'
+           )',
+          'testfairy(
+            api_key: "...",
+            aab: lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH],
+            comment: "Build #{lane_context[SharedValues::BUILD_NUMBER]}",
+          )'
         ]
       end
 
