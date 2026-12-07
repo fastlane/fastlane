@@ -1,6 +1,14 @@
 describe Fastlane do
   describe Fastlane::FastFile do
-    describe "import_from_git" do
+    # These examples are one scenario written as several examples: the `before :all`
+    # builds a git repository, and individual examples append commits, tags and
+    # branches to it that later ones then assert on. They therefore have to run in
+    # the order they are written, and a random order makes them assert against a
+    # repository at the wrong revision. Pinned rather than rewritten: making each
+    # example build its own repository would be order independent but would add a
+    # git init, several commits and several tags per example to a group that
+    # already takes eleven seconds. See fastlane#30184.
+    describe "import_from_git", order: :defined do
       it "raises an exception when no path is given" do
         expect do
           Fastlane::FastFile.new.parse("lane :test do
@@ -223,6 +231,38 @@ describe Fastlane do
           end").runner.execute(:test)
         end
 
+        # Its own repository: the shared one's latest commit has no tag. See fastlane#21079.
+        ["1.0", "~> 1.0"].each do |requested_version|
+          it "checks out the files on the first run when #{requested_version} resolves to the latest commit" do
+            repository_path = Dir.mktmpdir("fl_spec_import_from_git_latest_tag")
+            cache_path = Dir.mktmpdir("fl_spec_import_from_git_latest_tag_cache")
+            Dir.chdir(repository_path) do
+              `git init`
+              `git config user.email "you@example.com"`
+              `git config user.name "Your Name"`
+              `mkdir fastlane`
+              File.write('fastlane/Fastfile', "lane :works_latest do\n  UI.important('Works from the latest tag')\nend\n")
+              `git add .`
+              `git commit --message "Version 1.0"`
+              `git tag "1.0" --message "Version 1.0"`
+            end
+
+            allow(UI).to receive(:message)
+            expect(UI).to receive(:important).with('Works from the latest tag')
+
+            Fastlane::FastFile.new.parse("lane :test do
+              import_from_git(url: '#{repository_path}', version: '#{requested_version}', cache_path: '#{cache_path}')
+
+              works_latest
+            end").runner.execute(:test)
+
+            clone_path = File.join(cache_path, File.basename(repository_path))
+            expect(Dir.children(clone_path).sort).to eq([".git", "fastlane"])
+          ensure
+            FileUtils.rm_rf([repository_path, cache_path].compact)
+          end
+        end
+
         # Meaning, `git fetch` and `git rebase` are performed when caching is eligible
         # and the version isn't specified.
         it "works with updated branch" do
@@ -288,6 +328,54 @@ describe Fastlane do
           expect(Fastlane::Actions).not_to have_received(:sh).with(/git checkout/)
         end
 
+        it "doesn't superfluously execute checkout when the version is a requirement" do
+          allow(UI).to receive(:message)
+          expect(UI).to receive(:important).with('Works until v6')
+          allow(Fastlane::Actions).to receive(:sh).and_call_original
+
+          # Resolves to tag 6, which the clone is already at
+          Fastlane::FastFile.new.parse("lane :test do
+            import_from_git(url: '#{source_directory_path}', version: '~> 6', cache_path: '#{cache_directory_path}')
+
+            works
+          end").runner.execute(:test)
+
+          expect(Fastlane::Actions).not_to have_received(:sh).with(/git checkout/)
+        end
+
+        it "updates a branch whose name contains shell characters" do
+          branch = "version-7(beta)"
+          Dir.chdir(source_directory_path) do
+            `git checkout -b #{branch.shellescape} 2>&1`
+          end
+          # Fetches the new branch into the cache.
+          Fastlane::FastFile.new.parse("lane :test do
+            import_from_git(url: '#{source_directory_path}', branch: '#{branch}', cache_path: '#{cache_directory_path}')
+          end").runner.execute(:test)
+
+          Dir.chdir(source_directory_path) do
+            File.write('fastlane/Fastfile', <<-FASTFILE)
+              lane :works do
+                UI.important('Works until v7')
+              end
+            FASTFILE
+            `git add .`
+            `git commit --message "Version 7"`
+            `git tag "7" --message "Version 7"`
+            `git checkout "master" 2>&1`
+          end
+
+          allow(UI).to receive(:message)
+          expect(UI).to receive(:important).with('Works until v7')
+
+          # Tag 7 is not in the cache yet, so the branch is checked out and pulled first.
+          Fastlane::FastFile.new.parse("lane :test do
+            import_from_git(url: '#{source_directory_path}', branch: '#{branch}', version: '7', cache_path: '#{cache_directory_path}')
+
+            works
+          end").runner.execute(:test)
+        end
+
       end
 
       describe "without caching" do
@@ -326,6 +414,24 @@ describe Fastlane do
         Fastlane::FastFile.new.parse("lane :test do
           import_from_git(url: '#{source_directory_path}', git_extra_headers: ['#{first_header}', '#{second_header}'])
         end").runner.execute(:test)
+      end
+
+      it "keeps HTTP headers out of the printed git command" do
+        header = 'Authorization: Basic EXAMPLE_TOKEN_123'
+        printed = StringIO.new
+        logger = Logger.new(printed)
+        logger.formatter = FastlaneCore::Shell.new.log.formatter
+        allow(FastlaneCore::UI.ui_object).to receive(:log).and_return(logger)
+
+        allow(Fastlane::Actions).to receive(:sh).and_call_original
+        expect(Fastlane::Actions).to receive(:sh).with(any_args, '--config', "http.extraHeader=#{header}").and_call_original
+
+        Fastlane::FastFile.new.parse("lane :test do
+          import_from_git(url: '#{source_directory_path}', git_extra_headers: ['#{header}'])
+        end").runner.execute(:test)
+
+        expect(printed.string).to include("git clone")
+        expect(printed.string).not_to include("EXAMPLE_TOKEN_123")
       end
 
       after :all do

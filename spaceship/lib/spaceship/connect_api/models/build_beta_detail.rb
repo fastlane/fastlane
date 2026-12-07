@@ -32,6 +32,7 @@ module Spaceship
         IN_BETA_REVIEW = "IN_BETA_REVIEW"
         BETA_REJECTED = "BETA_REJECTED"
         BETA_APPROVED = "BETA_APPROVED"
+        NOT_APPLICABLE = "NOT_APPLICABLE"
       end
 
       attr_mapping({
