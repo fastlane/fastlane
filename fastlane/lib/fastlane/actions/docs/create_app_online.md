@@ -379,13 +379,7 @@ lane :release do
 end
 ```
 
-To use the newly generated app in _deliver_, you need to add this line to your `Deliverfile`:
-
-```ruby-skip-tests
-apple_id(ENV['PRODUCE_APPLE_ID'])
-```
-
-This will tell _deliver_, which `App ID` to use, since the app is not yet available in the App Store.
+_deliver_ finds the newly created app by its bundle identifier (`app_identifier`), so no extra configuration is needed, even though the app is not yet available in the App Store.
 
 You'll still have to fill out the remaining information (like screenshots, app description and pricing). You can use [_deliver_](https://docs.fastlane.tools/actions/deliver/) to upload your app metadata using a CLI
 
