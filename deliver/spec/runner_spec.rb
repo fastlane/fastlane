@@ -97,6 +97,37 @@ describe Deliver::Runner do
       expect { runner.run }.not_to raise_error
     end
 
+    context 'with reset_ratings' do
+      before do
+        options[:reset_ratings] = true
+        allow(runner).to receive(:verify_version)
+        allow(runner).to receive(:upload_binary)
+        allow(runner).to receive(:precheck_app).and_return(true)
+      end
+
+      it 'stops before any upload with an App Store Connect API key' do
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(double('token'))
+        expect(runner).not_to receive(:upload_metadata)
+
+        expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, %r{reset_ratings' needs a username/password login session})
+      end
+
+      it 'goes on with an API key when metadata is skipped, as ratings are not reset then' do
+        options[:skip_metadata] = true
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(double('token'))
+        expect(runner).to receive(:upload_metadata)
+
+        expect { runner.run }.not_to raise_error
+      end
+
+      it 'goes on with an Apple ID login' do
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+        expect(runner).to receive(:upload_metadata)
+
+        expect { runner.run }.not_to raise_error
+      end
+    end
+
     it 'keeps verify_only limited to binary validation' do
       options.merge!(verify_only: true, edit_live: true, creative_assets: [{ locale: 'en-US' }])
       expect(runner).to receive(:verify_binary)
