@@ -30,7 +30,8 @@ module Fastlane
       end
 
       def self.service_object
-        service_object = Object.new
+        # An anonymous class: accessors on Object would make every object respond to e.g. `fonts`
+        service_object = Class.new.new
         service_object.class.module_eval { attr_accessor :__hash__ }
         service_object.__hash__ = {}
         Produce::DeveloperCenter::ALLOWED_SERVICES.keys.each do |service|
@@ -54,6 +55,8 @@ module Fastlane
           custom_network_protocol: 'custom_network_protocol',
           data_protection: 'data_protection',
           extended_virtual_address_space: 'extended_virtual_address_space',
+          increased_memory_limit: 'increased_memory_limit',
+          increased_memory_limit_debugging: 'increased_memory_limit_debugging',
           family_controls: 'family_controls',
           file_provider_testing_mode: 'file_provider_testing_mode',
           fonts: 'fonts',

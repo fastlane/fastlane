@@ -100,6 +100,12 @@ settings: settings = [{ key: Spaceship::ConnectAPI::BundleIdCapability::Settings
           client.patch_bundle_id_capability(bundle_id_id: "ABCD1234", seed_id: "SEEDID", enabled: false, capability_type: Spaceship::ConnectAPI::BundleIdCapability::Type::ICLOUD)
         end
       end
+
+      context 'patch_bundle_id_capability_configuration' do
+        it 'should make a request to update the capability directly, not the bundle ID' do
+          client.patch_bundle_id_capability_configuration(bundle_id_capability_id: "123456789_APP_GROUPS", enabled: true, settings: [])
+        end
+      end
     end
 
     describe "certificates" do
@@ -135,6 +141,25 @@ settings: settings = [{ key: Spaceship::ConnectAPI::BundleIdCapability::Settings
           req_mock = test_request_body(path, params)
           expect(client).to receive(:request).with(:post).and_yield(req_mock)
           client.get_devices
+        end
+      end
+
+      context 'patch_device' do
+        let(:path) { "v1/devices/ABCD1234" }
+
+        it 'sends the team with an Apple ID session' do
+          allow(client).to receive(:web_session?).and_return(true)
+          body = { data: { attributes: { name: nil, status: "DISABLED", teamId: "XXXXXXXXXX" }, id: "ABCD1234", type: "devices" } }
+          expect(client).to receive(:patch).with(path, body)
+          client.patch_device(id: "ABCD1234", status: "DISABLED")
+        end
+
+        it 'does not look up the team with an API key' do
+          allow(client).to receive(:web_session?).and_return(false)
+          expect(client).not_to receive(:team_id)
+          body = { data: { attributes: { name: nil, status: "DISABLED" }, id: "ABCD1234", type: "devices" } }
+          expect(client).to receive(:patch).with(path, body)
+          client.patch_device(id: "ABCD1234", status: "DISABLED")
         end
       end
     end

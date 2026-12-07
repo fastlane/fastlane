@@ -1,3 +1,4 @@
+require 'time'
 require_relative '../model'
 require_relative './build'
 
@@ -176,6 +177,19 @@ module Spaceship
       # App Pricing
       #
 
+      def get_app_price_points(client: nil, filter: {}, includes: "territory", limit: 200, sort: nil)
+        client ||= Spaceship::ConnectAPI
+        resps = client.get_app_price_points(app_id: id, filter: filter, includes: includes, limit: limit, sort: sort).all_pages
+        return resps.flat_map(&:to_models)
+      end
+
+      def fetch_app_price_schedule(client: nil, includes: "baseTerritory")
+        client ||= Spaceship::ConnectAPI
+        response = client.get_app_price_schedule(app_id: id, includes: includes)
+        return nil if response.body && response.body.key?("data") && response.body["data"].nil?
+        return response.to_models.first
+      end
+
       def fetch_app_prices(client: nil, filter: {}, includes: "priceTier", limit: nil, sort: nil)
         client ||= Spaceship::ConnectAPI
         resp = client.get_app_prices(app_id: id, filter: filter, includes: includes, limit: limit, sort: sort)
@@ -240,8 +254,7 @@ module Spaceship
 
         # Get the latest version
         return get_app_store_versions(client: client, filter: filter, includes: includes)
-               .sort_by { |v| Date.parse(v.created_date) }
-               .last
+               .max_by { |v| Time.parse(v.created_date) }
       end
 
       def get_live_app_store_version(client: nil, platform: nil, includes: Spaceship::ConnectAPI::AppStoreVersion::ESSENTIAL_INCLUDES)
@@ -442,6 +455,10 @@ module Spaceship
       end
 
       def get_in_progress_review_submission(client: nil, platform:, includes: nil)
+        return get_in_progress_review_submissions(client: client, platform: platform, includes: includes).first
+      end
+
+      def get_in_progress_review_submissions(client: nil, platform:, includes: nil)
         client ||= Spaceship::ConnectAPI
         filter = {
           state: [
@@ -452,7 +469,7 @@ module Spaceship
           platform: platform
         }
 
-        return get_review_submissions(client: client, filter: filter, includes: includes).first
+        return get_review_submissions(client: client, filter: filter, includes: includes)
       end
 
       # appStoreVersionForReview,items

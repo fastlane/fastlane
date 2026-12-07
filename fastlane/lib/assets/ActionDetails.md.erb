@@ -27,7 +27,7 @@ Returns | <%= action.return_value.gsub("\n", "<br>") %>
 
 <% if (action.example_code || []).count > 0 %>
 
-## <%= action.example_code.count %> Example<%= (action.example_code.count > 1) ? "s" : "" %>
+## Example<%= (action.example_code.count > 1) ? "s" : "" %> {#examples}
 <% action.example_code.each do |current_sample| %>
 ```ruby
 <%= current_sample.gsub("          ", "") %>
@@ -35,16 +35,20 @@ Returns | <%= action.return_value.gsub("\n", "<br>") %>
 <% end %><%# End of action.example_code... %>
 <% end %><%# End of if %>
 
-<% if action.available_options && action.available_options.first.kind_of?(FastlaneCore::ConfigItem) %>
+<% if action.available_options && (action.available_options.first.kind_of?(FastlaneCore::ConfigItem) || action.available_options.first.kind_of?(Array)) %>
 
 ## Parameters
 
-Key | Description | Default
-----|-------------|--------
+Key | Description | Env Var(s) | Default
+----|-------------|------------|--------
 <%- (action.available_options || []).each do |config_item| -%>
+  <%- if config_item.kind_of?(Array) # Older actions list their options as [key, description] -%>
+  `<%= config_item[0] %>` | <%= config_item[1].gsub(/(?<!\\)\|/, "\\|") %> |  |
+    <%- next -%>
+  <%- end -%>
   <%- next unless config_item.kind_of?(FastlaneCore::ConfigItem) -%>
   <%- next if config_item.description.to_s.length == 0 -%>
-  `<%= config_item.key %>` | <%= config_item.description.gsub(/(?<!\\)\|/, "\\|") %> | <%= config_item.doc_default_value %>
+  `<%= config_item.key %>` | <%= config_item.description.gsub(/(?<!\\)\|/, "\\|") %> | <%= config_item.env_names.map { |name| name.gsub("_", "_<wbr>") }.join(",<br>") %> | <%= config_item.doc_default_value %>
 <%- end %>
 <em id="parameters-legend-dynamic">* = default value is dependent on the user's system</em>
 <% end %><%# End of action.available_options... %>

@@ -83,6 +83,38 @@ describe Fastlane do
             described_class.run(force: true, keychain_name: "example_keychain_name")
           end
         end
+
+        describe "set_default_keychain option" do
+          before do
+            allow(FastlaneCore::Helper).to receive(:mac?).and_return(true)
+          end
+
+          it "makes the temporary keychain the system default" do
+            expect(Fastlane::Actions::CreateKeychainAction).to receive(:run).with(hash_including(default_keychain: true))
+
+            Fastlane::FastFile.new.parse("lane :test do
+              setup_ci
+            end").runner.execute(:test)
+          end
+
+          it "keeps the existing default keychain when the option is false" do
+            expect(Fastlane::Actions::CreateKeychainAction).to receive(:run).with(hash_including(default_keychain: false))
+
+            Fastlane::FastFile.new.parse("lane :test do
+              setup_ci(set_default_keychain: false)
+            end").runner.execute(:test)
+          end
+
+          it "keeps the existing default keychain when disabled via ENV" do
+            stub_const("ENV", { "CI" => "anything", "FL_SETUP_CI_SET_DEFAULT_KEYCHAIN" => "false" })
+
+            expect(Fastlane::Actions::CreateKeychainAction).to receive(:run).with(hash_including(default_keychain: false))
+
+            Fastlane::FastFile.new.parse("lane :test do
+              setup_ci
+            end").runner.execute(:test)
+          end
+        end
       end
     end
 
@@ -219,6 +251,23 @@ describe Fastlane do
       it "sets the FL_BUILDLOG_PATH" do
         described_class.setup_output_paths
         expect(ENV["FL_BUILDLOG_PATH"]).to eql("/dev/null/buildlogs")
+      end
+
+      it "sets the SCAN_INCLUDE_SIMULATOR_LOGS" do
+        described_class.setup_output_paths
+        expect(ENV["SCAN_INCLUDE_SIMULATOR_LOGS"]).to eql("true")
+      end
+
+      it "keeps a SCAN_INCLUDE_SIMULATOR_LOGS that is already set" do
+        stub_const("ENV", { "FL_OUTPUT_DIR" => "/dev/null", "SCAN_INCLUDE_SIMULATOR_LOGS" => "on-failure" })
+        described_class.setup_output_paths
+        expect(ENV["SCAN_INCLUDE_SIMULATOR_LOGS"]).to eql("on-failure")
+      end
+
+      it "replaces a blank SCAN_INCLUDE_SIMULATOR_LOGS, which scan would reject" do
+        stub_const("ENV", { "FL_OUTPUT_DIR" => "/dev/null", "SCAN_INCLUDE_SIMULATOR_LOGS" => " " })
+        described_class.setup_output_paths
+        expect(ENV["SCAN_INCLUDE_SIMULATOR_LOGS"]).to eql("true")
       end
     end
   end

@@ -10,6 +10,7 @@ module Screengrab
       screens_path = Screengrab.config[:output_directory]
 
       @data = {}
+      @framed_paths = {}
 
       Dir[File.join(screens_path, "*")].each do |language_folder|
         language = File.basename(language_folder)
@@ -18,6 +19,7 @@ module Screengrab
           @data[language] ||= {}
           @data[language][device_type_folder] ||= []
           resulting_path = File.join('.', language, 'images', device_type_folder, File.basename(screenshot))
+          @framed_paths[resulting_path] = framed_path(resulting_path) if File.exist?(framed_path(screenshot))
           @data[language][device_type_folder] << resulting_path
         end
       end
@@ -30,7 +32,12 @@ module Screengrab
 
       export_path = File.expand_path(export_path)
       UI.success("Successfully created HTML file with an overview of all the screenshots: '#{export_path}'")
-      system("open '#{export_path}'") unless Screengrab.config[:skip_open_summary]
+      system("open", export_path) unless Screengrab.config[:skip_open_summary]
+    end
+
+    # frameit writes the framed screenshot next to the original
+    def framed_path(path)
+      path.sub(/\.png\z/, '_framed.png')
     end
   end
 end

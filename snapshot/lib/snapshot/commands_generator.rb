@@ -38,7 +38,7 @@ module Snapshot
         c.action do |args, options|
           load_config(options)
 
-          Snapshot::DependencyChecker.check_simulators
+          Snapshot::DependencyChecker.check_simulators unless Snapshot.config[:report_only]
           Snapshot::Runner.new.work
         end
       end

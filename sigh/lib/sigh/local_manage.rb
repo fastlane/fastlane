@@ -103,8 +103,12 @@ module Sigh
       now = DateTime.now
 
       profiles = load_profiles.select { |profile| (expired && profile["ExpirationDate"] < now) || (!pattern.nil? && profile["Name"] =~ pattern) }
+      if profiles.empty?
+        UI.important("No provisioning profiles that are either expired or match your pattern found")
+        return
+      end
 
-      UI.message("The following provisioning profiles are either expired or matches your pattern:")
+      UI.message("The following provisioning profiles are either expired or match your pattern:")
       profiles.each do |profile|
         UI.message(profile["Name"].red)
       end
@@ -134,7 +138,7 @@ module Sigh
 
       profiles = []
       profile_paths.each do |profile_path|
-        profile = Plist.parse_xml(`security cms -D -i '#{profile_path}' 2> /dev/null`) # /dev/null: https://github.com/fastlane/fastlane/issues/6387
+        profile = FastlaneCore::ProvisioningProfile.parse(profile_path)
         profile['Path'] = profile_path
         profiles << profile
       end

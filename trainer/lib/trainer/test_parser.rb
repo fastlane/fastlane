@@ -101,8 +101,14 @@ module Trainer
       UI.user_error!("File not found at path '#{path}'") unless File.exist?(path)
 
       if File.directory?(path) && path.end_with?(".xcresult")
-        parser = XCResult::Helper.supports_xcresulttool_version_23? && !config[:force_legacy_xcresulttool] ? XCResult::Parser : LegacyXCResult::Parser
-        self.data = parser.parse_xcresult(path: path, output_remove_retry_attempts: config[:output_remove_retry_attempts])
+        if XCResult::Helper.supports_xcresulttool_version_23? && !config[:force_legacy_xcresulttool]
+          self.data = XCResult::Parser.parse_xcresult(path: path,
+                                                      output_remove_retry_attempts: config[:output_remove_retry_attempts],
+                                                      flatten_nested_testsuites: config[:flatten_nested_testsuites])
+        else
+          # The legacy parser's JUnit output has no nested <testsuite> to flatten
+          self.data = LegacyXCResult::Parser.parse_xcresult(path: path, output_remove_retry_attempts: config[:output_remove_retry_attempts])
+        end
       else
         file_content = File.read(path)
         raw_json = Plist.parse_xml(file_content)

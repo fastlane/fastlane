@@ -20,6 +20,7 @@ module Snapshot
 
       @data_by_language = {}
       @data_by_screen = {}
+      @framed_paths = {}
 
       Dir[File.join(screens_path, "*")].each do |language_folder|
         language = File.basename(language_folder)
@@ -37,6 +38,7 @@ module Snapshot
             @data_by_screen[screen_name][output_name] ||= {}
 
             resulting_path = File.join('.', language, file_name)
+            @framed_paths[resulting_path] = framed_path(resulting_path) if File.exist?(framed_path(screenshot))
             @data_by_language[language][output_name] << resulting_path
             @data_by_screen[screen_name][output_name][language] = resulting_path
             break # to not include iPhone 6 and 6 Plus (name is contained in the other name)
@@ -51,39 +53,20 @@ module Snapshot
 
       export_path = File.expand_path(export_path)
       UI.success("Successfully created HTML file with an overview of all the screenshots: '#{export_path}'")
-      system("open '#{export_path}'") unless Snapshot.config[:skip_open_summary]
+      system("open", export_path) unless Snapshot.config[:skip_open_summary]
     end
 
-    def xcode_8_and_below_device_name_mappings
-      # The order IS important, since those names are used to check for include?
-      # and the iPhone 6 is included in the iPhone 6 Plus
-      {
-        'AppleTV1080p' => 'Apple TV',
-        'iPhone7Plus' => "iPhone7Plus (5.5-Inch)",
-        'iPhone7' => "iPhone7 (4.7-Inch)",
-        'iPhone6sPlus' => "iPhone6sPlus (5.5-Inch)",
-        'iPhone6Plus' => "iPhone6Plus (5.5-Inch)",
-        'iPhone6s' => "iPhone6s (4.7-Inch)",
-        'iPhone6' => "iPhone6 (4.7-Inch)",
-        'iPhone5' => "iPhone5 (4-Inch)",
-        'iPhone4' => "iPhone4 (3.5-Inch)",
-        'iPhoneSE' => "iPhone SE",
-        'iPad2' => "iPad2",
-        'iPadAir2' => 'iPad Air 2',
-        'iPadPro(12.9-inch)' => 'iPad Air Pro (12.9-inch)',
-        'iPadPro(9.7-inch)' => 'iPad Air Pro (9.7-inch)',
-        'iPadPro(9.7inch)' => "iPad Pro (9.7-inch)",
-        'iPadPro(12.9inch)' => "iPad Pro (12.9-inch)",
-        'iPadPro' => "iPad Pro",
-        'iPad' => "iPad",
-        'Mac' => "Mac"
-      }
+    # frameit writes the framed screenshot next to the original
+    def framed_path(path)
+      path.sub(/\.png\z/, '_framed.png')
     end
 
     def xcode_9_and_above_device_name_mappings
       {
         # snapshot in Xcode 9 saves screenshots with the SIMULATOR_DEVICE_NAME
         # which includes spaces
+        'iPhone 18 Pro Max' => "iPhone 18 Pro Max",
+        'iPhone 18 Pro' => "iPhone 18 Pro",
         'iPhone 17 Pro Max' => "iPhone 17 Pro Max",
         'iPhone 17 Pro' => "iPhone 17 Pro",
         'iPhone 17' => "iPhone 17",
@@ -192,11 +175,7 @@ module Snapshot
     end
 
     def available_devices
-      if Helper.xcode_at_least?("9.0")
-        return xcode_9_and_above_device_name_mappings
-      else
-        return xcode_8_and_below_device_name_mappings
-      end
+      return xcode_9_and_above_device_name_mappings
     end
   end
 end

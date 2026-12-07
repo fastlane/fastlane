@@ -44,13 +44,16 @@ module Fastlane
         begin
           Actions.sh(command)
         rescue
-          handle_swiftlint_error(params[:ignore_exit_status], $?.exitstatus)
+          # $? is the status of the last subprocess this thread ran, not
+          # necessarily this one: nil when the command never launched, and stale
+          # when something else ran in between. Only report it when it is there.
+          handle_swiftlint_error(params[:ignore_exit_status], $?&.exitstatus)
           raise if params[:raise_if_swiftlint_error]
         end
       end
 
       def self.optional_flags(params)
-        command = ""
+        command = +""
         command << supported_option_switch(params, :strict, "0.9.2", true)
         command << " --config #{params[:config_file].shellescape}" if params[:config_file]
         command << " --reporter #{params[:reporter]}" if params[:reporter]
@@ -73,7 +76,10 @@ module Fastlane
       # Get current SwiftLint version
       def self.swiftlint_version(executable: nil)
         binary = executable || 'swiftlint'
-        Gem::Version.new(`#{binary} version`.chomp)
+        version = Actions.sh("#{binary} version", log: false, separate_stderr: true, error_callback: lambda { |error|
+          UI.user_error!("`#{binary} version` failed: #{error.strip}")
+        })
+        Gem::Version.new(version.chomp)
       end
 
       def self.supported_no_cache_option(params)
@@ -248,10 +254,10 @@ module Fastlane
         end
 
         UI.important("")
-        UI.important("SwiftLint finished with exit code #{exit_status}, #{failure_suffix}")
+        UI.important("SwiftLint finished with exit code #{exit_status || 'unknown'}, #{failure_suffix}")
         UI.important(secondary_message)
         UI.important("")
-        UI.user_error!("SwiftLint finished with errors (exit code: #{exit_status})") unless ignore_exit_status
+        UI.user_error!("SwiftLint finished with errors (exit code: #{exit_status || 'unknown'})") unless ignore_exit_status
       end
     end
   end
