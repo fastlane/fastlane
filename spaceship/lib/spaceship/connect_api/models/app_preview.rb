@@ -37,6 +37,10 @@ module Spaceship
         return "appPreviews"
       end
 
+      def upload_complete?
+        (asset_delivery_state || {})["state"] == "UPLOAD_COMPLETE"
+      end
+
       def complete?
         (asset_delivery_state || {})["state"] == "COMPLETE"
       end
@@ -93,7 +97,7 @@ module Spaceship
           puts("Failed to patch app preview. Update may have gone through so verifying") if Spaceship::Globals.verbose?
 
           preview = Spaceship::ConnectAPI::AppPreview.get(client: client, app_preview_id: preview.id)
-          raise error unless preview.complete?
+          raise error unless preview.upload_complete? || preview.complete?
         end
 
         # Poll for video processing completion to set still frame time
