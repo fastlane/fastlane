@@ -20,6 +20,10 @@ module Screengrab
     def run
       return ReportsGenerator.new.generate if @config[:report_only]
 
+      # PrintTable fills default values into the configuration, so capture the explicit
+      # device_type state before printing the summary.
+      device_type_specified = device_type_specified?
+
       # Standardize the locales
       FastlaneCore::PrintTable.print_values(config: @config, hide_keys: [], title: "Summary for screengrab #{Fastlane::VERSION}")
 
@@ -48,10 +52,10 @@ module Screengrab
         UI.important('Consider using the :use_tests_in_classes or :use_tests_in_packages option, and organize your tests accordingly.')
       end
 
-      device_type_dir_name = "#{@config[:device_type]}Screenshots"
-      clear_local_previous_screenshots(device_type_dir_name)
-
       device_serial = select_device
+      device_type = resolve_device_type(device_serial, device_type_specified)
+      device_type_dir_name = "#{device_type}Screenshots"
+      clear_local_previous_screenshots(device_type_dir_name)
 
       device_screenshots_paths = [
         determine_external_screenshots_path(device_serial, @config[:app_package_name], @config[:locales]),
@@ -97,6 +101,69 @@ module Screengrab
       end
 
       devices.first.serial
+    end
+
+    def resolve_device_type(device_serial, device_type_specified = device_type_specified?)
+      device_type = @config[:device_type]
+      device_type = infer_device_type(device_serial) || device_type unless device_type_specified
+      UI.message("Using device type: #{device_type}")
+      device_type
+    end
+
+    def device_type_specified?
+      return @config.specified?(:device_type) if @config.respond_to?(:specified?)
+
+      @config.key?(:device_type)
+    end
+
+    def infer_device_type(device_serial)
+      size_output = run_adb_command("-s #{device_serial.shellescape} shell wm size",
+                                    print_all: false,
+                                    print_command: true,
+                                    raise_errors: false)
+      density_output = run_adb_command("-s #{device_serial.shellescape} shell wm density",
+                                       print_all: false,
+                                       print_command: true,
+                                       raise_errors: false)
+
+      size = parse_display_size(size_output)
+      density = parse_display_density(density_output)
+      return unless size && density
+
+      smallest_width_dp = size.min * 160.0 / density
+      return 'tenInch' if smallest_width_dp >= 720
+      return 'sevenInch' if smallest_width_dp >= 600
+
+      'phone'
+    end
+
+    def parse_display_size(output)
+      line = effective_display_metric_line(output, 'size')
+      return unless line
+
+      match = line.match(/\A(?:Physical|Override) size: (\d+)x(\d+)\z/)
+      return unless match
+
+      width = match[1].to_i
+      height = match[2].to_i
+      [width, height] if width.positive? && height.positive?
+    end
+
+    def parse_display_density(output)
+      line = effective_display_metric_line(output, 'density')
+      return unless line
+
+      match = line.match(/\A(?:Physical|Override) density: (\d+)\z/)
+      return unless match
+
+      density = match[1].to_i
+      density if density.positive?
+    end
+
+    def effective_display_metric_line(output, metric)
+      lines = output.lines.map(&:strip)
+      lines.find { |line| line.start_with?("Override #{metric}:") } ||
+        lines.find { |line| line.start_with?("Physical #{metric}:") }
     end
 
     def select_app_apk(discovered_apk_paths)

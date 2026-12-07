@@ -125,7 +125,7 @@ module Screengrab
                                      short_option: "-s"),
         FastlaneCore::ConfigItem.new(key: :device_type,
                                      env_name: 'SCREENGRAB_DEVICE_TYPE',
-                                     description: "Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear)",
+                                     description: "Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear); inferred from the device when not explicitly set",
                                      short_option: "-d",
                                      default_value: "phone",
                                      verify_block: proc do |value|
