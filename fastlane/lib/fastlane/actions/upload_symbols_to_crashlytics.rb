@@ -124,7 +124,7 @@ module Fastlane
       def self.find_binary_path(params)
         params[:binary_path] ||= (Dir["/Applications/Fabric.app/**/upload-symbols"] + Dir["./Pods/Fabric/upload-symbols"] + Dir["./scripts/upload-symbols"] + Dir["./Pods/FirebaseCrashlytics/upload-symbols"]).last
         params[:binary_path] ||= find_spm_binary_paths(params).last
-        UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols, ./Pods/**/upload-symbols or in this project's Swift Package Manager checkouts in derived data. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
+        UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols, ./Pods/**/upload-symbols, ./scripts/upload-symbols or in this project's Swift Package Manager checkouts in derived data. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
 
         params[:binary_path] = File.expand_path(params[:binary_path])
       end
