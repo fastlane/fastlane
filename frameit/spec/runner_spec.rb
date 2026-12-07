@@ -125,8 +125,8 @@ describe Frameit::Runner do
 
     it "lists verbose unsupported screen size paths in path order" do
       unsupported_sizes = Queue.new
-      unsupported_sizes << "Unsupported screen size [1, 1] for path 'fastlane/metadata/en-US/zeta.png'"
-      unsupported_sizes << "Unsupported screen size [2, 2] for path 'fastlane/metadata/en-US/alpha.png'"
+      unsupported_sizes << ["fastlane/metadata/en-US/zeta.png", "Unsupported screen size [1, 1] for path 'fastlane/metadata/en-US/zeta.png'"]
+      unsupported_sizes << ["fastlane/metadata/en-US/alpha.png", "Unsupported screen size [2, 2] for path 'fastlane/metadata/en-US/alpha.png'"]
 
       allow_any_instance_of(Frameit::FrameDownloader).to receive(:frames_exist?).and_return(true)
       allow(FastlaneCore::Globals).to receive(:verbose?).and_return(true)
