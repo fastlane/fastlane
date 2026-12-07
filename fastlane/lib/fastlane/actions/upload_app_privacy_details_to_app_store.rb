@@ -178,7 +178,7 @@ module Fastlane
           purposes = usage_config["purposes"] || []
           data_protections = usage_config["data_protections"] || []
           # If we don't skip it, an error would be raised, e.g. "A data usage with category ADVERTISING_DATA, purpose THIRD_PARTY_ADVERTISING and data protection DATA_NOT_LINKED_TO_YOU already exists." because we skipped the setting deletion previously
-          next if skipped_advertising_data_deletion
+          next if skipped_advertising_data_deletion && category == Spaceship::ConnectAPI::AppDataUsageCategory::ID::ADVERTISING_DATA
 
           # There will not be any purposes if "not collecting data"
           # However, an AppDataUsage still needs to be created for not collecting data
