@@ -90,8 +90,16 @@ class ConnectAPIStubbing
       end
 
       def stub_patch_bundle_id_capability_configuration
+        # Checked against Apple's own published schema, not just against this stub - see
+        # asc_contract_helper.rb. This stub previously expected `"enabled" => true`, which Apple's
+        # bundleIdCapabilities resource has no such attribute for; every real call failed while this
+        # stub (and the specs relying on it) stayed green.
+        attributes = { "settings" => [] }
+        raise "stub_patch_bundle_id_capability_configuration's body no longer matches Apple's BundleIdCapabilityUpdateRequest schema - see asc_contract_helper.rb" \
+          unless (attributes.keys - ASCContractHelper.allowed_attribute_keys("BundleIdCapabilityUpdateRequest")).empty?
+
         stub_request(:patch, "https://developer.apple.com/services-account/v1/bundleIdCapabilities/123456789_APP_GROUPS").
-          with(body: { "data" => { "type" => "bundleIdCapabilities", "id" => "123456789_APP_GROUPS", "attributes" => { "enabled" => true, "settings" => [] } } }).
+          with(body: { "data" => { "type" => "bundleIdCapabilities", "id" => "123456789_APP_GROUPS", "attributes" => attributes } }).
           to_return(status: 200, body: read_fixture_file('bundle_id_capability_create.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
       end
 
