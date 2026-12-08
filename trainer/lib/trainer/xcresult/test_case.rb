@@ -267,12 +267,22 @@ module Trainer
       # - <failure> elements with messages for failed tests.
       #   The failure location (`path/to/File.swift:42`) is added as the text of the <failure> element.
       #   It comes from xcresulttool's source location, or else from a `File.swift:42: ` prefix of the message.
+      # - `file` and `line` attributes on the <testcase>, from the first failure with a location,
+      #   which reporters such as action-junit-report read
       # - <skipped> element for skipped tests
       # - No elements added for passed tests
       def add_xml_result_elements(testcase, test_obj)
         if test_obj.failed?
-          (test_obj.failure_messages&.any? ? test_obj.failure_messages : [nil]).each_with_index do |msg, index|
-            location = test_obj.failure_locations&.[](index) || failure_location(msg)
+          messages = test_obj.failure_messages&.any? ? test_obj.failure_messages : [nil]
+          locations = messages.each_with_index.map { |msg, index| test_obj.failure_locations&.[](index) || failure_location(msg) }
+
+          first_location = locations.compact.first
+          if first_location
+            file, _, line = first_location.rpartition(':')
+            testcase.add_attributes('file' => file, 'line' => line)
+          end
+
+          messages.zip(locations).each do |msg, location|
             failure = Helper.create_xml_element('failure', message: msg)
             failure.add_text(location) if location
             testcase.add_element(failure)

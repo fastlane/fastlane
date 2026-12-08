@@ -647,6 +647,8 @@ describe Trainer do
 
         expect(failure.attributes['message']).to eq('XCTAssertFalse failed - False should be false')
         expect(failure.text).to eq('trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift:53')
+        expect(failure.parent.attributes['file']).to eq('trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift')
+        expect(failure.parent.attributes['line']).to eq('53')
       end
 
       it 'keeps the absolute path of a failure outside the working directory' do

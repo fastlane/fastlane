@@ -53,7 +53,7 @@ describe Trainer::XCResult::TestCase do
   end
 
   describe '#to_xml_nodes' do
-    def failure_nodes(failure_messages)
+    def testcase_node(failure_messages)
       test_case = described_class.new(
         name: 'testExample()',
         identifier: 'TestTests/testExample()',
@@ -62,7 +62,11 @@ describe Trainer::XCResult::TestCase do
         classname: 'TestTests',
         failure_messages: failure_messages
       )
-      test_case.to_xml_nodes.first.get_elements('failure')
+      test_case.to_xml_nodes.first
+    end
+
+    def failure_nodes(failure_messages)
+      testcase_node(failure_messages).get_elements('failure')
     end
 
     it 'adds the file and line from the failure message as the failure text' do
@@ -70,6 +74,13 @@ describe Trainer::XCResult::TestCase do
 
       expect(failure.attributes['message']).to eq('TestTests.swift:42: XCTAssertTrue failed')
       expect(failure.text).to eq('TestTests.swift:42')
+    end
+
+    it 'adds the file and line of the failure as testcase attributes' do
+      testcase = testcase_node(['TestTests.swift:42: XCTAssertTrue failed'])
+
+      expect(testcase.attributes['file']).to eq('TestTests.swift')
+      expect(testcase.attributes['line']).to eq('42')
     end
 
     it 'keeps multi-line failure messages intact' do
@@ -80,18 +91,29 @@ describe Trainer::XCResult::TestCase do
       expect(failure.text).to eq('TestTests.swift:7')
     end
 
-    it 'adds one failure element per failure message' do
-      failures = failure_nodes(['A.swift:1: first', 'B.swift:2: second'])
+    it 'adds one failure element per failure message, and the first location to the testcase' do
+      testcase = testcase_node(['A.swift:1: first', 'B.swift:2: second'])
+      failures = testcase.get_elements('failure')
 
       expect(failures.map(&:text)).to eq(['A.swift:1', 'B.swift:2'])
       expect(failures.map { |f| f.attributes['message'] }).to eq(['A.swift:1: first', 'B.swift:2: second'])
+      expect([testcase.attributes['file'], testcase.attributes['line']]).to eq(['A.swift', '1'])
     end
 
-    it 'adds no failure text when the message has no location' do
-      failure = failure_nodes(['Test crashed with signal kill']).first
+    it 'uses the first failure that has a location for the testcase attributes' do
+      testcase = testcase_node(['Test crashed with signal kill', 'B.swift:2: second'])
+
+      expect([testcase.attributes['file'], testcase.attributes['line']]).to eq(['B.swift', '2'])
+    end
+
+    it 'adds no failure text or testcase location when the message has no location' do
+      testcase = testcase_node(['Test crashed with signal kill'])
+      failure = testcase.get_elements('failure').first
 
       expect(failure.attributes['message']).to eq('Test crashed with signal kill')
       expect(failure.text).to be_nil
+      expect(testcase.attributes['file']).to be_nil
+      expect(testcase.attributes['line']).to be_nil
     end
 
     it 'adds an empty failure element when there is no failure message' do
