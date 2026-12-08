@@ -45,7 +45,7 @@ describe Fastlane do
             Fastlane::FastFile.new.parse("lane :test do
               capture_android_screenshots(app_apk_path: '#{missing_app_apk}')
             end").runner.execute(:test)
-          end.to raise_error(FastlaneCore::Interface::FastlaneError, /Could not find APK file at path/)
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, "Could not find APK file at path '#{missing_app_apk}' for option 'app_apk_path'")
         end
       end
     end

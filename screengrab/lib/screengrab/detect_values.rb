@@ -1,5 +1,4 @@
-require 'fastlane_core/ui/ui'
-require 'fastlane_core/ui/errors/fastlane_error'
+require_relative 'module'
 
 module Screengrab
   class DetectValues
@@ -26,12 +25,7 @@ module Screengrab
         value = config.fetch(key, ask: false)
         next if value.nil? || File.exist?(value)
 
-        begin
-          FastlaneCore::UI.user_error!("Could not find APK file at path '#{value}'")
-        rescue => ex
-          FastlaneCore::UI.error("Error setting value '#{value}' for option '#{key}'")
-          raise FastlaneCore::Interface::FastlaneError.new, ex.to_s
-        end
+        UI.user_error!("Could not find APK file at path '#{value}' for option '#{key}'")
       end
     end
   end

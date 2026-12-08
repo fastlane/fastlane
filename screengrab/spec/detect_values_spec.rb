@@ -31,7 +31,8 @@ describe Screengrab::DetectValues do
     tests_apk = missing_apk('tests')
     config = configuration(values: { app_apk_path: app_apk, tests_apk_path: tests_apk })
 
-    expect { validate(config) }.to raise_error(FastlaneCore::Interface::FastlaneError, /#{Regexp.escape(tests_apk)}/)
+    expect(FastlaneCore::UI).not_to receive(:error)
+    expect { validate(config) }.to raise_error(FastlaneCore::Interface::FastlaneError, "Could not find APK file at path '#{tests_apk}' for option 'tests_apk_path'")
   end
 
   it "uses command-line APK paths before environment and Screengrabfile values" do
@@ -62,7 +63,8 @@ describe Screengrab::DetectValues do
 
     FastlaneSpec::Env.with_env_values(env) do
       config = configuration(values: { app_apk_path: missing_app, tests_apk_path: missing_tests }, config_file: config_file)
-      expect { validate(config) }.to raise_error(FastlaneCore::Interface::FastlaneError, /#{Regexp.escape(missing_app)}/)
+      expect(FastlaneCore::UI).not_to receive(:error)
+      expect { validate(config) }.to raise_error(FastlaneCore::Interface::FastlaneError, "Could not find APK file at path '#{missing_app}' for option 'app_apk_path'")
     end
   end
 
@@ -94,7 +96,8 @@ describe Screengrab::DetectValues do
 
     FastlaneSpec::Env.with_env_values(env) do
       config = configuration(config_file: config_file)
-      expect { validate(config) }.to raise_error(FastlaneCore::Interface::FastlaneError, /#{Regexp.escape(missing_app)}/)
+      expect(FastlaneCore::UI).not_to receive(:error)
+      expect { validate(config) }.to raise_error(FastlaneCore::Interface::FastlaneError, "Could not find APK file at path '#{missing_app}' for option 'app_apk_path'")
     end
   end
 
