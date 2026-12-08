@@ -116,7 +116,7 @@ module Snapshot
         }
       ]
       error_proc = proc do |output, return_code|
-        failures_by_device = failed_devices(language: language, locale: locale)
+        failures_by_device = failed_devices(language: language, locale: locale, batch_index: batch_index)
         self.collected_errors.concat(failures_by_device.select { |_device, messages| messages.any? }.map do |device, messages|
           "#{device}: #{messages.join(', ')}"
         end)
@@ -162,7 +162,7 @@ module Snapshot
     end
 
     def retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device = nil, batch_index: 0)
-      failures_by_device ||= failed_devices(language: language, locale: locale)
+      failures_by_device ||= failed_devices(language: language, locale: locale, batch_index: batch_index)
       retry_devices = devices.select do |device|
         failures = failures_by_device[device]
         failures.nil? || failures.any?
@@ -185,7 +185,8 @@ module Snapshot
           devices: retry_devices,
           language: language,
           locale: locale,
-          log_path: xcodebuild_log_path(language: language, locale: locale)
+          log_path: xcodebuild_log_path(language: language, locale: locale),
+          batch_index: batch_index
         )
       end
 
@@ -213,15 +214,15 @@ module Snapshot
     #   'iPhone 7 Plus': ["No tests were executed"],
     #   'iPad Air': ["Launch session expired", "Array out of bounds"]
     # }
-    def failed_devices(language: nil, locale: nil)
-      xcresult_devices = failed_devices_from_xcresult(language: language, locale: locale)
+    def failed_devices(language: nil, locale: nil, batch_index: 0)
+      xcresult_devices = failed_devices_from_xcresult(language: language, locale: locale, batch_index: batch_index)
       return xcresult_devices if xcresult_devices
 
       failed_devices_from_test_summaries
     end
 
-    def failed_devices_from_xcresult(language: nil, locale: nil)
-      result_bundle = xcresult_path(language: language, locale: locale)
+    def failed_devices_from_xcresult(language: nil, locale: nil, batch_index: 0)
+      result_bundle = xcresult_path(language: language, locale: locale, batch_index: batch_index)
       return unless result_bundle
 
       stdout, _stderr, status = Open3.capture3('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result_bundle)
@@ -262,9 +263,9 @@ module Snapshot
       "#{test_count} failed"
     end
 
-    def xcresult_path(language: nil, locale: nil)
+    def xcresult_path(language: nil, locale: nil, batch_index: 0)
       if Snapshot.config && (Snapshot.config[:result_bundle] || TestCommandGenerator.macos?)
-        configured_path = TestCommandGenerator.result_bundle_path(language, locale)
+        configured_path = TestCommandGenerator.result_bundle_path(language, locale, batch_index: batch_index)
         return configured_path if File.directory?(configured_path)
       end
 
