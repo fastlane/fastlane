@@ -36,6 +36,23 @@ describe 'Creating an App Store asset after a server error' do
       expect(described_class.create(client: client, app_screenshot_set_id: 'set', path: @path, wait_for_processing: false).id).to eq('own')
     end
 
+    it 'measures the recovery timeout with the monotonic clock when the wall clock jumps' do
+      FastlaneSpec::Env.with_env_values('SPACESHIP_SCREENSHOT_UPLOAD_TIMEOUT' => '20') do
+        allow(described_class).to receive(:sleep)
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+        allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(5000))
+        expect(client).to receive(:post_app_screenshot).and_raise('503')
+        own = screenshot('own', 'AWAITING_UPLOAD')
+        empty_set = double('empty set', app_screenshots: [])
+        found_set = double('found set', app_screenshots: [own])
+        allow(Spaceship::ConnectAPI::AppScreenshotSet).to receive(:get).and_return(empty_set, found_set)
+        expect(Spaceship::ConnectAPI::FileUploader).to receive(:upload).with([{ 'id' => 'own' }], 'png bytes')
+        expect(Spaceship::ConnectAPI).to receive(:patch_app_screenshot).with(app_screenshot_id: 'own', attributes: anything).and_return([screenshot('own', 'UPLOAD_COMPLETE')])
+
+        expect(described_class.create(client: client, app_screenshot_set_id: 'set', path: @path, wait_for_processing: false).id).to eq('own')
+      end
+    end
+
     it 'accepts an upload marked done although the response failed' do
       expect(client).to receive(:post_app_screenshot).and_return([screenshot('own', 'AWAITING_UPLOAD')])
       expect(Spaceship::ConnectAPI).to receive(:patch_app_screenshot).and_raise('504')

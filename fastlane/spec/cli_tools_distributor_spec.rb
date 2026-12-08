@@ -77,6 +77,16 @@ describe Fastlane::CLIToolsDistributor do
       expect(FastlaneCore::UI).to have_received(:message).with("fastlane #{Fastlane::VERSION} (Ruby #{RUBY_VERSION}, gem)")
     end
 
+    it "measures the startup duration with the monotonic clock when the wall clock jumps" do
+      wall_time = Time.at(1000)
+      allow(Time).to receive(:now) { wall_time }
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 4.0)
+      allow(Fastlane::CLIToolsDistributor).to receive(:load_dot_env) { wall_time = Time.at(500) }
+      expect(Fastlane::CLIToolsDistributor).to receive(:print_bundle_exec_warning).with(is_slow: true)
+
+      take_off_with(["sigh"])
+    end
+
     it "does not print it for fastlane -v" do
       take_off_with(["-v"])
 

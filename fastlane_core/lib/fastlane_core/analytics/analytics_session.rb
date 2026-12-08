@@ -13,7 +13,7 @@ module FastlaneCore
     def initialize(analytics_ingester_client: AnalyticsIngesterClient.new(GA_TRACKING))
       # GA4 requires a numeric session ID for events to be attributed to a session
       @session_id = Time.now.to_i.to_s
-      @session_start_time = Time.now
+      @session_start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       @client = analytics_ingester_client
       @threads = []
       @launch_event = nil
@@ -66,7 +66,7 @@ module FastlaneCore
 
     def finalize_session
       unless @launch_event.nil?
-        @launch_event[:engagement_time_msec] = ((Time.now - @session_start_time) * 1000).round
+        @launch_event[:engagement_time_msec] = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - @session_start_time) * 1000).round
         post_thread = client.post_event(@launch_event)
         unless post_thread.nil?
           @threads << post_thread
