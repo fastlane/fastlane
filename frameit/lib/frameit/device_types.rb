@@ -211,6 +211,8 @@ module Frameit
     IPAD_PRO_12_9 ||= Device.new("ipadPro129", "Apple iPad Pro (12.9-inch) (3rd generation)", 4, [[2048, 2732], [2732, 2048]], 264, Color::SPACE_GRAY, Platform::IOS, DEVICE_SCREEN_IDS[DisplayType::APP_IPAD_PRO_3GEN_129])
     # iPad Pro 13" (4th gen):
     IPAD_PRO_12_9_4 ||= Device.new("ipadPro129", "Apple iPad Pro (12.9-inch) (4th generation)", 5, [[2048, 2732], [2732, 2048]], 264, Color::SPACE_GRAY, Platform::IOS, DEVICE_SCREEN_IDS[DisplayType::APP_IPAD_PRO_3GEN_129])
+    # iPad Pro 13" (M4 and M5); no deliver_screen_id, so forcing "iOS-iPad-Pro-12.9" keeps the 2048x2732 frame
+    IPAD_PRO_13_M5 ||= Device.new("ipad-pro-13-m5", "Apple iPad Pro 13-inch (M5)", 6, [[2064, 2752], [2752, 2064]], 264, Color::BLACK, Platform::IOS)
     # iPad Pro (10.5-inch) shares the iPad Air (2019) frame and resolution, it was added for backward compatibility with PR #15373
     # priority must be lower than iPad Air (2019) so that 1668x2224 screenshots without a device name keep using that device
     # ID and formatted name must be exactly as specified so that device.detect_device() will select this device if the filename includes them
