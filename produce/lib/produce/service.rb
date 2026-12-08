@@ -1,5 +1,6 @@
 require 'spaceship'
 require_relative 'module'
+require_relative 'developer_center'
 
 # rubocop:disable Metrics/ClassLength
 module Produce
@@ -51,19 +52,22 @@ module Produce
       end
 
       UI.success("[DevCenter] App found '#{bundle_id.name}'")
+      # The App Store Connect API has no list of available capabilities (spec 4.6.1)
+      UI.user_error!("Listing available services needs a username/password login session: the App Store Connect API key has no endpoint for it.") if using_connect_api?
       UI.message("Fetching available services")
       return Spaceship::ConnectAPI::Capabilities.all
     end
 
     def valid_services_for(options)
       allowed_keys = [:access_wifi, :app_attest, :app_group, :apple_pay, :associated_domains, :auto_fill_credential, :car_play_audio_app, :car_play_messaging_app,
-                      :car_play_navigation_app, :car_play_voip_calling_app, :class_kit, :icloud, :critical_alerts, :custom_network_protocol, :data_protection,
+                      :car_play_navigation_app, :car_play_voip_calling_app, :class_kit, :declared_age_range, :icloud, :critical_alerts, :custom_network_protocol, :data_protection,
                       :extended_virtual_address_space, :file_provider_testing_mode, :family_controls, :fonts, :game_center, :health_kit, :hls_interstitial_preview, :home_kit, :hotspot,
                       :hotspot_helper, :in_app_purchase, :inter_app_audio, :low_latency_hls, :managed_associated_domains, :maps, :multipath, :network_extension,
                       :nfc_tag_reading, :passbook, :personal_vpn, :push_notification, :sign_in_with_apple, :siri_kit, :system_extension, :user_management, :vpn_configuration, :wallet,
                       :wireless_accessory, :driver_kit, :driver_kit_endpoint_security, :driver_kit_family_hid_device, :driver_kit_family_networking, :driver_kit_family_serial,
                       :driver_kit_hid_event_service, :driver_kit_transport_hid, :multitasking_camera_access, :sf_universal_link_api, :vp9_decoder, :music_kit, :shazam_kit,
-                      :communication_notifications, :group_activities, :health_kit_estimate_recalibration, :time_sensitive_notifications]
+                      :communication_notifications, :group_activities, :health_kit_estimate_recalibration, :time_sensitive_notifications,
+                      :increased_memory_limit, :increased_memory_limit_debugging]
       options.__hash__.select { |key, value| allowed_keys.include?(key) }
     end
 
@@ -88,8 +92,9 @@ module Produce
     end
 
     # rubocop:disable Metrics/PerceivedComplexity
-    # rubocop:disable Require/MissingRequireStatement
     def update(on, options)
+      reject_portal_unsupported_services_with_api_key!(options) if using_connect_api?
+
       updated = valid_services_for(options).count
 
       if options.access_wifi
@@ -174,9 +179,24 @@ module Produce
         bundle_id.update_capability(DATA_PROTECTION, enabled: on, settings: settings)
       end
 
+      if options.declared_age_range
+        UI.message("\tDeclared Age Range")
+        bundle_id.update_capability(DECLARED_AGE_RANGE, enabled: on)
+      end
+
       if options.extended_virtual_address_space
         UI.message("\tExtended Virtual Address Space")
         bundle_id.update_capability(EXTENDED_VIRTUAL_ADDRESSING, enabled: on)
+      end
+
+      if options.increased_memory_limit
+        UI.message("\tIncreased Memory Limit")
+        bundle_id.update_capability(INCREASED_MEMORY_LIMIT, enabled: on)
+      end
+
+      if options.increased_memory_limit_debugging
+        UI.message("\tIncreased Debugging Memory Limit")
+        bundle_id.update_capability(INCREASED_MEMORY_LIMIT_DEBUGGING, enabled: on)
       end
 
       if options.family_controls
@@ -415,11 +435,30 @@ module Produce
 
     def bundle_id
       return @bundle_id if @bundle_id
-      UI.message("Starting login with user '#{Produce.config[:username]}'")
-      Spaceship.login(Produce.config[:username], nil)
-      Spaceship.select_team
-      UI.message("Successfully logged in")
+
+      Produce.authenticate_connect_api!
+
       @bundle_id ||= Spaceship::ConnectAPI::BundleId.find(Produce.config[:app_identifier].to_s)
+    end
+
+    # Apple's public POST /v1/bundleIdCapabilities endpoint does not accept
+    # these types (not in CapabilityType enum), so with an App Store Connect
+    # API key there is no way to enable or disable them. Fail fast with the
+    # same message create_app_online shows, instead of letting Apple reject
+    # the request. Covers modify_services and produce enable_services, which
+    # both go through here.
+    def reject_portal_unsupported_services_with_api_key!(options)
+      unsupported = options.__hash__.keys.select do |key|
+        Produce::DeveloperCenter::PORTAL_UNSUPPORTED_SERVICES.include?(key.to_sym)
+      end
+      return if unsupported.empty?
+
+      UI.user_error!("Cannot modify '#{unsupported.join("', '")}' via the App Store Connect API key — these capabilities are not in the App Store Connect API (spec 4.6.1) and require a username/password login session.")
+    end
+
+    # Mirrors what #login authenticated with, not produce's own :api_key config.
+    def using_connect_api?
+      !Spaceship::ConnectAPI.token.nil?
     end
   end
 end

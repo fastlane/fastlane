@@ -25,6 +25,13 @@ module Spaceship
         NETWORK_CUSTOM_PROTOCOL = "NETWORK_CUSTOM_PROTOCOL"
         DATA_PROTECTION = "DATA_PROTECTION"
         EXTENDED_VIRTUAL_ADDRESSING = "EXTENDED_VIRTUAL_ADDRESSING"
+        # NOTE: These are NOT valid CapabilityType values for POST /v1/bundleIdCapabilities
+        # (Apple's CapabilityType enum does not list them). They are used as
+        # "capabilities" catalog ids by BundleId#update_capability, which PATCHes
+        # /v1/bundleIds. They only take effect if Apple has granted the team
+        # the increased-memory-limit entitlement.
+        INCREASED_MEMORY_LIMIT = "INCREASED_MEMORY_LIMIT"
+        INCREASED_MEMORY_LIMIT_DEBUGGING = "INCREASED_MEMORY_LIMIT_DEBUGGING"
         FAMILY_CONTROLS = "FAMILY_CONTROLS"
         FILEPROVIDER_TESTINGMODE = "FILEPROVIDER_TESTINGMODE"
         FONT_INSTALLATION = "FONT_INSTALLATION"
@@ -60,13 +67,14 @@ module Spaceship
         CARPLAY_VOIP = "CARPLAY_VOIP"
         CRITICAL_ALERTS = "CRITICAL_ALERTS"
         HOTSPOT_HELPER_MANAGED = "HOTSPOT_HELPER_MANAGED"
-        DRIVERKIT = "DRIVERKIT"
-        DRIVERKIT_ENDPOINT_SECURITY = "DRIVERKIT_ENDPOINT_SECURITY"
-        DRIVERKIT_HID_DEVICE = "DRIVERKIT_HID_DEVICE"
-        DRIVERKIT_NETWORKING = "DRIVERKIT_NETWORKING"
-        DRIVERKIT_SERIAL = "DRIVERKIT_SERIAL"
-        DRIVERKIT_HID_EVENT_SERVICE = "DRIVERKIT_HID_EVENT_SERVICE"
-        DRIVERKIT_HID = "DRIVERKIT_HID"
+        # The Developer Portal renamed the DriverKit capabilities; the old IDs are refused (#30702)
+        DRIVERKIT = "DRIVERKIT_PUBLIC"
+        DRIVERKIT_ENDPOINT_SECURITY = "DRIVERKIT_ENDPOINT_SECURITY_PUB"
+        DRIVERKIT_HID_DEVICE = "DRIVERKIT_FAMILY_HIDDEVICE_PUB"
+        DRIVERKIT_NETWORKING = "DRIVERKIT_FAMILY_NETWORKING_PUB"
+        DRIVERKIT_SERIAL = "DRIVERKIT_FAMILY_SERIAL_PUB"
+        DRIVERKIT_HID_EVENT_SERVICE = "DRIVERKIT_FAMILY_HIDEVENTSERVICE_PUB"
+        DRIVERKIT_HID = "DRIVERKIT_TRANSPORT_HID_PUB"
         IPAD_CAMERA_MULTITASKING = "IPAD_CAMERA_MULTITASKING"
         SFUNIVERSALLINK_API = "SFUNIVERSALLINK_API"
         VP9_DECODER = "VP9_DECODER"
@@ -77,6 +85,8 @@ module Spaceship
 
         # Undocumented as of 2020-06-09
         MARZIPAN = "MARZIPAN" # Catalyst
+        # Undocumented as of 2025-10-15
+        DECLARED_AGE_RANGE = "DECLARED_AGE_RANGE"
       end
 
       module Settings
@@ -130,6 +140,12 @@ module Spaceship
       def delete!(client: nil, filter: {}, includes: nil, limit: nil, sort: nil)
         client ||= Spaceship::ConnectAPI
         client.delete_bundle_id_capability(bundle_id_capability_id: id)
+      end
+
+      def update!(client: nil, enabled: true, settings: [])
+        client ||= Spaceship::ConnectAPI
+        resp = client.patch_bundle_id_capability_configuration(bundle_id_capability_id: id, enabled: enabled, settings: settings)
+        return resp.to_models.first
       end
     end
   end

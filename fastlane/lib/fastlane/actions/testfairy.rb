@@ -9,16 +9,18 @@ module Fastlane
     class TestfairyAction < Action
       def self.upload_build(upload_url, ipa, options, timeout)
         require 'faraday'
-        require 'faraday_middleware'
+        require 'faraday/multipart'
+        require 'faraday/retry'
+        require 'faraday/follow_redirects'
 
         UI.success("Uploading to #{upload_url}...")
 
         connection = Faraday.new(url: upload_url) do |builder|
           builder.request(:multipart)
           builder.request(:url_encoded)
-          builder.request(:retry, max: 3, interval: 5)
+          builder.request(:retry, { max: 3, interval: 5 })
           builder.response(:json, content_type: /\bjson$/)
-          builder.use(FaradayMiddleware::FollowRedirects)
+          builder.response(:follow_redirects)
           builder.adapter(:net_http)
         end
 
@@ -70,13 +72,13 @@ module Fastlane
         end
 
         # Rejecting key `upload_url` and `timeout` as we don't need it in options
-        client_options = Hash[params.values.reject do |key, value|
-          [:upload_url, :timeout].include?(key)
-        end.map do |key, value|
+        client_options = Hash[params.values.except(:upload_url, :timeout).map do |key, value|
           case key
           when :api_key
             [key, value]
           when :ipa
+            [key, value]
+          when :aab
             [key, value]
           when :apk
             [key, value]
@@ -96,13 +98,23 @@ module Fastlane
             [key, options_to_client.call(value).join(',')]
           when :custom
             [key, value]
+          when :tags
+            [key, value.join(',')]
+          when :folder_name
+            [key, value]
+          when :landing_page_mode
+            [key, value]
+          when :upload_to_saucelabs
+            [key, value]
+          when :platform
+            [key, value]
           else
             UI.user_error!("Unknown parameter: #{key}")
           end
         end]
 
-        path = params[:ipa] || params[:apk]
-        UI.user_error!("No ipa or apk were given") unless path
+        path = params[:ipa] || params[:aab] || params[:apk]
+        UI.user_error!("No ipa, aab or apk were given") unless path
 
         return path if Helper.test?
 
@@ -141,11 +153,14 @@ module Fastlane
       private_class_method :parse_response
 
       def self.description
-        'Upload a new build to [TestFairy](https://www.testfairy.com/)'
+        'Upload a new build to SauceLabs\' TestFairy'
       end
 
       def self.details
-        "You can retrieve your API key on [your settings page](https://free.testfairy.com/settings/)"
+        <<~DETAILS
+          Upload a new build to [TestFairy](https://saucelabs.com/products/mobile-testing/app-betas).
+          You can retrieve your API key on [your settings page](https://app.testfairy.com/settings/access-key)
+        DETAILS
       end
 
       def self.available_options
@@ -164,7 +179,7 @@ module Fastlane
                                        default_value: Actions.lane_context[SharedValues::IPA_OUTPUT_PATH],
                                        default_value_dynamic: true,
                                        optional: true,
-                                       conflicting_options: [:apk],
+                                       conflicting_options: [:aab, :apk],
                                        verify_block: proc do |value|
                                          UI.user_error!("Couldn't find ipa file at path '#{value}'") unless File.exist?(value)
                                        end),
@@ -174,9 +189,17 @@ module Fastlane
                                        default_value: Actions.lane_context[SharedValues::GRADLE_APK_OUTPUT_PATH],
                                        default_value_dynamic: true,
                                        optional: true,
-                                       conflicting_options: [:ipa],
+                                       conflicting_options: [:aab, :ipa],
                                        verify_block: proc do |value|
                                          UI.user_error!("Couldn't find apk file at path '#{value}'") unless File.exist?(value)
+                                       end),
+          FastlaneCore::ConfigItem.new(key: :aab,
+                                       env_name: 'TESTFAIRY_AAB_PATH',
+                                       description: 'Path to your AAB file for Android',
+                                       optional: true,
+                                       conflicting_options: [:apk, :ipa],
+                                       verify_block: proc do |value|
+                                         UI.user_error!("Couldn't find aab file at path '#{value}'") unless File.exist?(value)
                                        end),
           # optional
           FastlaneCore::ConfigItem.new(key: :symbols_file,
@@ -235,13 +258,45 @@ module Fastlane
           FastlaneCore::ConfigItem.new(key: :custom,
                                        optional: true,
                                        env_name: "FL_TESTFAIRY_CUSTOM",
-                                       description: "Array of custom options. Contact support@testfairy.com for more information",
+                                       description: "Array of custom options. Contact support for more information",
                                        default_value: ''),
           FastlaneCore::ConfigItem.new(key: :timeout,
                                        env_name: "FL_TESTFAIRY_TIMEOUT",
                                        description: "Request timeout in seconds",
                                        type: Integer,
-                                       optional: true)
+                                       optional: true),
+          FastlaneCore::ConfigItem.new(key: :tags,
+                                       optional: true,
+                                       env_name: "FL_TESTFAIRY_TAGS",
+                                       description: "Custom tags that can be used to organize your builds",
+                                       type: Array,
+                                       default_value: []),
+          FastlaneCore::ConfigItem.new(key: :folder_name,
+                                       optional: true,
+                                       env_name: "FL_TESTFAIRY_FOLDER_NAME",
+                                       description: "Name of the dashboard folder that contains this app",
+                                       default_value: ''),
+          FastlaneCore::ConfigItem.new(key: :landing_page_mode,
+                                       optional: true,
+                                       env_name: "FL_TESTFAIRY_LANDING_PAGE_MODE",
+                                       description: "Visibility of build landing after upload. Can be 'open' or 'closed'",
+                                       default_value: 'open',
+                                       verify_block: proc do |value|
+                                         UI.user_error!("The landing page mode can only be open or closed") unless %w(open closed).include?(value)
+                                       end),
+          FastlaneCore::ConfigItem.new(key: :upload_to_saucelabs,
+                                       optional: true,
+                                       env_name: "FL_TESTFAIRY_UPLOAD_TO_SAUCELABS",
+                                       description: "Upload file directly to Sauce Labs. It can be 'on' or 'off'",
+                                       default_value: 'off',
+                                       verify_block: proc do |value|
+                                         UI.user_error!("The upload to Sauce Labs can only be on or off") unless %w(on off).include?(value)
+                                       end),
+          FastlaneCore::ConfigItem.new(key: :platform,
+                                       optional: true,
+                                       env_name: "FL_TESTFAIRY_PLATFORM",
+                                       description: "Use if upload build is not iOS or Android. Contact support for more information",
+                                       default_value: '')
         ]
       end
 
@@ -256,7 +311,12 @@ module Fastlane
             api_key: "...",
             apk: "../build/app/outputs/apk/qa/release/app-qa-release.apk",
             comment: "Build #{lane_context[SharedValues::BUILD_NUMBER]}",
-           )'
+           )',
+          'testfairy(
+            api_key: "...",
+            aab: lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH],
+            comment: "Build #{lane_context[SharedValues::BUILD_NUMBER]}",
+          )'
         ]
       end
 

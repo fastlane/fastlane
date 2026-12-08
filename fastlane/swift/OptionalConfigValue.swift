@@ -1,5 +1,5 @@
 // OptionalConfigValue.swift
-// Copyright (c) 2022 FastlaneTools
+// Copyright (c) 2026 FastlaneTools
 
 //
 //  ** NOTE **
@@ -15,7 +15,7 @@ public enum OptionalConfigValue<T> {
     case userDefined(T)
     case `nil`
 
-    func asRubyArgument(name: String, type: RubyCommand.Argument.ArgType? = nil) -> RubyCommand.Argument? {
+    public func asRubyArgument(name: String, type: RubyCommand.Argument.ArgType? = nil) -> RubyCommand.Argument? {
         if case let .userDefined(value) = self {
             return RubyCommand.Argument(name: name, value: value, type: type)
         }
@@ -93,8 +93,8 @@ extension OptionalConfigValue: ExpressibleByDictionaryLiteral where T == [String
 
     public init(dictionaryLiteral elements: (Key, Value)...) {
         var dict: [Key: Value] = [:]
-        elements.forEach {
-            dict[$0.0] = $0.1
+        for element in elements {
+            dict[element.0] = element.1
         }
         self = .userDefined(dict)
     }

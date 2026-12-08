@@ -35,7 +35,8 @@ module Fastlane
           binary_basename: '--binary-basename',
           arch: '--arch',
           source_files: '--source-files',
-          decimals: '--decimals'
+          decimals: '--decimals',
+          ymlfile: '--ymlfile'
       }.freeze
 
       def self.run(params)
@@ -51,8 +52,8 @@ module Fastlane
         sh(command)
       end
 
-      def self.has_config_file
-        File.file?('.slather.yml')
+      def self.has_config_file?(params)
+        params[:ymlfile] ? File.file?(params[:ymlfile]) : File.file?('.slather.yml')
       end
 
       def self.slather_version
@@ -64,15 +65,30 @@ module Fastlane
         Gem::Version.new('2.4.1') <= Gem::Version.new(slather_version)
       end
 
+      def self.ymlfile_available?
+        Gem::Version.new('2.8.0') <= Gem::Version.new(slather_version)
+      end
+
+      def self.swift_package_available?
+        Gem::Version.new('2.8.6') <= Gem::Version.new(slather_version)
+      end
+
       def self.validate_params!(params)
         if params[:configuration]
           UI.user_error!('configuration option is available since version 2.4.1') unless configuration_available?
         end
 
-        if params[:proj] || has_config_file
+        if params[:ymlfile]
+          UI.user_error!('ymlfile option is available since version 2.8.0') unless ymlfile_available?
+        end
+
+        if params[:proj] || has_config_file?(params)
           true
+        elsif File.file?('Package.swift')
+          # slather uses the Package.swift in the current directory when no project is given
+          UI.user_error!('Swift packages are supported since slather 2.8.6, update slather or provide a project with `:proj`') unless swift_package_available?
         else
-          UI.user_error!("You have to provide a project with `:proj` or use a .slather.yml")
+          UI.user_error!("You have to provide a project with `:proj`, use a .slather.yml or run it in a Swift package")
         end
 
         # for backwards compatibility when :binary_file type was Boolean
@@ -135,7 +151,7 @@ module Fastlane
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :proj,
                                        env_name: "FL_SLATHER_PROJ", # The name of the environment variable
-                                       description: "The project file that slather looks at", # a short description of this parameter
+                                       description: "The project file that slather looks at. Leave it out for a Swift package (since slather 2.8.6)", # a short description of this parameter
                                        verify_block: proc do |value|
                                          UI.user_error!("No project file specified, pass using `proj: 'Project.xcodeproj'`") unless value && !value.empty?
                                        end,
@@ -158,7 +174,7 @@ module Fastlane
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :github,
                                        env_name: "FL_SLATHER_GITHUB_ENABLED", # The name of the environment variable
-                                       description: "Tell slather that it is running on Github Actions",
+                                       description: "Tell slather that it is running on GitHub Actions",
                                        type: Boolean,
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :buildkite,
@@ -285,6 +301,10 @@ module Fastlane
                                       description: "The amount of decimals to use for % coverage reporting",
                                       skip_type_validation: true, # allow Integer, String
                                       default_value: false,
+                                      optional: true),
+          FastlaneCore::ConfigItem.new(key: :ymlfile,
+                                      env_name: "FL_SLATHER_YMLFILE",
+                                      description: "Relative path to a file used in place of '.slather.yml'",
                                       optional: true)
         ]
       end

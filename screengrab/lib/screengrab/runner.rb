@@ -5,7 +5,7 @@ require_relative 'reports_generator'
 require_relative 'module'
 
 module Screengrab
-  class Runner
+  class Runner # rubocop:disable Metrics/ClassLength
     attr_accessor :number_of_retries
 
     def initialize(executor = FastlaneCore::CommandExecutor,
@@ -18,6 +18,12 @@ module Screengrab
     end
 
     def run
+      return ReportsGenerator.new.generate if @config[:report_only]
+
+      # PrintTable fills default values into the configuration, so capture the explicit
+      # device_type state before printing the summary.
+      device_type_specified = device_type_specified?
+
       # Standardize the locales
       FastlaneCore::PrintTable.print_values(config: @config, hide_keys: [], title: "Summary for screengrab #{Fastlane::VERSION}")
 
@@ -37,7 +43,7 @@ module Screengrab
       test_packages_to_use = @config[:use_tests_in_packages]
 
       if test_classes_to_use && test_classes_to_use.any? && test_packages_to_use && test_packages_to_use.any?
-        UI.error("'use_tests_in_classes' and 'use_tests_in_packages' can not be combined. Please use one or the other.")
+        UI.error("'use_tests_in_classes' and 'use_tests_in_packages' cannot be combined. Please use one or the other.")
         return
       end
 
@@ -46,10 +52,10 @@ module Screengrab
         UI.important('Consider using the :use_tests_in_classes or :use_tests_in_packages option, and organize your tests accordingly.')
       end
 
-      device_type_dir_name = "#{@config[:device_type]}Screenshots"
-      clear_local_previous_screenshots(device_type_dir_name)
-
       device_serial = select_device
+      device_type = resolve_device_type(device_serial, device_type_specified)
+      device_type_dir_name = "#{device_type}Screenshots"
+      clear_local_previous_screenshots(device_type_dir_name)
 
       device_screenshots_paths = [
         determine_external_screenshots_path(device_serial, @config[:app_package_name], @config[:locales]),
@@ -95,6 +101,67 @@ module Screengrab
       end
 
       devices.first.serial
+    end
+
+    def resolve_device_type(device_serial, device_type_specified = device_type_specified?)
+      device_type = @config[:device_type]
+      device_type = infer_device_type(device_serial) || device_type unless device_type_specified
+      UI.message("Using device type: #{device_type}")
+      device_type
+    end
+
+    def device_type_specified?
+      @config.specified?(:device_type)
+    end
+
+    def infer_device_type(device_serial)
+      size_output = run_adb_command("-s #{device_serial.shellescape} shell wm size",
+                                    print_all: false,
+                                    print_command: true,
+                                    raise_errors: false)
+      density_output = run_adb_command("-s #{device_serial.shellescape} shell wm density",
+                                       print_all: false,
+                                       print_command: true,
+                                       raise_errors: false)
+
+      size = parse_display_size(size_output)
+      density = parse_display_density(density_output)
+      return unless size && density
+
+      smallest_width_dp = size.min * 160.0 / density
+      return 'tenInch' if smallest_width_dp >= 720
+      return 'sevenInch' if smallest_width_dp >= 600
+
+      'phone'
+    end
+
+    def parse_display_size(output)
+      line = effective_display_metric_line(output, 'size')
+      return unless line
+
+      match = line.match(/\A(?:Physical|Override) size: (\d+)x(\d+)\z/)
+      return unless match
+
+      width = match[1].to_i
+      height = match[2].to_i
+      [width, height] if width.positive? && height.positive?
+    end
+
+    def parse_display_density(output)
+      line = effective_display_metric_line(output, 'density')
+      return unless line
+
+      match = line.match(/\A(?:Physical|Override) density: (\d+)\z/)
+      return unless match
+
+      density = match[1].to_i
+      density if density.positive?
+    end
+
+    def effective_display_metric_line(output, metric)
+      lines = output.lines.map(&:strip)
+      lines.find { |line| line.start_with?("Override #{metric}:") } ||
+        lines.find { |line| line.start_with?("Physical #{metric}:") }
     end
 
     def select_app_apk(discovered_apk_paths)
@@ -254,6 +321,7 @@ module Screengrab
           uninstall_apks(device_serial, @config[:app_package_name], @config[:tests_package_name])
           install_apks(device_serial, app_apk_path, tests_apk_path)
           grant_permissions(device_serial)
+          enable_clean_status_bar(device_serial, sdk_version)
         else
           kill_app(device_serial, @config[:app_package_name])
         end
@@ -294,9 +362,6 @@ module Screengrab
 
     def pull_screenshots_from_device(locale, device_serial, device_type_dir_name)
       UI.message("Pulling captured screenshots for locale #{locale} from the device")
-      starting_screenshot_count = screenshot_file_names_in(@config[:output_directory], device_type_dir_name).length
-
-      UI.verbose("Starting screenshot count is: #{starting_screenshot_count}")
 
       device_screenshots_paths = [
         determine_external_screenshots_path(device_serial, @config[:app_package_name], [locale]),
@@ -306,7 +371,7 @@ module Screengrab
       # Make a temp directory into which to pull the screenshots before they are moved to their final location.
       # This makes directory cleanup easier, as the temp directory will be removed when the block completes.
 
-      Dir.mktmpdir do |tempdir|
+      copied_screenshot_count = Dir.mktmpdir do |tempdir|
         device_screenshots_paths.each do |(device_path, needs_run_as)|
           if_device_path_exists(@config[:app_package_name], device_serial, device_path, needs_run_as) do |path|
             UI.message(path)
@@ -322,7 +387,7 @@ module Screengrab
               # Determine if path needs the run-as permission
               run_as = needs_run_as ? " run-as #{@config[:app_package_name].shellescape.shellescape}" : ""
 
-              run_adb_command("-s #{device_serial.shellescape} shell#{run_as}  \"tar -cC #{dir} #{base}\" | tar -xv -f- -C #{tempdir}",
+              run_adb_command("-s #{device_serial.shellescape} exec-out#{run_as} tar -cC #{dir} #{base} | tar -xv -f- -C #{tempdir.shellescape}",
                               print_all: false,
                               print_command: true)
             end
@@ -337,19 +402,12 @@ module Screengrab
         move_pulled_screenshots(locale, tempdir, device_type_dir_name)
       end
 
-      ending_screenshot_count = screenshot_file_names_in(@config[:output_directory], device_type_dir_name).length
-
-      UI.verbose("Ending screenshot count is: #{ending_screenshot_count}")
-
-      # Because we can't guarantee the screenshot output directory will be empty when we pull, we determine
-      # success based on whether there are more screenshots there than when we started.
-      # This is only applicable though when `clear_previous_screenshots` is set to `true`.
-      if starting_screenshot_count == ending_screenshot_count && @config[:clear_previous_screenshots]
+      if copied_screenshot_count.zero? && @config[:clear_previous_screenshots]
         UI.error("Make sure you've used Screengrab.screenshot() in your tests and that your expected tests are being run.")
         UI.abort_with_message!("No screenshots were detected 📷❌")
       end
 
-      ending_screenshot_count - starting_screenshot_count
+      copied_screenshot_count
     end
 
     def move_pulled_screenshots(locale, pull_dir, device_type_dir_name)
@@ -359,8 +417,11 @@ module Screengrab
       #   [pull_dir]/screengrab/en-US/images/screenshots
       screenshots_dir_pattern = File.join(pull_dir, '**', "screenshots")
 
+      copied_screenshot_count = 0
+
       Dir.glob(screenshots_dir_pattern, File::FNM_CASEFOLD).each do |screenshots_dir|
         src_screenshots = Dir.glob(File.join(screenshots_dir, '*.png'), File::FNM_CASEFOLD)
+        next if src_screenshots.empty?
 
         # The :output_directory is the final location for the screenshots, so we begin by replacing
         # the temp directory portion of the path, with the output directory
@@ -380,8 +441,11 @@ module Screengrab
 
         FileUtils.mkdir_p(dest_dir)
         FileUtils.cp_r(src_screenshots, dest_dir)
+        copied_screenshot_count += src_screenshots.length
         UI.success("Screenshots copied to #{dest_dir}")
       end
+
+      copied_screenshot_count
     end
 
     # Some device commands fail if executed against a device path that does not exist, so this helper method
@@ -392,7 +456,8 @@ module Screengrab
 
       return if run_adb_command("-s #{device_serial.shellescape} shell#{run_as} ls #{device_path.shellescape.shellescape}",
                                 print_all: false,
-                                print_command: false).include?('No such file')
+                                print_command: false,
+                                suppress_error_output: true).include?('No such file')
 
       yield(device_path)
     rescue
@@ -408,7 +473,8 @@ module Screengrab
       packages.split("\n").map { |package| package.gsub("package:", "") }
     end
 
-    def run_adb_command(command, print_all: false, print_command: false, raise_errors: true)
+    def run_adb_command(command, print_all: false, print_command: false, raise_errors: true,
+                        suppress_error_output: false)
       adb_host = @config[:adb_host]
       host = adb_host.nil? ? '' : "-H #{adb_host.shellescape} "
       output = ''
@@ -417,6 +483,7 @@ module Screengrab
         cmdout = @executor.execute(command: @android_env.adb_path + " " + host + command,
                                   print_all: print_all,
                                   print_command: print_command,
+                                  suppress_error_output: suppress_error_output,
                                   error: raise_errors ? nil : proc { |out, status| errout = out }) || ''
         output = errout || cmdout
       rescue => ex

@@ -1,5 +1,5 @@
 // Runner.swift
-// Copyright (c) 2022 FastlaneTools
+// Copyright (c) 2026 FastlaneTools
 
 //
 //  ** NOTE **
@@ -12,13 +12,13 @@ import Foundation
 
 let logger: Logger = .init()
 
-let runner: Runner = .init()
+public let runner: Runner = .init()
 
-func desc(_: String) {
+public func desc(_: String) {
     // no-op, this is handled in fastlane/lane_list.rb
 }
 
-class Runner {
+public class Runner {
     private var thread: Thread!
     private var socketClient: SocketClient!
     private let dispatchGroup = DispatchGroup()
@@ -32,6 +32,11 @@ class Runner {
             return OSSPinAtomicDictionary<String, Bool>()
         }
     }()
+
+    /// Runs an action, built-in or custom, on fastlane's Ruby side and returns its return value as a string
+    public func executeCommand(_ command: RubyCommand) -> String {
+        return executeCommand(command as RubyCommandable)
+    }
 
     func executeCommand(_ command: RubyCommandable) -> String {
         dispatchGroup.enter()
@@ -57,7 +62,7 @@ class Runner {
     }
 
     static func waitWithPolling<T>(_ expression: @autoclosure @escaping () throws -> T, toEventually predicate: @escaping (T) -> Bool, timeout: Int, pollingInterval: DispatchTimeInterval = .milliseconds(4)) -> DispatchTimeoutResult {
-        func memoizedClosure<T>(_ closure: @escaping () throws -> T) -> (Bool) throws -> T {
+        func memoizedClosure(_ closure: @escaping () throws -> T) -> (Bool) throws -> T {
             var cache: T?
             return { withoutCaching in
                 if withoutCaching || cache == nil {
@@ -97,7 +102,7 @@ class Runner {
     }
 }
 
-// Handle threading stuff
+/// Handle threading stuff
 extension Runner {
     func startSocketThread(port: UInt32) {
         let secondsToWait = DispatchTimeInterval.seconds(SocketClient.connectTimeoutSeconds)
@@ -172,7 +177,10 @@ extension Runner: SocketClientDelegateProtocol {
             completion(socketClient)
         case .clientInitiatedCancelAcknowledged:
             verbose(message: "server acknowledged a cancel request")
-            dispatchGroup.leave()
+            // Only a cancel sent through executeCommand entered the group; the one sent after a server error did not
+            if currentlyExecutingCommand is ControlCommand {
+                dispatchGroup.leave()
+            }
             if let command = currentlyExecutingCommand as? RubyCommand {
                 executeNext[command.id] = true
             }
@@ -207,7 +215,12 @@ extension Runner: SocketClientDelegateProtocol {
             if self.shouldLeaveDispatchGroupDuringDisconnect {
                 self.dispatchGroup.leave()
             }
-            exit(0)
+            #if SWIFT_PACKAGE
+                // Run from the shell, the exit status is how the caller learns that the lane failed
+                exit(LaneFile.onErrorCalled.isEmpty ? 0 : 1)
+            #else
+                exit(0)
+            #endif
         }
     }
 }
@@ -230,7 +243,7 @@ class Logger {
         case verbose
     }
 
-    public static var logMode: LogMode = .normal
+    static var logMode: LogMode = .normal
 
     func log(message: String) {
         let timestamp = NSDate().timeIntervalSince1970
