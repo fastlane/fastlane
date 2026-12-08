@@ -66,14 +66,14 @@ module Deliver
       tries -= 1
 
       worker = FastlaneCore::QueueWorker.new do |job|
-        start_time = Time.now
+        start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         target = "#{job.localization.locale} #{job.app_screenshot_set.screenshot_display_type}"
         begin
           UI.verbose("Deleting '#{target}'")
           job.app_screenshot_set.delete!
-          UI.message("Deleted '#{target}' -  (#{Time.now - start_time} secs)")
+          UI.message("Deleted '#{target}' -  (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
         rescue => error
-          UI.error("Failed to delete screenshot #{target} - (#{Time.now - start_time} secs)")
+          UI.error("Failed to delete screenshot #{target} - (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
           UI.error(error.message)
         end
       end
@@ -116,9 +116,9 @@ module Deliver
       worker = FastlaneCore::QueueWorker.new do |job|
         begin
           UI.verbose("Uploading '#{job.path}'...")
-          start_time = Time.now
+          start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           job.app_screenshot_set.upload_screenshot(path: job.path, wait_for_processing: false)
-          UI.message("Uploaded '#{job.path}'... (#{Time.now - start_time} secs)")
+          UI.message("Uploaded '#{job.path}'... (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
         rescue => error
           UI.error(error)
         end

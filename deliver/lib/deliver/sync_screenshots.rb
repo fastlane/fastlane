@@ -215,9 +215,9 @@ module Deliver
     def create_upload_worker
       FastlaneCore::QueueWorker.new do |job|
         UI.verbose("Uploading '#{job.path}'...")
-        start_time = Time.now
+        start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         job.app_screenshot_set.upload_screenshot(path: job.path, wait_for_processing: false)
-        UI.message("Uploaded '#{job.path}'... (#{Time.now - start_time} secs)")
+        UI.message("Uploaded '#{job.path}'... (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
       end
     end
 
@@ -225,9 +225,9 @@ module Deliver
       FastlaneCore::QueueWorker.new do |job|
         target = "#{job.locale}/#{job.app_screenshot.file_name}"
         UI.verbose("Deleting '#{target}' (id=#{job.app_screenshot.id})")
-        start_time = Time.now
+        start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         job.app_screenshot.delete!
-        UI.message("Deleted '#{target}' (#{Time.now - start_time} secs)")
+        UI.message("Deleted '#{target}' (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
       end
     end
 
