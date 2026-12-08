@@ -677,19 +677,16 @@ function resign {
             fi
         fi
 
-        # Apple seems to suggest to remove the application-identifier from the entitlements:
-        # https://developer.apple.com/documentation/bundleresources/diagnosing-issues-with-entitlements#Fix-Installation-Failure-Entitlement-Issues
-        #
-        # However, validation of uploaded binaries says otherwise.
-        # So this tries to fix it until Apple makes up its mind about this.
-        # Removes it first, then adds it correctly:
-        PlistBuddy -c "Delete application-identifier" "$ENTITLEMENTS"
-        PlistBuddy -c "Add :application-identifier string $ENTITLEMENTS_TEAM_IDENTIFIER.$BUNDLE_IDENTIFIER" "$ENTITLEMENTS"
-        log "Set application-identifier to entitlements: '$ENTITLEMENTS_TEAM_IDENTIFIER.$BUNDLE_IDENTIFIER' '$ENTITLEMENTS'"
+        # One file can serve the app and its extensions: give each bundle its own application-identifier, on a copy
+        SIGNING_ENTITLEMENTS="$TEMP_DIR/signingEntitlements"
+        cp -f "$ENTITLEMENTS" "$SIGNING_ENTITLEMENTS"
+        PlistBuddy -c "Delete :application-identifier" "$SIGNING_ENTITLEMENTS" >/dev/null 2>&1
+        PlistBuddy -c "Add :application-identifier string $APP_IDENTIFIER_PREFIX.$BUNDLE_IDENTIFIER" "$SIGNING_ENTITLEMENTS"
+        checkStatus
 
         log "Resigning application using certificate: '$CERTIFICATE'"
-        log "and entitlements: $ENTITLEMENTS"
-        /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der -f -s "$CERTIFICATE" --entitlements "$ENTITLEMENTS" "$APP_PATH"
+        log "and entitlements: $ENTITLEMENTS, application-identifier '$APP_IDENTIFIER_PREFIX.$BUNDLE_IDENTIFIER'"
+        /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der -f -s "$CERTIFICATE" --entitlements "$SIGNING_ENTITLEMENTS" "$APP_PATH"
         checkStatus
     elif  [[ -n "${USE_APP_ENTITLEMENTS}" ]]; then
         # Extract entitlements from provisioning profile and from the app binary
