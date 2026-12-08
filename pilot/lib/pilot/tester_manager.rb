@@ -15,7 +15,7 @@ module Pilot
 
       groups = app.get_beta_groups.select { |group| group.matches_identifiers?(groups_param) }
 
-      # As of 2026-10-22, bulkBetaTesterAssignments is not in the App Store Connect API, only available with Apple ID auth
+      # As of 2026-10-22, bulkBetaTesterAssignments is only available with Apple ID auth
       if Spaceship::ConnectAPI.token
         add_tester_with_api_key(groups)
       else
@@ -90,23 +90,26 @@ module Pilot
     def add_tester_with_api_key(groups)
       return if groups.empty?
 
-      tester = Spaceship::ConnectAPI::BetaTester.find(email: config[:email], includes: "betaGroups")
+      tester = Spaceship::ConnectAPI::BetaTester.find(email: config[:email])
       if tester
-        member_ids = (tester.beta_groups || []).map(&:id)
-        groups.each do |group|
-          next if member_ids.include?(group.id)
-          group.add_beta_testers(beta_tester_ids: [tester.id])
-        end
+        missing_groups = groups.reject { |group| tester_in_group?(group) }
       else
-        Spaceship::ConnectAPI.post_beta_tester_assignment(
-          beta_group_ids: groups.map(&:id),
+        tester = Spaceship::ConnectAPI.post_beta_tester_assignment(
+          beta_group_ids: [groups.first.id],
           attributes: {
             email: config[:email],
             firstName: config[:first_name],
             lastName: config[:last_name]
           }.compact
-        )
+        ).to_models.first
+        missing_groups = groups.drop(1)
       end
+
+      tester.add_to_beta_groups(beta_groups: missing_groups) unless missing_groups.empty?
+    end
+
+    def tester_in_group?(group)
+      Spaceship::ConnectAPI::BetaTester.all(filter: { email: config[:email], betaGroups: group.id }).any?
     end
 
     def find_app(apple_id: nil, app_identifier: nil)

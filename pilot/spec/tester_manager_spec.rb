@@ -269,8 +269,30 @@ describe Pilot::TesterManager do
         expect(FastlaneCore::UI).to receive(:success).with("Successfully added tester #{fake_tester.email} to app #{fake_app_name} in group(s) #{groups_param.join(';')}")
       end
 
+      # The body App Store Connect returns for POST v1/betaTesters
+      def created_tester_response(id)
+        Spaceship::ConnectAPI::Response.new(body: {
+          "data" => { "type" => "betaTesters", "id" => id, "attributes" => { "email" => fake_tester.email } }
+        })
+      end
+
+      def expect_tester_created(beta_group_ids:, attributes:)
+        expect(Spaceship::ConnectAPI).to receive(:post_beta_tester_assignment)
+          .with(beta_group_ids: beta_group_ids, attributes: attributes)
+          .and_return(created_tester_response("42"))
+      end
+
       around(:each) do |example|
         FastlaneSpec::Env.with_env_values('PILOT_TESTER_FIRST_NAME' => nil, 'PILOT_TESTER_LAST_NAME' => nil) { example.run }
+      end
+
+      # An existing tester, the groups App Store Connect lists with them, and the groups they are in
+      def existing_tester_in_groups(*group_ids, listed: [])
+        existing = Spaceship::ConnectAPI::BetaTester.new("42", { email: fake_tester.email, betaGroups: listed })
+        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).and_return(existing)
+        allow(Spaceship::ConnectAPI::BetaTester).to receive(:all) do |filter:, **|
+          filter[:email] == fake_tester.email && group_ids.include?(filter[:betaGroups]) ? [existing] : []
+        end
       end
 
       before(:each) do
@@ -278,36 +300,48 @@ describe Pilot::TesterManager do
         expect(second_tester_group).not_to receive(:post_bulk_beta_tester_assignments)
         allow(Spaceship::ConnectAPI).to receive(:token).and_return(api_token)
         allow(fake_app).to receive(:get_beta_groups).and_return(groups)
-        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).with(email: fake_tester.email, includes: "betaGroups").and_return(nil)
+        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).and_return(nil)
+        allow(Spaceship::ConnectAPI).to receive(:add_beta_tester_to_beta_groups)
       end
 
-      it "creates a new tester in all matched groups with one request" do
-        expect(Spaceship::ConnectAPI).to receive(:post_beta_tester_assignment).with(beta_group_ids: ["1", "2"], attributes: { email: fake_tester.email, firstName: "fake", lastName: "tester" })
+      it "creates a new tester in the first matched group, then adds the other" do
+        expect_tester_created(beta_group_ids: ["1"], attributes: { email: fake_tester.email, firstName: "fake", lastName: "tester" })
+        expect(Spaceship::ConnectAPI).to receive(:add_beta_tester_to_beta_groups).with(beta_tester_id: "42", beta_group_ids: ["2"])
         expect_success_message(["Test Group", second_tester_group.id])
 
         tester_manager.add_tester(default_add_tester_options_with_group)
       end
 
+      it "adds a new tester to the other matched groups with one request" do
+        third_tester_group = Spaceship::ConnectAPI::BetaGroup.new("3", { name: "Third Group" })
+        allow(fake_app).to receive(:get_beta_groups).and_return(groups + [third_tester_group])
+        groups_param = ["Test Group", "2", "Third Group"]
+
+        expect_tester_created(beta_group_ids: ["1"], attributes: { email: fake_tester.email })
+        expect(Spaceship::ConnectAPI).to receive(:add_beta_tester_to_beta_groups).once.with(beta_tester_id: "42", beta_group_ids: ["2", "3"])
+        expect_success_message(groups_param)
+
+        tester_manager.add_tester(add_tester_options(groups: groups_param))
+      end
+
       it "leaves out names that are not set" do
-        expect(Spaceship::ConnectAPI).to receive(:post_beta_tester_assignment).with(beta_group_ids: ["1", "2"], attributes: { email: fake_tester.email })
+        expect_tester_created(beta_group_ids: ["1"], attributes: { email: fake_tester.email })
         expect_success_message(matching_groups_param)
 
         tester_manager.add_tester(add_tester_options(groups: matching_groups_param))
       end
 
       it "sends only the name that is set" do
-        expect(Spaceship::ConnectAPI).to receive(:post_beta_tester_assignment).with(beta_group_ids: ["1", "2"], attributes: { email: fake_tester.email, firstName: "fake" })
+        expect_tester_created(beta_group_ids: ["1"], attributes: { email: fake_tester.email, firstName: "fake" })
         expect_success_message(matching_groups_param)
 
         tester_manager.add_tester(add_tester_options(groups: matching_groups_param, first_name: "fake"))
       end
 
-      it "adds an existing tester to each matched group they are not in" do
-        existing = Spaceship::ConnectAPI::BetaTester.new("42", { email: fake_tester.email, betaGroups: [] })
-        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).with(email: fake_tester.email, includes: "betaGroups").and_return(existing)
+      it "adds an existing tester to the matched groups they are not in with one request" do
+        existing_tester_in_groups
 
-        expect(custom_tester_group).to receive(:add_beta_testers).with(beta_tester_ids: ["42"])
-        expect(second_tester_group).to receive(:add_beta_testers).with(beta_tester_ids: ["42"])
+        expect(Spaceship::ConnectAPI).to receive(:add_beta_tester_to_beta_groups).once.with(beta_tester_id: "42", beta_group_ids: ["1", "2"])
         expect(Spaceship::ConnectAPI).not_to receive(:post_beta_tester_assignment)
         expect_success_message(matching_groups_param)
 
@@ -315,39 +349,30 @@ describe Pilot::TesterManager do
       end
 
       it "adds an existing tester only to the matched group they are not in" do
-        member_of = Spaceship::ConnectAPI::BetaGroup.new("1", { name: "Test Group" })
-        existing = Spaceship::ConnectAPI::BetaTester.new("42", { email: fake_tester.email, betaGroups: [member_of] })
-        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).with(email: fake_tester.email, includes: "betaGroups").and_return(existing)
+        existing_tester_in_groups("1")
 
-        expect(custom_tester_group).not_to receive(:add_beta_testers)
-        expect(second_tester_group).to receive(:add_beta_testers).with(beta_tester_ids: ["42"])
+        expect(Spaceship::ConnectAPI).to receive(:add_beta_tester_to_beta_groups).with(beta_tester_id: "42", beta_group_ids: ["2"])
         expect_success_message(matching_groups_param)
 
         tester_manager.add_tester(add_tester_options(groups: matching_groups_param))
       end
 
       it "sends no request when an existing tester is in every matched group" do
-        member_of = [
-          Spaceship::ConnectAPI::BetaGroup.new("1", { name: "Test Group" }),
-          Spaceship::ConnectAPI::BetaGroup.new("2", { name: "Second Group" })
-        ]
-        existing = Spaceship::ConnectAPI::BetaTester.new("42", { email: fake_tester.email, betaGroups: member_of })
-        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).with(email: fake_tester.email, includes: "betaGroups").and_return(existing)
+        existing_tester_in_groups("1", "2")
 
-        expect(custom_tester_group).not_to receive(:add_beta_testers)
-        expect(second_tester_group).not_to receive(:add_beta_testers)
+        expect(Spaceship::ConnectAPI).not_to receive(:add_beta_tester_to_beta_groups)
         expect(Spaceship::ConnectAPI).not_to receive(:post_beta_tester_assignment)
         expect_success_message(matching_groups_param)
 
         tester_manager.add_tester(add_tester_options(groups: matching_groups_param))
       end
 
-      it "treats missing group membership as no groups" do
-        existing = Spaceship::ConnectAPI::BetaTester.new("42", { email: fake_tester.email })
-        allow(Spaceship::ConnectAPI::BetaTester).to receive(:find).with(email: fake_tester.email, includes: "betaGroups").and_return(existing)
+      it "finds a matched group the tester is in when their group list leaves it out" do
+        # App Store Connect lists only the first 10 of a tester's groups
+        listed = (101..110).map { |id| Spaceship::ConnectAPI::BetaGroup.new(id.to_s, { name: "Other #{id}" }) }
+        existing_tester_in_groups("1", listed: listed)
 
-        expect(custom_tester_group).to receive(:add_beta_testers).with(beta_tester_ids: ["42"])
-        expect(second_tester_group).to receive(:add_beta_testers).with(beta_tester_ids: ["42"])
+        expect(Spaceship::ConnectAPI).to receive(:add_beta_tester_to_beta_groups).with(beta_tester_id: "42", beta_group_ids: ["2"])
         expect_success_message(matching_groups_param)
 
         tester_manager.add_tester(add_tester_options(groups: matching_groups_param))
@@ -356,13 +381,15 @@ describe Pilot::TesterManager do
       it "sends no request when no group matches" do
         expect(Spaceship::ConnectAPI::BetaTester).not_to receive(:find)
         expect(Spaceship::ConnectAPI).not_to receive(:post_beta_tester_assignment)
+        expect(Spaceship::ConnectAPI).not_to receive(:add_beta_tester_to_beta_groups)
         expect_success_message(["Unknown Group"])
 
         tester_manager.add_tester(add_tester_options(groups: ["Unknown Group"]))
       end
 
-      it "lists a group named twice only once" do
-        expect(Spaceship::ConnectAPI).to receive(:post_beta_tester_assignment).with(beta_group_ids: ["1"], attributes: { email: fake_tester.email })
+      it "creates a new tester in a group named twice with one request" do
+        expect_tester_created(beta_group_ids: ["1"], attributes: { email: fake_tester.email })
+        expect(Spaceship::ConnectAPI).not_to receive(:add_beta_tester_to_beta_groups)
         expect_success_message(["Test Group", "1"])
 
         tester_manager.add_tester(add_tester_options(groups: ["Test Group", "1"]))

@@ -558,6 +558,28 @@ describe Spaceship::ConnectAPI::TestFlight::Client do
         end
       end
 
+      context 'add_beta_tester_to_beta_groups' do
+        let(:beta_tester_id) { "123" }
+        let(:beta_group_ids) { ["1234", "5678"] }
+        let(:path) { "v1/betaTesters/#{beta_tester_id}/relationships/betaGroups" }
+        let(:body) do
+          {
+            data: [
+              { type: "betaGroups", id: "1234" },
+              { type: "betaGroups", id: "5678" }
+            ]
+          }
+        end
+
+        it 'succeeds' do
+          url = path
+          req_mock = test_request_body(url, body)
+
+          expect(client).to receive(:request).with(:post).and_yield(req_mock).and_return(req_mock)
+          client.add_beta_tester_to_beta_groups(beta_tester_id: beta_tester_id, beta_group_ids: beta_group_ids)
+        end
+      end
+
       context 'delete_beta_tester_from_apps' do
         let(:beta_tester_id) { "123" }
         let(:app_ids) { ["1234", "5678"] }
