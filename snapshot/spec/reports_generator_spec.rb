@@ -99,7 +99,7 @@ describe Snapshot::ReportsGenerator do
       allow(Snapshot).to receive(:config).and_return({ output_directory: @dir, skip_open_summary: true })
     end
 
-    ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M5) (16GB)", "iPad Pro 11-inch (M4)", "iPad Air 13-inch (M4)"].each do |device|
+    ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M5) (16GB)", "iPad Pro 11-inch (M4)", "iPad Air 13-inch (M4)", "iPhone Air", "iPhone 17e"].each do |device|
       it "labels #{device} screenshots with their own device name" do
         File.write(File.join(@dir, "en-US", "#{device}-01Main.png"), "")
         described_class.new.generate
