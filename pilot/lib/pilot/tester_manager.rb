@@ -94,6 +94,7 @@ module Pilot
       if tester
         missing_groups = groups.reject { |group| tester_in_group?(group) }
       else
+        # As of 2026-12-08, Apple rejects creating a tester in more than one group, although its docs show an array
         tester = Spaceship::ConnectAPI.post_beta_tester_assignment(
           beta_group_ids: [groups.first.id],
           attributes: {
