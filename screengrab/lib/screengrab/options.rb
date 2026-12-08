@@ -96,6 +96,7 @@ module Screengrab
                                      deprecated: true,
                                      default_value: false,
                                      type: Boolean),
+        # APK existence is validated in DetectValues, after report_only is known
         FastlaneCore::ConfigItem.new(key: :app_apk_path,
                                      env_name: 'SCREENGRAB_APP_APK_PATH',
                                      optional: true,
@@ -103,10 +104,7 @@ module Screengrab
                                      short_option: "-k",
                                      code_gen_sensitive: true,
                                      default_value: Dir[File.join("app", "build", "outputs", "apk", "app-debug.apk")].last,
-                                     default_value_dynamic: true,
-                                     verify_block: proc do |value|
-                                       UI.user_error!("Could not find APK file at path '#{value}'") unless File.exist?(value)
-                                     end),
+                                     default_value_dynamic: true),
         FastlaneCore::ConfigItem.new(key: :tests_apk_path,
                                      env_name: 'SCREENGRAB_TESTS_APK_PATH',
                                      optional: true,
@@ -114,10 +112,7 @@ module Screengrab
                                      short_option: "-b",
                                      code_gen_sensitive: true,
                                      default_value: Dir[File.join("app", "build", "outputs", "apk", "app-debug-androidTest-unaligned.apk")].last,
-                                     default_value_dynamic: true,
-                                     verify_block: proc do |value|
-                                       UI.user_error!("Could not find APK file at path '#{value}'") unless File.exist?(value)
-                                     end),
+                                     default_value_dynamic: true),
         FastlaneCore::ConfigItem.new(key: :specific_device,
                                      env_name: 'SCREENGRAB_SPECIFIC_DEVICE',
                                      optional: true,
