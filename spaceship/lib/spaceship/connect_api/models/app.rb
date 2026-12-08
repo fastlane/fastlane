@@ -322,7 +322,7 @@ module Spaceship
       # @param limit [Integer, nil] how many versions to return at most; all of them when nil
       def get_app_store_versions(client: nil, filter: {}, includes: Spaceship::ConnectAPI::AppStoreVersion::ESSENTIAL_INCLUDES, limit: nil, sort: nil)
         client ||= Spaceship::ConnectAPI
-        resp = client.get_app_store_versions(app_id: id, filter: filter, includes: includes, limit: page_size(limit), sort: sort)
+        resp = client.get_app_store_versions(app_id: id, filter: filter, includes: includes, limit: Spaceship::ConnectAPI::Response.page_size(limit), sort: sort)
         return resp.models_up_to(limit)
       end
 
@@ -380,7 +380,7 @@ module Spaceship
         filter ||= {}
         filter[:app] = id
 
-        resp = client.get_builds(filter: filter, includes: includes, limit: page_size(limit), sort: sort)
+        resp = client.get_builds(filter: filter, includes: includes, limit: Spaceship::ConnectAPI::Response.page_size(limit), sort: sort)
         return resp.models_up_to(limit)
       end
 
@@ -567,15 +567,6 @@ module Spaceship
         client ||= Spaceship::ConnectAPI
         resps = client.get_app_clips(app_id: id, filter: filter, includes: includes, limit: limit, sort: sort).all_pages
         resps.flat_map(&:to_models)
-      end
-
-      # The App Store Connect API's maximum `limit`; `limit` is the page size there
-      MAX_PAGE_SIZE = 200
-
-      private
-
-      def page_size(limit)
-        limit.nil? ? MAX_PAGE_SIZE : [limit, MAX_PAGE_SIZE].min
       end
     end
   end
