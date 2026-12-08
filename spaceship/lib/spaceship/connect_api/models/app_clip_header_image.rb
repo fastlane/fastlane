@@ -41,6 +41,10 @@ module Spaceship
         (asset_delivery_state || {})["state"] == "AWAITING_UPLOAD"
       end
 
+      def upload_complete?
+        (asset_delivery_state || {})["state"] == "UPLOAD_COMPLETE"
+      end
+
       def complete?
         (asset_delivery_state || {})["state"] == "COMPLETE"
       end
@@ -124,7 +128,7 @@ module Spaceship
           puts("Failed to patch app clip header image. Update may have gone through so verifying") if Spaceship::Globals.verbose?
 
           app_clip_header_image = client.get_app_clip_header_image(app_clip_header_image_id: app_clip_header_image.id).first
-          raise error unless app_clip_header_image.complete?
+          raise error unless app_clip_header_image.upload_complete? || app_clip_header_image.complete?
         end
 
         # Wait for processing

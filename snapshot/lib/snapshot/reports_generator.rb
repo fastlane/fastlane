@@ -20,6 +20,7 @@ module Snapshot
 
       @data_by_language = {}
       @data_by_screen = {}
+      @framed_paths = {}
 
       Dir[File.join(screens_path, "*")].each do |language_folder|
         language = File.basename(language_folder)
@@ -37,6 +38,7 @@ module Snapshot
             @data_by_screen[screen_name][output_name] ||= {}
 
             resulting_path = File.join('.', language, file_name)
+            @framed_paths[resulting_path] = framed_path(resulting_path) if File.exist?(framed_path(screenshot))
             @data_by_language[language][output_name] << resulting_path
             @data_by_screen[screen_name][output_name][language] = resulting_path
             break # to not include iPhone 6 and 6 Plus (name is contained in the other name)
@@ -52,6 +54,11 @@ module Snapshot
       export_path = File.expand_path(export_path)
       UI.success("Successfully created HTML file with an overview of all the screenshots: '#{export_path}'")
       system("open", export_path) unless Snapshot.config[:skip_open_summary]
+    end
+
+    # frameit writes the framed screenshot next to the original
+    def framed_path(path)
+      path.sub(/\.png\z/, '_framed.png')
     end
 
     def xcode_9_and_above_device_name_mappings

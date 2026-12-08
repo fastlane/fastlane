@@ -293,6 +293,11 @@ module Scan
                                      description: "Force the use of the '--legacy' flag for xcresulttool instead of using the new commands",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :flatten_nested_testsuites,
+                                     env_names: ["SCAN_FLATTEN_NESTED_TESTSUITES", "TRAINER_FLATTEN_NESTED_TESTSUITES"],
+                                     description: "Write each test target as one <testsuite> in the JUnit report (if not using xcpretty), not nested ones per test suite; the nesting stays in each test case's classname, as the path of Swift type names (e.g. UserTests.RegistrationTests.EmailTests). No effect with force_legacy_xcresulttool, whose report is already flat",
+                                     type: Boolean,
+                                     default_value: false),
 
         # xcpretty
         FastlaneCore::ConfigItem.new(key: :disable_xcpretty,

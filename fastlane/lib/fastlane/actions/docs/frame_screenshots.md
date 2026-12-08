@@ -137,7 +137,7 @@ The general parameters are defined in the `default` key and can be:
 | `interline_spacing` | Specifies whether _frameit_ should add or subtract this many pixels between the individual lines of text. This only applies to a multi-line `title` and/or `keyword` to expand or squash together the individual lines of text. | `0` |
 | `font_scale_factor` | Specifies whether _frameit_ should increase or decrease the font size of the text. Is ignored for `keyword` or `title`, if `font_size` is specified. | `0.1` |
 | `frame` | Overrides the color of the frame to be used, e.g. `BLACK`, `WHITE`, `SILVER`, `SPACE_GRAY` or `GRAPHITE`. The available colors for each device are in [frameit-frames](https://github.com/fastlane/frameit-frames/tree/gh-pages/latest), written in upper case with underscores (e.g. `Sierra Blue` is `SIERRA_BLUE`). If the device has no frame in that color, its default color is used. | NA |
-| `title_min_height` | Specifies a height always reserved for the title. Value can be a percentage of the height or an absolute value. The device will be placed below (or above) this area. Convenient to ensure the device top (or bottom) will be consistently placed at the same height on the different screenshots. | NA |
+| `title_min_height` | Specifies a height always reserved for the title. Value can be an absolute value in pixels or a percentage, e.g. `"35%"`. The device will be placed below (or above) this area, or below the text if the text needs more space, so it must be larger than the text's height to have an effect. Convenient to ensure the device top (or bottom) will be consistently placed at the same height on the different screenshots. <br> **Note:** The percentage is calculated from the smallest image dimension (height or width). | NA |
 | `use_platform` | Overrides the platform used for the screenshot. Valid values are `IOS`, `ANDROID` and `ANY`. | `IOS` |
 | `force_device_type` | Forces a specific device. Valid values are: Google Pixel 3, Google Pixel 3 XL, Google Pixel 4, Google Pixel 4 XL, Google Pixel 5, HTC One A9, HTC One M8, Huawei P8, Motorola Moto E, Motorola Moto G, Nexus 4, Nexus 5X, Nexus 6P, Nexus 9, Samsung Galaxy Grand Prime, Samsung Galaxy Note 5, Samsung Galaxy Note 10, Samsung Galaxy Note 10+, Samsung Galaxy S Duos, Samsung Galaxy S3, Samsung Galaxy S5, Samsung Galaxy S7, Samsung Galaxy S8, Samsung Galaxy S9, Samsung Galaxy S10, Samsung Galaxy S10+, Xiaomi Mi Mix Alpha, Surface Pro X, iPhone 5s, iPhone 5c, iPhone SE, iPhone 6s, iPhone 6s Plus, iPhone 7, iPhone 7 Plus, iPhone 8, iPhone 8 Plus, iPhone X, iPhone XS, iPhone XR, iPhone XS Max, iPhone 11, iPhone 11 Pro, iPhone 11 Pro Max, iPhone 12, iPhone 12 Pro, iPhone 12 Pro Max, iPhone 12 Mini, iPhone 13, iPhone 13 Pro, iPhone 13 Pro Max, iPhone 13 Mini, iPhone 14, iPhone 14 Plus, iPhone 14 Pro, iPhone 14 Pro Max, iPhone 16, iPhone 16 Plus, iPhone 16 Pro, iPhone 16 Pro Max, iPhone 17, iPhone 17 Pro, iPhone 17 Pro Max, iPad 10.2, iPad Air 2, iPad Air (2019), iPad Mini 4, iPad Mini (2019), iPad Pro, iPad Pro (12.9-inch) (3rd generation), iPad Pro (12.9-inch) (4th generation), iPad Pro (10.5-inch), iPad Pro (11-inch), MacBook | NA |
 
@@ -325,6 +325,14 @@ Check out [_snapshot_](https://docs.fastlane.tools/actions/snapshot/) to automat
 ## Resume framing
 
 Framing screenshots is a slow operation. In case you need to resume framing, or just frame a couple updated screenshots again, you can rely on the `--resume` flag. Only screenshots which have not been framed yet – or for which there isn't an up-to-date framed image – will be framed. This feature uses the file modification dates and will reframe screenshots if the screenshot is newer than the framed file.
+
+To frame several screenshots at the same time, pass `--concurrent_workers`, e.g. `--concurrent_workers 4`. In a `Fastfile`, use one worker per CPU with:
+
+```ruby
+frame_screenshots(concurrent_workers: Etc.nprocessors)
+```
+
+More workers than CPUs don't frame faster, and each one uses several hundred MB of memory.
 
 ## Upload screenshots
 

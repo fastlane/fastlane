@@ -40,10 +40,20 @@ describe Produce do
 
       # Only the Portal-supported capability survives. The other two would raise
       # NoMethodError via app_service.send, because Spaceship::Portal::AppService
-      # has no method for them (see PORTAL_UNSUPPORTED_SERVICES); they are enabled
+      # has no method for them (see settable_on_creation?); they are enabled
       # afterwards via Produce::Service instead.
       expect(features.keys).to eq(["push"])
       expect(features.keys).not_to include("extendedVirtualAddressSpace", "increasedMemoryLimit")
+    end
+
+    it "skips every capability Spaceship::Portal::AppService has no method for" do
+      Produce.config = FastlaneCore::Configuration.create(Produce::Options.available_options, {
+        username: "helmut@januschka.com",
+        enable_services: { push_notification: "on", fonts: "on", family_controls: "off", sign_in_with_apple: "on" },
+        skip_itc: true
+      })
+
+      expect(Produce::DeveloperCenter.new.enable_services.keys).to eq(["push"])
     end
 
     it "reports which capabilities the Developer Portal cannot configure" do

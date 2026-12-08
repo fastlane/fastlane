@@ -52,6 +52,8 @@ module Produce
       end
 
       UI.success("[DevCenter] App found '#{bundle_id.name}'")
+      # The App Store Connect API has no list of available capabilities (spec 4.6.1)
+      UI.user_error!("Listing available services needs a username/password login session: the App Store Connect API key has no endpoint for it.") if using_connect_api?
       UI.message("Fetching available services")
       return Spaceship::ConnectAPI::Capabilities.all
     end
@@ -451,7 +453,7 @@ module Produce
       end
       return if unsupported.empty?
 
-      UI.user_error!("Cannot modify '#{unsupported.join("', '")}' via the App Store Connect API key — these capabilities are not accepted by Apple's public API and require a username/password login session.")
+      UI.user_error!("Cannot modify '#{unsupported.join("', '")}' via the App Store Connect API key — these capabilities are not in the App Store Connect API (spec 4.6.1) and require a username/password login session.")
     end
 
     # Mirrors what #login authenticated with, not produce's own :api_key config.

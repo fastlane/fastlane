@@ -2,6 +2,7 @@ require 'fastlane_core/configuration/config_item'
 require 'credentials_manager/appfile_config'
 
 require_relative 'module'
+require_relative 'upload_creative_assets'
 
 module Deliver
   # rubocop:disable Metrics/ClassLength
@@ -140,6 +141,23 @@ module Deliver
                                      description: "Path to the folder containing the app clip default experience metadata",
                                      optional: true),
 
+        # Product page header and organic search result images
+        FastlaneCore::ConfigItem.new(key: :creative_assets,
+                                     description: "Creative image placements, each with locale, path, placement_type and placement_group",
+                                     type: Array,
+                                     optional: true,
+                                     conflicting_options: [:edit_live, :use_live_version],
+                                     conflict_block: proc do |conflict|
+                                       UI.user_error!("You can't use 'creative_assets' and '#{conflict.key}' together. Creative assets require an editable version.")
+                                     end,
+                                     verify_block: proc do |value|
+                                       UploadCreativeAssets.validate(value)
+                                     end),
+        FastlaneCore::ConfigItem.new(key: :overwrite_creative_assets,
+                                     description: "Replace existing creative asset placements for the explicitly configured targets",
+                                     type: Boolean,
+                                     default_value: false),
+
         # app previews (videos)
         FastlaneCore::ConfigItem.new(key: :app_previews_path,
                                      env_name: "DELIVER_APP_PREVIEWS_PATH",
@@ -261,6 +279,7 @@ module Deliver
 
         # other app configuration
         *pricing_options,
+        initial_availability_option,
         FastlaneCore::ConfigItem.new(key: :app_rating_config_path,
                                      short_option: "-g",
                                      env_name: "DELIVER_APP_RATING_CONFIG_PATH",
@@ -522,6 +541,19 @@ module Deliver
                                      optional: true,
                                      type: Integer)
       ]
+    end
+
+    def self.initial_availability_option
+      FastlaneCore::ConfigItem.new(key: :initial_availability_territories,
+                                   env_name: "DELIVER_INITIAL_AVAILABILITY_TERRITORIES",
+                                   description: "Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability",
+                                   type: Array,
+                                   optional: true,
+                                   verify_block: proc do |values|
+                                     unless values.kind_of?(Array) && !values.empty? && values.all? { |value| value.kind_of?(String) && value.strip.match?(/\A[A-Z]{3}\z/) }
+                                       UI.user_error!("initial_availability_territories must contain three-letter storefront IDs such as USA")
+                                     end
+                                   end)
     end
 
     def self.pricing_options

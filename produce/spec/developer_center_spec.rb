@@ -110,6 +110,21 @@ describe Produce::DeveloperCenter do
       expect(result).to eq(true)
     end
 
+    it "skips capabilities the API doesn't accept, naming the API spec they were checked against" do
+      config_with(api_key: api_key, enable_services: { push_notification: "on", fonts: "on" })
+      allow(Spaceship::ConnectAPI::BundleId).to receive(:find).and_return(nil)
+      allow(Spaceship::ConnectAPI::BundleId).to receive(:create).and_return(double("created_bundle_id", id: "ABC123"))
+      fake_service = instance_double(Produce::Service)
+      allow(Produce::Service).to receive(:new).and_return(fake_service)
+      expect(fake_service).to receive(:update) { |_on, options| expect(options.__hash__.keys).to eq([:push_notification]) }
+      allow(UI).to receive(:important)
+      expect(UI).to receive(:important).with(%r{fonts — they are not in the App Store Connect API \(spec 4\.6\.1\) and require a username/password login session})
+
+      instance = Produce::DeveloperCenter.new
+      instance.send(:login)
+      instance.create_new_app
+    end
+
     it "drives the real Produce::Service#update without erroring on the options adapter" do
       config_with(api_key: api_key, enable_services: { push_notification: "on", app_group: "off" })
       allow(Spaceship::ConnectAPI::BundleId).to receive(:find).and_return(nil)
@@ -151,7 +166,7 @@ describe Produce::DeveloperCenter do
     end
   end
 
-  describe "#enable_portal_unsupported_services" do
+  describe "#enable_services_after_creation" do
     def instance_with(overrides = {}, app_just_created: true, token: nil)
       config_with(overrides)
       allow(Spaceship::ConnectAPI).to receive(:token).and_return(token)
@@ -171,7 +186,18 @@ describe Produce::DeveloperCenter do
       end
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
+    end
+
+    it "enables any service Spaceship::Portal::AppService has no method for, right after creation (session login)" do
+      instance = instance_with({ enable_services: { fonts: "on", sign_in_with_apple: "on", family_controls: "off", push_notification: "on" } })
+      expect(Produce::Service).to receive(:enable) do |options, _args|
+        expect(options.fonts).to eq("on")
+        expect(options.sign_in_with_apple).to eq("on")
+        expect(options.__hash__.keys).to contain_exactly(:fonts, :sign_in_with_apple)
+      end
+
+      instance.enable_services_after_creation
     end
 
     it "enables them after #run creates the app (session login)" do
@@ -193,7 +219,7 @@ describe Produce::DeveloperCenter do
       expect(Produce::Service).not_to receive(:enable)
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
     end
 
     it "does nothing when the app already existed — changing services is modify_services' job" do
@@ -201,7 +227,7 @@ describe Produce::DeveloperCenter do
       expect(Produce::Service).not_to receive(:enable)
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
     end
 
     it "does nothing with an App Store Connect API key, even right after creation" do
@@ -209,7 +235,7 @@ describe Produce::DeveloperCenter do
       expect(Produce::Service).not_to receive(:enable)
       expect(Produce::Service).not_to receive(:disable)
 
-      instance.enable_portal_unsupported_services
+      instance.enable_services_after_creation
     end
   end
 

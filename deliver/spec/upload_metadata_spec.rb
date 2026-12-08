@@ -115,6 +115,53 @@ describe Deliver::UploadMetadata do
     end
   end
 
+  describe "#review_attachment_file" do
+    let(:uploader) { Deliver::UploadMetadata.new(options) }
+    let(:version) { double("version") }
+    let(:app_store_review_detail) { double("app_store_review_detail") }
+    let(:existing_attachment) { double("app_store_review_attachment") }
+    let(:attachment_path) { File.join(tmpdir, "review_attachment.pdf") }
+
+    before do
+      allow(version).to receive(:fetch_app_store_review_detail).and_return(app_store_review_detail)
+      allow(app_store_review_detail).to receive(:app_store_review_attachments).and_return([existing_attachment])
+    end
+
+    context "without app_review_attachment_file" do
+      let(:options) { {} }
+
+      it "leaves existing review attachments untouched" do
+        expect(version).not_to(receive(:fetch_app_store_review_detail))
+        expect(existing_attachment).not_to(receive(:delete!))
+        expect(app_store_review_detail).not_to(receive(:upload_attachment))
+
+        uploader.send("review_attachment_file", version)
+      end
+    end
+
+    context "with an empty app_review_attachment_file" do
+      let(:options) { { app_review_attachment_file: "" } }
+
+      it "removes the existing review attachments without uploading a file" do
+        expect(existing_attachment).to receive(:delete!)
+        expect(app_store_review_detail).not_to(receive(:upload_attachment))
+
+        uploader.send("review_attachment_file", version)
+      end
+    end
+
+    context "with app_review_attachment_file" do
+      let(:options) { { app_review_attachment_file: attachment_path } }
+
+      it "replaces the existing review attachments with the file" do
+        expect(existing_attachment).to receive(:delete!)
+        expect(app_store_review_detail).to receive(:upload_attachment).with(path: attachment_path)
+
+        uploader.send("review_attachment_file", version)
+      end
+    end
+  end
+
   describe "#review_information" do
     let(:options) { { metadata_path: tmpdir, app_review_information: app_review_information } }
     let(:version) { double("version") }
@@ -153,6 +200,13 @@ describe Deliver::UploadMetadata do
         })
 
         expect(FastlaneCore::UI).to receive(:message).with("Uploading app review information to App Store Connect")
+
+        uploader.send("review_information", version)
+      end
+
+      it "still sets review information and notes when app_review_attachment_file is unset" do
+        expect(version).to receive(:fetch_app_store_review_detail).and_return(app_store_review_detail)
+        expect(app_store_review_detail).to receive(:update).with(attributes: hash_including("notes" => app_review_information[:notes]))
 
         uploader.send("review_information", version)
       end
@@ -348,6 +402,35 @@ describe Deliver::UploadMetadata do
 
           # Update app info
           expect(app_info).to receive(:update_categories).with(category_id_map: {})
+
+          uploader.upload
+        end
+
+        it "saves metadata and review information without touching review attachments when unset" do
+          options[:platform] = "ios"
+          options[:metadata_path] = metadata_path
+          options[:name] = { "en-US" => "App name" }
+          options[:description] = { "en-US" => "App description" }
+          options[:version_check_wait_retry_limit] = 5
+
+          expect(Spaceship::ConnectAPI).to receive(:get_app_store_versions).and_return(app_store_versions)
+          expect(version).to receive(:update).with(attributes: {})
+          expect(app_info).to receive(:get_app_info_localizations).and_return([app_info_localization_en])
+          expect(app_info_localization_en).to receive(:name).and_return('App Name')
+          expect(version_localization_en).to receive(:update).with(attributes: {
+            "description" => options[:description]["en-US"]
+          })
+          expect(app_info_localization_en).to receive(:update).with(attributes: {
+            "name" => options[:name]["en-US"]
+          })
+          expect(app_info).to receive(:update_categories).with(category_id_map: {})
+
+          # Review information (including notes) is still processed
+          expect(uploader).to receive(:review_information).with(version)
+
+          # Review attachments are left untouched
+          expect(uploader).to receive(:review_attachment_file).with(version).and_call_original
+          expect(version).not_to(receive(:fetch_app_store_review_detail))
 
           uploader.upload
         end
@@ -750,6 +833,49 @@ describe Deliver::UploadMetadata do
         languages = uploader.detect_languages
 
         expect(languages.sort).to eql(['de-DE', 'default', 'el', 'en-AU', 'en-CA', 'en-GB', 'en-US', 'es-MX'])
+      end
+    end
+
+    context "with a locale that only exists on App Store Connect" do
+      it "copies the default release notes to that locale" do
+        version_localization = double('version_localization', locale: 'en-US')
+        version = double('version', get_app_store_version_localizations: [version_localization])
+        app = double('app')
+
+        allow(Deliver).to receive(:cache).and_return({ app: app })
+        options[:platform] = 'ios'
+        options[:version_check_wait_retry_limit] = 5
+        allow(app).to receive(:get_edit_app_store_version).and_return(version)
+        allow(uploader).to receive(:fetch_edit_app_info).and_return(nil)
+
+        create_filesystem_language('default')
+        options[:release_notes] = { 'default' => 'from default' }
+
+        uploader.load_from_filesystem
+        uploader.assign_defaults
+
+        expect(options[:release_notes]['en-US']).to eql('from default')
+      end
+
+      it "does not query App Store Connect when default is not used" do
+        allow(Deliver).to receive(:cache).and_return({ app: double('app') })
+        options[:platform] = 'ios'
+        options[:languages] = ['en-US']
+
+        expect(uploader).not_to receive(:app_store_locales)
+        uploader.assign_defaults
+      end
+
+      it "does not query App Store Connect when metadata upload is skipped" do
+        allow(Deliver).to receive(:cache).and_return({ app: double('app') })
+        options[:platform] = 'ios'
+        options[:skip_metadata] = true
+        create_filesystem_language('default')
+        options[:release_notes] = { 'default' => 'from default' }
+
+        expect(uploader).not_to receive(:app_store_locales)
+        uploader.load_from_filesystem
+        uploader.assign_defaults
       end
     end
 

@@ -85,18 +85,31 @@ module Produce
       time_sensitive_notifications: [SERVICE_ON, SERVICE_OFF],
     }
 
-    # No `Spaceship::Portal::AppService` method and not in the API's `CapabilityType`:
-    # enabled after creation through the login session.
-    PORTAL_UNSUPPORTED_SERVICES = [:extended_virtual_address_space, :increased_memory_limit, :increased_memory_limit_debugging].freeze
+    # Not in the API's `CapabilityType`: an App Store Connect API key can't set these,
+    # they need a login session. produce/spec/service_spec.rb checks this list against Produce::Service#update.
+    PORTAL_UNSUPPORTED_SERVICES = [
+      :app_attest, :car_play_audio_app, :car_play_messaging_app, :car_play_navigation_app, :car_play_voip_calling_app, :communication_notifications,
+      :critical_alerts, :declared_age_range, :driver_kit, :driver_kit_endpoint_security, :driver_kit_family_hid_device,
+      :driver_kit_family_networking, :driver_kit_family_serial, :driver_kit_hid_event_service, :driver_kit_transport_hid,
+      :extended_virtual_address_space, :family_controls, :file_provider_testing_mode, :fonts, :group_activities, :health_kit_estimate_recalibration,
+      :hls_interstitial_preview, :hotspot_helper, :increased_memory_limit, :increased_memory_limit_debugging, :managed_associated_domains,
+      :multitasking_camera_access, :music_kit, :sf_universal_link_api, :shazam_kit, :time_sensitive_notifications, :vp9_decoder
+    ].freeze
 
     def portal_unsupported_service?(key)
       PORTAL_UNSUPPORTED_SERVICES.include?(key.to_sym)
     end
 
+    # Whether `Spaceship::Portal::AppService` can set the service when the app is created
+    # with a login session; the others are enabled right after, through Produce::Service
+    def settable_on_creation?(key)
+      [:data_protection, :icloud].include?(key.to_sym) || Spaceship.app_service.respond_to?(key.to_sym)
+    end
+
     def run
       login
       create_new_app
-      enable_portal_unsupported_services
+      enable_services_after_creation
     end
 
     def create_new_app
@@ -172,7 +185,7 @@ module Produce
 
       config_enabled_services.each do |k, v|
         key = k.to_sym
-        next if portal_unsupported_service?(key)
+        next unless settable_on_creation?(key)
 
         if key == :data_protection
           case v
@@ -203,28 +216,26 @@ module Produce
       enabled_clean_options
     end
 
-    def enable_portal_unsupported_services
+    def enable_services_after_creation
       # Only runs right after the app was just created: changing services on an
       # existing app is modify_services' job. "off" is skipped too — meaningless
       # on a brand-new app, where everything starts off (mirrors
       # enable_inline_services).
       return unless @app_just_created
 
-      # On the App Store Connect API key path, create_new_app_via_connect_api already
-      # ran enable_inline_services (which skips these capabilities with a warning);
-      # running Produce::Service here would hit Apple's per-capability endpoints
-      # with a token, which reject these types (not in CapabilityType enum).
+      # With an App Store Connect API key, create_new_app_via_connect_api already
+      # enabled the services through enable_inline_services, except PORTAL_UNSUPPORTED_SERVICES.
       return if using_connect_api?
 
       config_enabled_services = Produce.config[:enable_services] || Produce.config[:enabled_features] || {}
-      unsupported_services = config_enabled_services.select do |k, _v|
-        portal_unsupported_service?(k.to_sym)
+      services_after_creation = config_enabled_services.reject do |k, _v|
+        settable_on_creation?(k)
       end
-      return if unsupported_services.empty?
+      return if services_after_creation.empty?
 
-      enabled_services = unsupported_services.select { |_k, v| service_enabled?(v) }
-                                             .map { |k, v| [k.to_sym, normalize_service_value(v)] }
-                                             .to_h
+      enabled_services = services_after_creation.select { |_k, v| service_enabled?(v) }
+                                                .map { |k, v| [k.to_sym, normalize_service_value(v)] }
+                                                .to_h
       return if enabled_services.empty?
 
       UI.message("Configuring capabilities the Developer Portal cannot set for '#{app_identifier}'")
@@ -276,7 +287,7 @@ module Produce
     def enable_inline_services(config_enabled_services)
       unsupported = config_enabled_services.select { |k, _v| portal_unsupported_service?(k.to_sym) }
       unless unsupported.empty?
-        UI.important("Skipping capabilities that cannot be enabled via the App Store Connect API key: #{unsupported.keys.join(', ')} — they require a username/password login session.")
+        UI.important("Skipping capabilities that cannot be enabled via the App Store Connect API key: #{unsupported.keys.join(', ')} — they are not in the App Store Connect API (spec 4.6.1) and require a username/password login session.")
       end
       to_enable = config_enabled_services.reject { |k, v| v == SERVICE_OFF || portal_unsupported_service?(k.to_sym) }
       return if to_enable.empty?

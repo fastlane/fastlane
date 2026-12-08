@@ -1,4 +1,5 @@
 require 'fastlane_core/test_parser'
+require 'json'
 require_relative 'simulator_launcher_base'
 
 module Snapshot
@@ -115,7 +116,8 @@ module Snapshot
         }
       ]
       error_proc = proc do |output, return_code|
-        self.collected_errors.concat(failed_devices.map do |device, messages|
+        failures_by_device = failed_devices(language: language, locale: locale)
+        self.collected_errors.concat(failures_by_device.select { |_device, messages| messages.any? }.map do |device, messages|
           "#{device}: #{messages.join(', ')}"
         end)
 
@@ -130,7 +132,7 @@ module Snapshot
           launch_simultaneously(devices, language, locale, launch_args, batch_index: batch_index)
         elsif retries < launcher_config.number_of_retries
           # If there are retries remaining, run the tests again
-          retry_tests(retries, command, language, locale, launch_args, devices, batch_index: batch_index)
+          retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device, batch_index: batch_index)
         else
           # It's important to raise an error, as we don't want to collect the screenshots
           UI.crash!("Too many errors... no more retries...") if launcher_config.stop_after_first_error
@@ -159,8 +161,15 @@ module Snapshot
       UI.important(launcher_config.output_directory)
     end
 
-    def retry_tests(retries, command, language, locale, launch_args, devices, batch_index: 0)
-      UI.important("Retrying on devices: #{devices.join(', ')}")
+    def retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device = nil, batch_index: 0)
+      failures_by_device ||= failed_devices(language: language, locale: locale)
+      retry_devices = devices.select do |device|
+        failures = failures_by_device[device]
+        failures.nil? || failures.any?
+      end
+      retry_devices = devices if retry_devices.empty?
+
+      UI.important("Retrying on devices: #{retry_devices.join(', ')}")
       UI.important("Number of retries remaining: #{launcher_config.number_of_retries - retries - 1}")
 
       # Make sure all needed directories exist for next retry
@@ -171,7 +180,16 @@ module Snapshot
       # Clear errors so a successful retry isn't reported as an over failure
       self.collected_errors = []
 
-      execute(retries + 1, command: command, language: language, locale: locale, launch_args: launch_args, devices: devices, batch_index: batch_index)
+      unless retry_devices == devices
+        command = TestCommandGenerator.generate(
+          devices: retry_devices,
+          language: language,
+          locale: locale,
+          log_path: xcodebuild_log_path(language: language, locale: locale)
+        )
+      end
+
+      execute(retries + 1, command: command, language: language, locale: locale, launch_args: launch_args, devices: retry_devices, batch_index: batch_index)
     end
 
     def copy_screenshots(language: nil, locale: nil, launch_args: nil, batch_index: 0)
@@ -195,7 +213,65 @@ module Snapshot
     #   'iPhone 7 Plus': ["No tests were executed"],
     #   'iPad Air': ["Launch session expired", "Array out of bounds"]
     # }
-    def failed_devices
+    def failed_devices(language: nil, locale: nil)
+      xcresult_devices = failed_devices_from_xcresult(language: language, locale: locale)
+      return xcresult_devices if xcresult_devices
+
+      failed_devices_from_test_summaries
+    end
+
+    def failed_devices_from_xcresult(language: nil, locale: nil)
+      result_bundle = xcresult_path(language: language, locale: locale)
+      return unless result_bundle
+
+      stdout, _stderr, status = Open3.capture3('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result_bundle)
+      return unless status.success?
+
+      summary = JSON.parse(stdout)
+      device_summaries = summary["devicesAndConfigurations"]
+      return unless device_summaries
+
+      failure_texts = Array(summary["testFailures"]).map { |failure| failure["failureText"] }.compact
+      failed_device_count = device_summaries.count { |device_summary| device_summary["failedTests"].to_i > 0 }
+
+      device_summaries.each_with_object({}) do |device_summary, hash|
+        device = device_summary["device"] || {}
+        name = device["deviceName"] || device["modelName"]
+        next unless name
+
+        failed_tests = device_summary["failedTests"].to_i
+        executed_tests = %w[passedTests failedTests skippedTests expectedFailures].sum { |key| device_summary[key].to_i }
+        if failed_tests > 0
+          hash[name] = if failed_device_count == 1 && failure_texts.any?
+                         failure_texts
+                       else
+                         [xcresult_failure_count_message(failed_tests)]
+                       end
+        elsif executed_tests == 0
+          hash[name] = ["No tests were executed"]
+        else
+          hash[name] = []
+        end
+      end
+    rescue JSON::ParserError, Errno::ENOENT
+      nil
+    end
+
+    def xcresult_failure_count_message(failed_tests)
+      test_count = failed_tests == 1 ? "1 test" : "#{failed_tests} tests"
+      "#{test_count} failed"
+    end
+
+    def xcresult_path(language: nil, locale: nil)
+      if Snapshot.config && (Snapshot.config[:result_bundle] || TestCommandGenerator.macos?)
+        configured_path = TestCommandGenerator.result_bundle_path(language, locale)
+        return configured_path if File.directory?(configured_path)
+      end
+
+      Dir[File.join(test_results_path, "*.xcresult")].max_by { |path| File.mtime(path) }
+    end
+
+    def failed_devices_from_test_summaries
       test_summaries = Dir["#{test_results_path}/*_TestSummaries.plist"]
       test_summaries.each_with_object({}) do |plist, hash|
         summary = FastlaneCore::TestParser.new(plist)

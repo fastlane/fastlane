@@ -125,6 +125,10 @@ module Scan
       elsif Scan.project && Scan.config[:destination] && Scan.project.xcodebuild_settings_lookup_disallowed_by
         # The destination already says where to test, so don't read build settings to pick a default simulator
         verify_simulator_options_without_devices
+      elsif Scan.config[:destination] && !destination_includes_simulator?(Scan.config[:destination])
+        # A device, generic device or Mac destination: no simulator to pick, the host may have none
+        ignored = [:reset_simulator, :reinstall_app, :prelaunch_simulator, :include_simulator_logs].select { |option| Scan.config[option] }
+        UI.important("Ignoring #{ignored.map { |option| "`#{option}`" }.join(', ')}: `destination` has no simulator") if ignored.any?
       elsif Scan.project
         # Picking a default simulator reads the project's supported platforms
         Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: %w(device devices destination))
@@ -250,6 +254,15 @@ module Scan
       /\s(?=\([\d\.]+\)$)/
     end
 
+    # A destination without a platform (e.g. only `id=`) may be a simulator
+    def self.destination_includes_simulator?(destination_value)
+      Array(destination_value).compact.any? do |destination|
+        pairs = destination.split(',').select { |pair| pair.include?('=') }.map { |pair| pair.split('=', 2).map(&:strip) }
+        platform = pairs.find { |key, _| key.delete_prefix('generic/') == 'platform' }&.last
+        platform.nil? || platform.downcase.include?('simulator')
+      end
+    end
+
     # Returns [names_with_optional_os, udids] for simulator destinations
     def self.devices_from_destination(destination_value)
       names = []
@@ -315,7 +328,7 @@ module Scan
                   "of deployment target (#{deployment_target_version})")
                 end
               end
-              filter_simulators(simulators, :equal, version).tap(&potential_emptiness_error).select { |sim| sim.name == pieces.first }
+              [filter_simulators(simulators, :equal, version).tap(&potential_emptiness_error).find { |sim| sim.name == pieces.first }].compact
             end
           ).tap do |array|
             if array.empty?

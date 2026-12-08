@@ -29,7 +29,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Set up Ruby
-      uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+      uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
       with:
         ruby-version: 3.4
 
@@ -42,9 +42,6 @@ jobs:
         git config --global user.name "github-actions[bot]"
         bundle exec fastlane bump bump_type:${{ github.event.inputs.bump_type }}
       env:
-        GITHUB_USER_NAME: fastlane # Todo: This is needed for docs - remove somehow
-        GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Todo: This is needed for docs - remove somehow
-        GITHUB_API_BEARER: ${{ secrets.GITHUB_TOKEN }}
         FL_GITHUB_RELEASE_API_BEARER: ${{ secrets.GITHUB_TOKEN }}
         FL_CHANGELOG_SLEEP: 10
         FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 180

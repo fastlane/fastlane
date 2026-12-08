@@ -210,6 +210,14 @@ describe Deliver::Loader do
       expect(screenshots.group_by(&:display_type).keys).to include(Deliver::AppScreenshot::DisplayType::APP_WATCH_SERIES_4, Deliver::AppScreenshot::DisplayType::APP_IPHONE_47)
     end
 
+    it "should collect regular screenshots of a device that has no framed varieties" do
+      add_screenshot("/Screenshots/en-GB/iPhone 17 Pro Max-01{1320x2868}.png")
+      add_screenshot("/Screenshots/en-GB/iPhone 17 Pro Max-01{1320x2868}_framed.png")
+      add_screenshot("/Screenshots/en-GB/iPad Pro 13-inch (M5)-01{2064x2752}.png")
+      screenshots = collect_screenshots_from_dir("/Screenshots/")
+      expect(screenshots.map { |screenshot| File.basename(screenshot.path) }).to contain_exactly("iPhone 17 Pro Max-01{1320x2868}_framed.png", "iPad Pro 13-inch (M5)-01{2064x2752}.png")
+    end
+
     it "should not collect regular screenshots if framed varieties exist when a parent directory name contains watch or framed" do
       add_screenshot("/Users/me/StopWatch/framed-app/Screenshots/en-GB/iPhone8-01First{750x1334}.jpg")
       add_screenshot("/Users/me/StopWatch/framed-app/Screenshots/en-GB/iPhone8-01First{750x1334}_framed.jpg")

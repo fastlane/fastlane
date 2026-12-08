@@ -425,6 +425,57 @@ module Spaceship
           tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_id}", params)
         end
 
+        def get_app_availability_v2(app_id:)
+          response = tunes_request_client.raw_request(:get, "#{Version::V1}/apps/#{app_id}/appAvailabilityV2")
+          body = response.body
+          # A fresh app reports a missing availability resource, not a missing app.
+          if response.status == 404 && body.kind_of?(Hash)
+            errors = body["errors"]
+            error = errors.first if errors.kind_of?(Array) && errors.size == 1
+            detail = error["detail"] if error.kind_of?(Hash) && error["code"] == "NOT_FOUND"
+            return nil if detail.kind_of?(String) && detail.match?(/\bappAvailabilities\b/) && detail.include?("'#{app_id}'") && !detail.include?("'apps'")
+          end
+
+          unless response.status == 200 && body.kind_of?(Hash) && body.key?("data") && !body["errors"] && !body["error"] && body["statusCode"] != "ERROR"
+            raise UnexpectedResponse, "Could not read app availability for #{app_id} (HTTP #{response.status})"
+          end
+          data = body["data"]
+          return nil if data.nil?
+
+          unless data.kind_of?(Hash) && data["type"] == "appAvailabilities" && data["id"].kind_of?(String) && !data["id"].empty?
+            raise UnexpectedResponse, "App Store Connect returned invalid app availability for #{app_id}"
+          end
+          return Models.parse(body)
+        end
+
+        def get_app_territory_availabilities(app_availability_id:)
+          params = tunes_request_client.build_params(includes: "territory", limit: 200)
+          tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_availability_id}/territoryAvailabilities", params)
+        end
+
+        def post_app_availability_v2(app_id:, territories:)
+          included = territories.map do |territory_id, available|
+            {
+              type: "territoryAvailabilities",
+              id: "${#{territory_id}}",
+              attributes: { available: available },
+              relationships: { territory: { data: { type: "territories", id: territory_id } } }
+            }
+          end
+          body = {
+            data: {
+              type: "appAvailabilities",
+              attributes: { availableInNewTerritories: false },
+              relationships: {
+                app: { data: { type: "apps", id: app_id } },
+                territoryAvailabilities: { data: included.map { |entry| entry.slice(:type, :id) } }
+              }
+            },
+            included: included
+          }
+          tunes_request_client.post("#{Version::V2}/appAvailabilities", body, tries: 1)
+        end
+
         #
         # availableTerritories
         #
@@ -585,6 +636,64 @@ module Spaceship
         def delete_app_screenshot_set(app_screenshot_set_id: nil)
           params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
           tunes_request_client.delete("#{Version::V1}/appScreenshotSets/#{app_screenshot_set_id}", params)
+        end
+
+        #
+        # App Asset Library (App Store Connect API 4.5)
+        #
+
+        def get_app_asset_library(app_id:)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/assetLibrary", {})
+        end
+
+        def get_app_asset_library_ref_data(filter: {})
+          params = tunes_request_client.build_params(filter: filter, includes: nil, limit: nil, sort: nil)
+          tunes_request_client.get("#{Version::V1}/appAssetLibraryRefData", params)
+        end
+
+        def get_app_asset_library_image(app_asset_library_image_id:)
+          tunes_request_client.get("#{Version::V1}/appAssetLibraryImages/#{app_asset_library_image_id}", {})
+        end
+
+        def post_app_asset_library_image(app_asset_library_id:, attributes: {})
+          body = {
+            data: {
+              type: 'appAssetLibraryImages',
+              attributes: attributes,
+              relationships: {
+                assetLibrary: { data: { type: 'appAssetLibraries', id: app_asset_library_id } }
+              }
+            }
+          }
+          tunes_request_client.post("#{Version::V1}/appAssetLibraryImages", body, tries: 1)
+        end
+
+        def patch_app_asset_library_image(app_asset_library_image_id:, attributes: {})
+          body = { data: { type: 'appAssetLibraryImages', id: app_asset_library_image_id, attributes: attributes } }
+          tunes_request_client.patch("#{Version::V1}/appAssetLibraryImages/#{app_asset_library_image_id}", body)
+        end
+
+        def get_app_asset_library_placements(app_store_version_localization_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appStoreVersionLocalizations/#{app_store_version_localization_id}/placements", params)
+        end
+
+        def post_app_asset_library_placement(app_store_version_localization_id:, image_id:, attributes: {})
+          body = {
+            data: {
+              type: 'appAssetLibraryPlacements',
+              attributes: attributes,
+              relationships: {
+                image: { data: { type: 'appAssetLibraryImages', id: image_id } },
+                appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: app_store_version_localization_id } }
+              }
+            }
+          }
+          tunes_request_client.post("#{Version::V1}/appAssetLibraryPlacements", body, tries: 1)
+        end
+
+        def delete_app_asset_library_placement(app_asset_library_placement_id:)
+          tunes_request_client.delete("#{Version::V1}/appAssetLibraryPlacements/#{app_asset_library_placement_id}", {})
         end
 
         #

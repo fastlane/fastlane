@@ -114,6 +114,15 @@ describe Scan do
         end
       end
 
+      describe "with scan option :flatten_nested_testsuites set to true" do
+        it "forwards flatten_nested_testsuites to trainer", requires_xcodebuild: true do
+          configure(flatten_nested_testsuites: true)
+
+          expect(Trainer::TestParser).to receive(:auto_convert).with(hash_including(flatten_nested_testsuites: true)).and_return({})
+          @scan.handle_results(0)
+        end
+      end
+
       describe "Test Failure" do
         it "raises a FastlaneTestFailure instead of a crash or UserError", requires_xcodebuild: true do
           expect do

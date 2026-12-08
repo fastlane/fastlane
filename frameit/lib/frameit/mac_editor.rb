@@ -27,7 +27,8 @@ module Frameit
     end
 
     def generate_background
-      MiniMagick::Image.open(@config['background']) # no resizing on the Mac
+      background = Frameit::Image.open(@config['background']) # no resizing on the Mac
+      Canvas.new(background)
     end
   end
 end
