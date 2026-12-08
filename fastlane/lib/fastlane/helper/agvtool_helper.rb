@@ -51,9 +51,15 @@ module Fastlane
       end
 
       def self.readable?(path)
-        !File.empty?(path) && Xcodeproj::Plist.read_from_path(path).kind_of?(Hash)
+        !File.empty?(path) && Xcodeproj::Plist.read_from_path(path).kind_of?(Hash) && plutil_accepts?(path)
       rescue StandardError
         false
+      end
+
+      # Xcodeproj reads the <string> that `new-marketing-version 1.0&x` nests into an Info.plist; plutil refuses it
+      def self.plutil_accepts?(path)
+        return true unless Helper.mac? # agvtool only runs on macOS
+        system('plutil', '-lint', '-s', path, out: File::NULL, err: File::NULL) == true
       end
     end
   end
