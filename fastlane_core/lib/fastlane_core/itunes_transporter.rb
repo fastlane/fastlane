@@ -844,15 +844,17 @@ module FastlaneCore
       force_itmsp = FastlaneCore::Env.truthy?("ITMSTRANSPORTER_FORCE_ITMS_PACKAGE_UPLOAD")
       can_use_asset_path = Helper.is_mac? && asset_path
 
-      asset_copied = can_use_asset_path && !force_itmsp
-      actual_dir = if asset_copied
+      actual_dir = if can_use_asset_path && !force_itmsp
                      # The asset gets deleted upon completion so copying to a temp directory
-                     copy_asset_to_tmp(asset_path)
+                     tmp_asset_path = copy_asset_to_tmp(asset_path)
+                     tmp_asset_dir = File.dirname(tmp_asset_path)
+                     tmp_asset_path
                    elsif package_path
                      package_path
                    else
                      File.join(dir, "#{app_id}.itmsp")
                    end
+      dir_to_remove = tmp_asset_dir || actual_dir
 
       UI.message("Going to upload updated app to App Store Connect")
       UI.success("This might take a few minutes. Please don't interrupt the script.")
@@ -884,7 +886,7 @@ module FastlaneCore
       if result
         UI.header("Successfully uploaded package to App Store Connect. It might take a few minutes until it's visible online.")
 
-        FileUtils.rm_rf(asset_copied ? File.dirname(actual_dir) : actual_dir) unless Helper.test? # we don't need the package anymore, since the upload was successful
+        FileUtils.rm_rf(dir_to_remove) unless Helper.test? # we don't need the package anymore, since the upload was successful
       else
         handle_error(@password)
       end
@@ -903,15 +905,17 @@ module FastlaneCore
       force_itmsp = FastlaneCore::Env.truthy?("ITMSTRANSPORTER_FORCE_ITMS_PACKAGE_UPLOAD")
       can_use_asset_path = Helper.is_mac? && asset_path
 
-      asset_copied = can_use_asset_path && !force_itmsp
-      actual_dir = if asset_copied
+      actual_dir = if can_use_asset_path && !force_itmsp
                      # The asset gets deleted upon completion so copying to a temp directory
-                     copy_asset_to_tmp(asset_path)
+                     tmp_asset_path = copy_asset_to_tmp(asset_path)
+                     tmp_asset_dir = File.dirname(tmp_asset_path)
+                     tmp_asset_path
                    elsif package_path
                      package_path
                    else
                      File.join(dir, "#{app_id}.itmsp")
                    end
+      dir_to_remove = tmp_asset_dir || actual_dir
 
       password_placeholder = @jwt.nil? ? 'YourPassword' : nil
       jwt_placeholder = @jwt.nil? ? nil : 'YourJWT'
@@ -938,7 +942,7 @@ module FastlaneCore
       if result
         UI.header("Successfully verified package on App Store Connect")
 
-        FileUtils.rm_rf(asset_copied ? File.dirname(actual_dir) : actual_dir) unless Helper.test? # we don't need the package anymore, since the upload was successful
+        FileUtils.rm_rf(dir_to_remove) unless Helper.test? # we don't need the package anymore, since the upload was successful
       else
         handle_error(@password)
       end
