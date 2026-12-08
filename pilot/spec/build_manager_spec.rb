@@ -1162,14 +1162,16 @@ describe "Build Manager" do
     let(:fake_app_name) { "fake app_name" }
 
     describe "what happens when listing the builds" do
-      let(:fake_processing_builds) { [ double("fake processing_build", cf_build_short_version_string: "1.0.0", cf_build_version: "1234") ] }
-      let(:fake_processed_builds) { [ double("fake processed_build", app_version: "1.1.0", version: "12345", beta_build_metrics: [ double("fake processed_build 1 metrics", install_count: 100) ]) ] }
-      let(:fake_app) { double("fake app", get_build_deliveries: fake_processing_builds, get_builds: fake_processed_builds, name: fake_app_name) }
+      let(:fake_processing_builds) { [ double("fake processing_build", app_version: "1.0.0", version: "1234") ] }
+      let(:fake_processed_builds) { [ double("fake processed_build", app_version: "1.1.0", version: "12345", fetch_install_count: 100) ] }
+      let(:fake_app) { double("fake app", name: fake_app_name) }
 
       before(:each) do
         expect(fake_build_manager).to receive(:app).and_return(fake_app).exactly(4).times
-        expect(fake_app).to receive(:get_build_deliveries)
-        expect(fake_app).to receive(:get_builds).with(includes: "betaBuildMetrics,preReleaseVersion", sort: "-uploadedDate")
+        # Only documented App Store Connect API requests: buildDeliveries and include=betaBuildMetrics fail with an API key
+        expect(fake_app).to receive(:get_builds).with(filter: { processingState: "PROCESSING" }, includes: "preReleaseVersion", sort: "-uploadedDate").and_return(fake_processing_builds)
+        expect(fake_app).to receive(:get_builds).with(includes: "preReleaseVersion", sort: "-uploadedDate").and_return(fake_processed_builds)
+        expect(fake_app).not_to receive(:get_build_deliveries)
         expect(fake_app).to receive(:name)
       end
 
