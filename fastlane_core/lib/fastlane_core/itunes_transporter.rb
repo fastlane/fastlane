@@ -844,13 +844,10 @@ module FastlaneCore
       force_itmsp = FastlaneCore::Env.truthy?("ITMSTRANSPORTER_FORCE_ITMS_PACKAGE_UPLOAD")
       can_use_asset_path = Helper.is_mac? && asset_path
 
-      actual_dir = if can_use_asset_path && !force_itmsp
+      asset_copied = can_use_asset_path && !force_itmsp
+      actual_dir = if asset_copied
                      # The asset gets deleted upon completion so copying to a temp directory
-                     # (with randomized filename. for multibyte-mixed filename it fails to upload)
-                     new_file_name = "#{SecureRandom.uuid}#{File.extname(asset_path)}"
-                     tmp_asset_path = File.join(Dir.tmpdir, new_file_name)
-                     FileUtils.cp(asset_path, tmp_asset_path)
-                     tmp_asset_path
+                     copy_asset_to_tmp(asset_path)
                    elsif package_path
                      package_path
                    else
@@ -887,7 +884,7 @@ module FastlaneCore
       if result
         UI.header("Successfully uploaded package to App Store Connect. It might take a few minutes until it's visible online.")
 
-        FileUtils.rm_rf(actual_dir) unless Helper.test? # we don't need the package anymore, since the upload was successful
+        FileUtils.rm_rf(asset_copied ? File.dirname(actual_dir) : actual_dir) unless Helper.test? # we don't need the package anymore, since the upload was successful
       else
         handle_error(@password)
       end
@@ -906,13 +903,10 @@ module FastlaneCore
       force_itmsp = FastlaneCore::Env.truthy?("ITMSTRANSPORTER_FORCE_ITMS_PACKAGE_UPLOAD")
       can_use_asset_path = Helper.is_mac? && asset_path
 
-      actual_dir = if can_use_asset_path && !force_itmsp
+      asset_copied = can_use_asset_path && !force_itmsp
+      actual_dir = if asset_copied
                      # The asset gets deleted upon completion so copying to a temp directory
-                     # (with sanitized filename and randomized prefix, for multibyte-mixed filename upload fails)
-                     new_file_name = SecureRandom.uuid + '.' + File.basename(asset_path).gsub(/[^0-9A-Za-z_\.-]+/, '')
-                     tmp_asset_path = File.join(Dir.tmpdir, new_file_name)
-                     FileUtils.cp(asset_path, tmp_asset_path)
-                     tmp_asset_path
+                     copy_asset_to_tmp(asset_path)
                    elsif package_path
                      package_path
                    else
@@ -944,7 +938,7 @@ module FastlaneCore
       if result
         UI.header("Successfully verified package on App Store Connect")
 
-        FileUtils.rm_rf(actual_dir) unless Helper.test? # we don't need the package anymore, since the upload was successful
+        FileUtils.rm_rf(asset_copied ? File.dirname(actual_dir) : actual_dir) unless Helper.test? # we don't need the package anymore, since the upload was successful
       else
         handle_error(@password)
       end
@@ -988,6 +982,17 @@ module FastlaneCore
     private
 
     TWO_FACTOR_ENV_VARIABLE = "FASTLANE_APPLE_APPLICATION_SPECIFIC_PASSWORD"
+
+    # App Store Connect shows the uploaded name as "Original File Name"; Transporter accepts only A-Z, a-z, 0-9, '-', '.' and '_', not first.
+    # A directory of its own keeps that name unique. Multibyte names failed to upload (#19716).
+    def copy_asset_to_tmp(asset_path)
+      ext = File.extname(asset_path)
+      name = File.basename(asset_path, ext).gsub(/[^0-9A-Za-z_.-]/, "").sub(/\A[._-]+/, "")
+      name = SecureRandom.uuid if name.empty?
+      tmp_asset_path = File.join(Dir.mktmpdir, "#{name}#{ext}")
+      FileUtils.cp(asset_path, tmp_asset_path)
+      tmp_asset_path
+    end
 
     # The password goes to the transporter in its environment, which altool and xcrun iTMSTransporter read through
     # -p @env:ITMS_TRANSPORTER_PASSWORD, rather than on their command line

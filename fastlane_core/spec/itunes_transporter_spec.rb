@@ -22,13 +22,14 @@ describe FastlaneCore do
 
   describe FastlaneCore::ItunesTransporter do
     let(:random_uuid) { '2a912f38-5dbc-4fc3-a5b3-1bf184b2b021' }
+    let(:asset_tmp_dir) { File.join(tmp_dir, random_uuid) }
     before(:each) do
       allow(SecureRandom).to receive(:uuid).and_return(random_uuid)
     end
 
     def shell_upload_command(provider_short_name: nil, transporter: nil, jwt: nil, use_asset_path: false, username: email, input_pass: password, api_key: nil, is_mac: true, has_appstore_info: true)
       upload_part = if use_asset_path
-                      "-assetFile #{tmp_dir}/#{random_uuid}.ipa"
+                      "-assetFile #{asset_tmp_dir}/my_app.ipa"
                     elsif !is_mac && has_appstore_info
                       # On non-macOS platforms, use -assetFile with -assetDescription for .itmsp directories
                       "-assetFile #{tmp_dir}/my.app.id.itmsp/my.app.id.ipa -assetDescription #{tmp_dir}/my.app.id.itmsp/AppStoreInfo.plist"
@@ -79,7 +80,7 @@ describe FastlaneCore do
         end
         escaped_password = "'" + escaped_password + "'"
       end
-      verify_part = use_asset_path ? "-assetFile #{tmp_dir}/#{random_uuid}.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
+      verify_part = use_asset_path ? "-assetFile #{asset_tmp_dir}/my_app.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
       [
         '"' + FastlaneCore::Helper.transporter_path + '"',
         "-m verify",
@@ -127,7 +128,7 @@ describe FastlaneCore do
     def altool_upload_command(api_key: nil, platform: "macos", provider_short_name: "", provider_public_id: "", use_asset_path: false)
       use_api_key = !api_key.nil?
       # altool never supports -assetFile, so even asset paths use -f
-      upload_part = use_asset_path ? "-f #{tmp_dir}/#{random_uuid}.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
+      upload_part = use_asset_path ? "-f #{asset_tmp_dir}/my_app.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
 
       [
         "xcrun altool",
@@ -147,7 +148,7 @@ describe FastlaneCore do
     def altool_verify_command(api_key: nil, platform: "macos", provider_short_name: "", provider_public_id: "", use_asset_path: false)
       use_api_key = !api_key.nil?
       # altool never supports -assetFile, so even asset paths use -f
-      verify_part = use_asset_path ? "-f #{tmp_dir}/#{random_uuid}.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
+      verify_part = use_asset_path ? "-f #{asset_tmp_dir}/my_app.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
 
       [
         "xcrun altool",
@@ -178,7 +179,7 @@ describe FastlaneCore do
     end
 
     def java_upload_command(provider_short_name: nil, transporter: nil, jwt: nil, classpath: false, use_asset_path: false)
-      upload_part = use_asset_path ? "-assetFile #{tmp_dir}/#{random_uuid}.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
+      upload_part = use_asset_path ? "-assetFile #{asset_tmp_dir}/my_app.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
 
       [
         FastlaneCore::Helper.transporter_java_executable_path.shellescape,
@@ -268,7 +269,7 @@ describe FastlaneCore do
     end
 
     def xcrun_upload_command(provider_short_name: nil, transporter: nil, jwt: nil, use_asset_path: false)
-      upload_part = use_asset_path ? "-assetFile #{tmp_dir}/#{random_uuid}.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
+      upload_part = use_asset_path ? "-assetFile #{asset_tmp_dir}/my_app.ipa" : "-f #{tmp_dir}/my.app.id.itmsp"
 
       [
         "xcrun iTMSTransporter",
@@ -442,11 +443,37 @@ describe FastlaneCore do
           describe "with asset_path" do
             describe "upload command generation" do
               it 'generates a call to xcrun iTMSTransporter' do
-                expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+                expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
                 expect(FileUtils).to receive(:cp)
 
                 transporter = FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, jwt)
                 expect(transporter.upload(asset_path: "#{tmp_dir}/my_app.ipa")).to eq(shell_upload_command(jwt: jwt, use_asset_path: true))
+              end
+
+              # App Store Connect shows this name as "Original File Name"
+              {
+                "commit-abc123.run-42.attempt-1.ipa" => "commit-abc123.run-42.attempt-1.ipa",
+                "Hello World 🌏.ipa" => "HelloWorld.ipa",
+                "_build.ipa" => "build.ipa",
+                "🌏.ipa" => "2a912f38-5dbc-4fc3-a5b3-1bf184b2b021.ipa"
+              }.each do |name, uploaded_name|
+                it "uploads #{name} as #{uploaded_name}" do
+                  expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
+                  expect(FileUtils).to receive(:cp).with("#{tmp_dir}/#{name}", "#{asset_tmp_dir}/#{uploaded_name}")
+
+                  transporter = FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, jwt)
+                  expect(transporter.upload(asset_path: "#{tmp_dir}/#{name}")).to include("-assetFile #{asset_tmp_dir}/#{uploaded_name}")
+                end
+              end
+            end
+
+            describe "verify command generation" do
+              it 'keeps the file name' do
+                expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
+                expect(FileUtils).to receive(:cp).with("#{tmp_dir}/my_app.ipa", "#{asset_tmp_dir}/my_app.ipa")
+
+                transporter = FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, jwt)
+                expect(transporter.verify(asset_path: "#{tmp_dir}/my_app.ipa")).to include("-assetFile #{asset_tmp_dir}/my_app.ipa")
               end
             end
           end
@@ -454,7 +481,7 @@ describe FastlaneCore do
           describe "with package_path and asset_path" do
             describe "upload command generation" do
               it 'generates a call to xcrun iTMSTransporter with -assetFile' do
-                expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+                expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
                 expect(FileUtils).to receive(:cp)
 
                 transporter = FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, jwt)
@@ -601,7 +628,7 @@ describe FastlaneCore do
           describe "with asset_path" do
             describe "upload command generation" do
               it 'generates a call to xcrun iTMSTransporter' do
-                expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+                expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
                 expect(FileUtils).to receive(:cp)
 
                 transporter = FastlaneCore::ItunesTransporter.new(nil, nil, true, 'abcd1234', jwt)
@@ -667,7 +694,7 @@ describe FastlaneCore do
 
         describe "verify command generation with .ipa source" do
           it "uses -assetFile for .ipa files" do
-            expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+            expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
             expect(FileUtils).to receive(:cp)
 
             transporter = FastlaneCore::ItunesTransporter.new(email, password, true)
@@ -877,7 +904,7 @@ describe FastlaneCore do
         describe "with asset_path" do
           describe "upload command generation" do
             it 'generates a call to xcrun iTMSTransporter' do
-              expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+              expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
               expect(FileUtils).to receive(:cp)
 
               transporter = FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, jwt)
@@ -923,7 +950,7 @@ describe FastlaneCore do
 
           context "upload command generation with .ipa source (asset file)" do
             it "still uses -f for .ipa files since altool does not support -assetFile" do
-              expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+              expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
               expect(FileUtils).to receive(:cp)
 
               transporter = FastlaneCore::ItunesTransporter.new(email, password, false, nil, nil,
@@ -936,7 +963,7 @@ describe FastlaneCore do
 
           context "verify command generation with .ipa source (asset file)" do
             it "still uses -f for .ipa files since altool does not support -assetFile" do
-              expect(Dir).to receive(:tmpdir).and_return(tmp_dir)
+              expect(Dir).to receive(:mktmpdir).and_return(asset_tmp_dir)
               expect(FileUtils).to receive(:cp)
 
               transporter = FastlaneCore::ItunesTransporter.new(email, password, false, nil, nil,
