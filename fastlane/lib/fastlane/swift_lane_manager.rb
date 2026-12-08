@@ -19,7 +19,7 @@ module Fastlane
       ENV["FASTLANE_LANE_NAME"] = lane
       Actions.lane_context[Actions::SharedValues::LANE_NAME] = lane
 
-      started = Time.now
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       e = nil
       begin
         display_upgraded_message = false
@@ -78,7 +78,7 @@ module Fastlane
         skip_message = true
       end
 
-      duration = ((Time.now - started) / 60.0).round
+      duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) / 60.0).round
 
       finish_fastlane(nil, duration, e, skip_message: skip_message)
 

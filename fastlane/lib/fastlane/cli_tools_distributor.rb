@@ -28,7 +28,7 @@ module Fastlane
       end
 
       def take_off
-        before_import_time = Time.now
+        before_import_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
         # JSON commands print the JSON on STDOUT; logs and prompts go to stderr.
         $stdout = $stderr if running_json_command?
@@ -63,7 +63,7 @@ module Fastlane
 
         # We want to avoid printing output other than the version number if we are running `fastlane -v`
         unless running_version_command? || running_init_command?
-          print_bundle_exec_warning(is_slow: (Time.now - before_import_time > 3))
+          print_bundle_exec_warning(is_slow: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - before_import_time > 3))
           print_running_version
         end
 

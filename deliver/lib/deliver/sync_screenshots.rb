@@ -163,7 +163,7 @@ module Deliver
 
     def wait_for_complete(iterator)
       retry_count = 0
-      start_time = Time.now
+      start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       loop do
         failing_screenshots = []
         # App Store Connect publishes a screenshot's `sourceFileChecksum` shortly after its state becomes COMPLETE. (#30094)
@@ -179,7 +179,7 @@ module Deliver
         result = UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots)
         return result if incomplete_screenshots.empty?
 
-        if @processing_timeout && Time.now - start_time >= @processing_timeout
+        if @processing_timeout && Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time >= @processing_timeout
           # Retry them like failed ones: deleted, then uploaded again
           UI.important("App Store Connect didn't finish processing #{incomplete_screenshots.count} screenshot(s) within #{@processing_timeout} seconds. They'll be uploaded again.")
           return UploadResult.new(asset_delivery_state_counts: state_counts, failing_screenshots: failing_screenshots + incomplete_screenshots)

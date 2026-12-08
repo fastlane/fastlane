@@ -40,7 +40,7 @@ module Fastlane
 
       platform, lane = choose_lane(ff, platform) unless lane
 
-      started = Time.now
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       e = nil
       begin
         ff.runner.execute(lane, platform, parameters)
@@ -61,7 +61,7 @@ module Fastlane
       # After running the lanes, since skip_docs might be somewhere in-between
       Fastlane::DocsGenerator.run(ff) unless skip_docs?
 
-      duration = ((Time.now - started) / 60.0).round
+      duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) / 60.0).round
       finish_fastlane(ff, duration, e)
 
       return ff

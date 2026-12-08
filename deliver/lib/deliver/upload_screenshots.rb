@@ -167,7 +167,7 @@ module Deliver
 
     # Verify all screenshots have been processed
     def wait_for_complete(iterator, timeout_seconds)
-      start_time = Time.now
+      start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       loop do
         # App Store Connect publishes a screenshot's `sourceFileChecksum` asynchronously,
         # shortly after its state becomes COMPLETE. (#30094)
@@ -182,7 +182,7 @@ module Deliver
         is_processing = states.fetch('UPLOAD_COMPLETE', 0) > 0 || number_of_screenshots_missing_checksum > 0
         return states unless is_processing
 
-        if Time.now - start_time > timeout_seconds
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time > timeout_seconds
           UI.important("Screenshot upload reached the timeout limit of #{timeout_seconds} seconds. We'll now retry uploading the screenshots that couldn't be uploaded in time.")
           return states
         end

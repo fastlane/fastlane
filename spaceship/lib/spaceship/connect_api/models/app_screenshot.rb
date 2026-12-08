@@ -111,7 +111,7 @@ module Spaceship
           # is awaiting upload, with the same file name and size
           #
           # https://github.com/fastlane/fastlane/pull/16842
-          time = Time.now.to_i
+          time = Process.clock_gettime(Process::CLOCK_MONOTONIC).to_i
 
           timeout_minutes = (ENV["SPACESHIP_SCREENSHOT_UPLOAD_TIMEOUT"] || 20).to_i
 
@@ -131,7 +131,7 @@ module Spaceship
 
             break if screenshot
 
-            time_diff = Time.now.to_i - time
+            time_diff = Process.clock_gettime(Process::CLOCK_MONOTONIC).to_i - time
             raise error if time_diff >= (60 * timeout_minutes)
           end
         end
