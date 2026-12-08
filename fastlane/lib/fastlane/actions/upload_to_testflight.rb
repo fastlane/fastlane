@@ -11,8 +11,13 @@ module Fastlane
         values[:changelog] ||= changelog if changelog
 
         unless distribute_only
-          values[:ipa] ||= Actions.lane_context[SharedValues::IPA_OUTPUT_PATH]
+          # The build from gym wins over the newest *.ipa/*.pkg in the current directory, the options' default
+          unless values.specified?(:ipa) || values.specified?(:pkg)
+            values[:ipa] = Actions.lane_context[SharedValues::IPA_OUTPUT_PATH] if Actions.lane_context[SharedValues::IPA_OUTPUT_PATH]
+            values[:pkg] = Actions.lane_context[SharedValues::PKG_OUTPUT_PATH] if Actions.lane_context[SharedValues::PKG_OUTPUT_PATH]
+          end
           values[:ipa] = File.expand_path(values[:ipa]) if values[:ipa]
+          values[:pkg] = File.expand_path(values[:pkg]) if values[:pkg]
         end
 
         # Only set :api_key from SharedValues if :api_key_path isn't set (conflicting options)
@@ -85,8 +90,8 @@ module Fastlane
             localized_app_info: {
               "default": {
                 feedback_email: "default@email.com",
-                marketing_url: "https://example.com/marketing-defafult",
-                privacy_policy_url: "https://example.com/privacy-defafult",
+                marketing_url: "https://example.com/marketing-default",
+                privacy_policy_url: "https://example.com/privacy-default",
                 description: "Default description",
               },
               "en-GB": {
@@ -117,7 +122,7 @@ module Fastlane
       end
 
       def self.is_supported?(platform)
-        [:ios].include?(platform)
+        [:ios, :mac, :tvos].include?(platform)
       end
     end
   end

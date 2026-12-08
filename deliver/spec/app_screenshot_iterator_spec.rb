@@ -81,7 +81,7 @@ describe Deliver::AppScreenshotIterator do
       end
     end
 
-    context 'when locale doens\'t match the one for given local screenshots' do
+    context 'when locale doesn\'t match the one for given local screenshots' do
       it 'should iterates nothing' do
         localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization', get_app_screenshot_sets: [], locale: ['fr-FR'])
         screenshots_per_language = { 'en-US' => [] }
@@ -111,15 +111,15 @@ describe Deliver::AppScreenshotIterator do
                               get_app_screenshot_sets: [],
                               locale: 'en-US')
 
-        screenshot = double('Deliver::AppScreenshot', device_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
+        screenshot = double('Deliver::AppScreenshot', display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
 
         screenshots_per_language = { 'en-US' => [screenshot] }
 
         expect(localization).to receive(:create_app_screenshot_set)
-          .with(attributes: { screenshotDisplayType: screenshot.device_type })
+          .with(attributes: { screenshotDisplayType: screenshot.display_type })
           .and_return(app_screenshot_set)
         actual = described_class.new([localization]).each_local_screenshot(screenshots_per_language).to_a
-        expect(actual).to eq([[localization, app_screenshot_set, screenshot]])
+        expect(actual).to eq([[localization, app_screenshot_set, screenshot, 0]])
       end
     end
 
@@ -139,16 +139,18 @@ describe Deliver::AppScreenshotIterator do
                                get_app_screenshot_sets: [app_screenshot_set2],
                                locale: 'fr-FR')
 
-        screenshot1 = double('Deliver::AppScreenshot', device_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
-        screenshot2 = double('Deliver::AppScreenshot', device_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
-        screenshot3 = double('Deliver::AppScreenshot', device_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
-        screenshot4 = double('Deliver::AppScreenshot', device_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
+        screenshot1 = double('Deliver::AppScreenshot', display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
+        screenshot2 = double('Deliver::AppScreenshot', display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
+        screenshot3 = double('Deliver::AppScreenshot', display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
+        screenshot4 = double('Deliver::AppScreenshot', display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
 
         screenshots_per_language = { 'en-US' => [screenshot1, screenshot2], 'fr-FR' => [screenshot3, screenshot4] }
 
         actual = described_class.new([localization1, localization2]).each_local_screenshot(screenshots_per_language).to_a
-        expect(actual).to eq([[localization1, app_screenshot_set1, screenshot1], [localization1, app_screenshot_set1, screenshot2],
-                              [localization2, app_screenshot_set2, screenshot3], [localization2, app_screenshot_set2, screenshot4]])
+        expect(actual).to eq([[localization1, app_screenshot_set1, screenshot1, 0],
+                              [localization1, app_screenshot_set1, screenshot2, 1],
+                              [localization2, app_screenshot_set2, screenshot3, 0],
+                              [localization2, app_screenshot_set2, screenshot4, 1]])
       end
     end
   end

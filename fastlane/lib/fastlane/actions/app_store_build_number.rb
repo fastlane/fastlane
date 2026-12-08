@@ -9,9 +9,18 @@ module Fastlane
 
     class AppStoreBuildNumberAction < Action
       def self.run(params)
+        build_v, build_nr = get_build_version_and_number(params)
+
+        Actions.lane_context[SharedValues::LATEST_BUILD_NUMBER] = build_nr
+        Actions.lane_context[SharedValues::LATEST_VERSION] = build_v
+
+        return build_nr
+      end
+
+      def self.get_build_version_and_number(params)
         require 'spaceship'
 
-        result = get_build_number(params)
+        result = get_build_info(params)
         build_nr = result.build_nr
 
         # Convert build_nr to int (for legacy use) if no "." in string
@@ -19,13 +28,10 @@ module Fastlane
           build_nr = build_nr.to_i
         end
 
-        Actions.lane_context[SharedValues::LATEST_BUILD_NUMBER] = build_nr
-        Actions.lane_context[SharedValues::LATEST_VERSION] = result.build_v
-
-        return build_nr
+        return result.build_v, build_nr
       end
 
-      def self.get_build_number(params)
+      def self.get_build_info(params)
         # Prompts select team if multiple teams and none specified
         if (api_token = Spaceship::ConnectAPI::Token.from(hash: params[:api_key], filepath: params[:api_key_path]))
           UI.message("Creating authorization token for App Store Connect API")
@@ -60,17 +66,21 @@ module Fastlane
           version_number = params[:version]
           platform = params[:platform]
 
-          # Create filter for get_builds with optional version number
-          filter = { app: app.id }
+          # Create filter for get_build_uploads to exclude builds in AWAITING_UPLOAD state
+          # AWAITING_UPLOAD builds have no uploadedDate, which would break the sort order
+          filter = { state: "PROCESSING,FAILED,COMPLETE" }
+
+          # Append optional version number filter
           if version_number
-            filter["preReleaseVersion.version"] = version_number
+            filter["cfBundleShortVersionString"] = version_number
             version_number_message = "version #{version_number}"
           else
             version_number_message = "any version"
           end
 
+          # Append optional platform filter
           if platform
-            filter["preReleaseVersion.platform"] = Spaceship::ConnectAPI::Platform.map(platform)
+            filter["platform"] = Spaceship::ConnectAPI::Platform.map(platform)
             platform_message = "#{platform} platform"
           else
             platform_message = "any platform"
@@ -78,19 +88,20 @@ module Fastlane
 
           UI.message("Fetching the latest build number for #{version_number_message}")
 
-          # Get latest build for optional version number and return build number if found
-          build = Spaceship::ConnectAPI.get_builds(filter: filter, sort: "-uploadedDate", includes: "preReleaseVersion", limit: 1).first
-          if build
-            build_nr = build.version
-            UI.message("Latest upload for version #{build.app_version} on #{platform_message} is build: #{build_nr}")
-            return OpenStruct.new({ build_nr: build_nr, build_v: build.app_version })
+          # Get latest build upload for optional version number and return build number if found
+          build_upload = Spaceship::ConnectAPI.get_build_uploads(app_id: app.id, filter: filter, sort: "-uploadedDate", limit: 1).first
+          if build_upload
+            build_nr = build_upload.cf_build_version
+            build_v = build_upload.cf_build_short_version_string
+            UI.message("Latest upload for version #{build_v} on #{platform_message} is build: #{build_nr}")
+            return OpenStruct.new({ build_nr: build_nr, build_v: build_v })
           end
 
-          # Let user know that build couldn't be found
-          UI.important("Could not find a build for #{version_number_message} on #{platform_message} on App Store Connect")
+          # Let user know that build upload couldn't be found
+          UI.important("Could not find a build upload for #{version_number_message} on #{platform_message} on App Store Connect")
 
           if params[:initial_build_number].nil?
-            UI.user_error!("Could not find a build on App Store Connect - and 'initial_build_number' option is not set")
+            UI.user_error!("Could not find a build upload on App Store Connect - and 'initial_build_number' option is not set")
           else
             build_nr = params[:initial_build_number]
             UI.message("Using initial build number of #{build_nr}")
@@ -125,7 +136,7 @@ module Fastlane
                                        end),
           FastlaneCore::ConfigItem.new(key: :api_key,
                                        env_names: ["APPSTORE_BUILD_NUMBER_API_KEY", "APP_STORE_CONNECT_API_KEY"],
-                                       description: "Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#use-return-value-and-pass-in-as-an-option)",
+                                       description: "Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)",
                                        type: Hash,
                                        default_value: Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::APP_STORE_CONNECT_API_KEY],
                                        default_value_dynamic: true,
@@ -134,7 +145,7 @@ module Fastlane
                                        conflicting_options: [:api_key_path]),
           FastlaneCore::ConfigItem.new(key: :initial_build_number,
                                        env_name: "INITIAL_BUILD_NUMBER",
-                                       description: "sets the build number to given value if no build is in current train",
+                                       description: "sets the build number to given value if no build (upload) is in current train",
                                        skip_type_validation: true), # as we also allow integers, which we convert to strings anyway
           FastlaneCore::ConfigItem.new(key: :app_identifier,
                                        short_option: "-a",
@@ -180,7 +191,7 @@ module Fastlane
                                        optional: true,
                                        default_value: "ios",
                                        verify_block: proc do |value|
-                                         UI.user_error!("The platform can only be ios, appletvos, or osx") unless %('ios', 'appletvos', 'osx').include?(value)
+                                         UI.user_error!("The platform can only be ios, appletvos/tvos, xros or osx") unless %w(ios appletvos tvos xros osx).include?(value)
                                        end),
           FastlaneCore::ConfigItem.new(key: :team_name,
                                        short_option: "-e",

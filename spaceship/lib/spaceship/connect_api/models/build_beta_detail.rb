@@ -32,6 +32,7 @@ module Spaceship
         IN_BETA_REVIEW = "IN_BETA_REVIEW"
         BETA_REJECTED = "BETA_REJECTED"
         BETA_APPROVED = "BETA_APPROVED"
+        NOT_APPLICABLE = "NOT_APPLICABLE"
       end
 
       attr_mapping({
@@ -51,6 +52,10 @@ module Spaceship
       #
       def ready_for_internal_testing?
         return internal_build_state == InternalState::READY_FOR_BETA_TESTING
+      end
+
+      def processed?
+        return internal_build_state != InternalState::PROCESSING && external_build_state != ExternalState::PROCESSING
       end
 
       def ready_for_beta_submission?

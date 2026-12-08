@@ -1,23 +1,30 @@
 #!/bin/zsh
 
 _fastlane_complete() {
-  local word completions
+  local word completions dir file
+  local -a imported_files
   word="$1"
 
   # look for Fastfile either in this directory or fastlane/ then grab the lane names
   if [[ -e "Fastfile" ]] then
-    file="Fastfile"
+    dir="."
   elif [[ -e "fastlane/Fastfile" ]] then
-    file="fastlane/Fastfile"
+    dir="fastlane"
   elif [[ -e ".fastlane/Fastfile" ]] then
-    file=".fastlane/Fastfile"
+    dir=".fastlane"
+  else
+    return 1
   fi
+  # add the files the Fastfile imports with import("...") or import('...')
+  imported_files=("Fastfile" ${(f)"$(sed -En "s/^[ 	]*import\([\"']([^\"']+)[\"']\)[ 	]*$/\1/p" "$dir/Fastfile")"})
+  for file in "${imported_files[@]}"; do
+    if [[ -f "$dir/$file" ]] then
+      # parse 'beta' out of 'lane :beta do', etc
+      completions="${completions:+$completions }$(sed -En 's/^[ 	]*lane +:([^ 	]+).*$/\1/p' "$dir/$file")"
+    fi
+  done
+  completions="$completions update_fastlane"
 
-  # parse 'beta' out of 'lane :beta do', etc
-  completions=`cat $file | grep "^\s*lane \:" | awk -F ':' '{print $2}' | awk -F ' ' '{print $1}'`
-  completions="$completions
-update_fastlane"
-
-  reply=( "${(ps:\n:)completions}" )
+  reply=( "${=completions}" )
 }
 

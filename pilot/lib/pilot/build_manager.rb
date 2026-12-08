@@ -16,7 +16,12 @@ module Pilot
       should_login_in_start = options[:apple_id].nil?
       start(options, should_login: should_login_in_start)
 
-      UI.user_error!("No ipa file given") unless config[:ipa]
+      UI.user_error!("No ipa or pkg file given") if config[:ipa].nil? && config[:pkg].nil?
+
+      if config[:ipa] && config[:pkg]
+        UI.important("WARNING: Both `ipa` and `pkg` options are defined either explicitly or with default_value (build found in directory)")
+        UI.important("Uploading `ipa` is preferred by default. Set `app_platform` to `osx` to force uploading `pkg`")
+      end
 
       check_for_changelog_or_whats_new!(options)
 
@@ -25,17 +30,35 @@ module Pilot
       dir = Dir.mktmpdir
 
       platform = fetch_app_platform
-      package_path = FastlaneCore::IpaUploadPackageBuilder.new.generate(app_id: fetch_app_id,
-                                                                      ipa_path: options[:ipa],
+      ipa_path = options[:ipa]
+      if ipa_path && platform != 'osx'
+        asset_path = ipa_path
+        app_identifier = config[:app_identifier] || fetch_app_identifier
+        short_version = config[:app_version] || FastlaneCore::IpaFileAnalyser.fetch_app_version(ipa_path)
+        bundle_version = config[:build_number] || FastlaneCore::IpaFileAnalyser.fetch_app_build(ipa_path)
+        package_path = FastlaneCore::IpaUploadPackageBuilder.new.generate(app_id: fetch_app_id,
+                                                                      ipa_path: ipa_path,
                                                                   package_path: dir,
-                                                                      platform: platform)
+                                                                      platform: platform,
+                                                                app_identifier: app_identifier,
+                                                                 short_version: short_version,
+                                                                bundle_version: bundle_version)
+      else
+        pkg_path = options[:pkg]
+        asset_path = pkg_path
+        package_path = FastlaneCore::PkgUploadPackageBuilder.new.generate(app_id: fetch_app_id,
+                                                                        pkg_path: pkg_path,
+                                                                    package_path: dir,
+                                                                        platform: platform)
+      end
 
       transporter = transporter_for_selected_team(options)
-      result = transporter.upload(package_path: package_path)
+      result = transporter.upload(package_path: package_path, asset_path: asset_path, platform: platform)
 
       unless result
         transporter_errors = transporter.displayable_errors
-        UI.user_error!("Error uploading ipa file: \n #{transporter_errors}")
+        file_type = platform == "osx" ? "pkg" : "ipa"
+        UI.user_error!("Error uploading #{file_type} file: \n #{transporter_errors}")
       end
 
       UI.success("Successfully uploaded the new binary to App Store Connect")
@@ -48,6 +71,7 @@ module Pilot
           UI.important("`skip_waiting_for_build_processing` used and no `changelog` supplied - skipping waiting for build processing")
           return
         else
+          UI.important("`skip_waiting_for_build_processing` used and `changelog` supplied - will wait until build appears on App Store Connect, update the changelog and then skip the rest of the remaining of the processing steps.")
           return_when_build_appears = true
         end
       end
@@ -55,8 +79,10 @@ module Pilot
       # Calling login again here is needed if login was not called during 'start'
       login unless should_login_in_start
 
-      UI.message("If you want to skip waiting for the processing to be finished, use the `skip_waiting_for_build_processing` option")
-      UI.message("Note that if `skip_waiting_for_build_processing` is used but a `changelog` is supplied, this process will wait for the build to appear on AppStoreConnect, update the changelog and then skip the remaining of the processing steps.")
+      if config[:skip_waiting_for_build_processing].nil?
+        UI.message("If you want to skip waiting for the processing to be finished, use the `skip_waiting_for_build_processing` option")
+        UI.message("Note that if `skip_waiting_for_build_processing` is used but a `changelog` is supplied, this process will wait for the build to appear on App Store Connect, update the changelog and then skip the remaining of the processing steps.")
+      end
 
       latest_build = wait_for_build_processing_to_be_complete(return_when_build_appears)
       distribute(options, build: latest_build)
@@ -91,9 +117,12 @@ module Pilot
 
     def wait_for_build_processing_to_be_complete(return_when_build_appears = false)
       platform = fetch_app_platform
-      if config[:ipa]
+      if config[:ipa] && platform != "osx" && !config[:distribute_only]
         app_version = FastlaneCore::IpaFileAnalyser.fetch_app_version(config[:ipa])
         app_build = FastlaneCore::IpaFileAnalyser.fetch_app_build(config[:ipa])
+      elsif config[:pkg] && !config[:distribute_only]
+        app_version = FastlaneCore::PkgFileAnalyser.fetch_app_version(config[:pkg])
+        app_build = FastlaneCore::PkgFileAnalyser.fetch_app_build(config[:pkg])
       else
         app_version = config[:app_version]
         app_build = config[:build_number]
@@ -108,7 +137,8 @@ module Pilot
         timeout_duration: config[:wait_processing_timeout_duration],
         return_when_build_appears: return_when_build_appears,
         return_spaceship_testflight_build: false,
-        select_latest: config[:distribute_only]
+        select_latest: config[:distribute_only],
+        wait_for_build_beta_detail_processing: true
       )
 
       unless latest_build.app_version == app_version && latest_build.version == app_build
@@ -136,13 +166,13 @@ module Pilot
           end
         end
         platform = Spaceship::ConnectAPI::Platform.map(fetch_app_platform)
-        build ||= Spaceship::ConnectAPI::Build.all(app_id: app.id, version: app_version, build_number: build_number, sort: "-uploadedDate", platform: platform, limit: 1).first
+        build ||= Spaceship::ConnectAPI::Build.all(app_id: app.id, version: app_version, build_number: build_number, sort: "-uploadedDate", platform: platform, limit: Spaceship::ConnectAPI::Platform::ALL.size).first
       end
 
       # Verify the build has all the includes that we need
       # and fetch a new build if not
       if build && (!build.app || !build.build_beta_detail || !build.pre_release_version)
-        UI.important("Build did include information for app, build beta detail and pre release version")
+        UI.important("Build did not include information for app, build beta detail and pre release version")
         UI.important("Fetching a new build with all the information needed")
         build = Spaceship::ConnectAPI::Build.get(build_id: build.id)
       end
@@ -188,28 +218,28 @@ module Pilot
       end
 
       # Get processing builds
-      build_deliveries = app.get_build_deliveries.map do |build_delivery|
+      processing_builds = app.get_builds(filter: { processingState: "PROCESSING" }, includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
-          build_delivery.cf_build_short_version_string,
-          build_delivery.cf_build_version
+          build.app_version,
+          build.version
         ]
       end
 
       # Get processed builds
-      builds = app.get_builds(includes: "betaBuildMetrics,preReleaseVersion", sort: "-uploadedDate").map do |build|
+      builds = app.get_builds(includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
           build.app_version,
           build.version,
-          (build.beta_build_metrics || []).map(&:install_count).compact.reduce(:+)
+          build.fetch_install_count
         ]
       end
 
-      # Only show table if there are any build deliveries
-      unless build_deliveries.empty?
+      # Only show table if there are any processing builds
+      unless processing_builds.empty?
         puts(Terminal::Table.new(
                title: "#{app.name} Processing Builds".green,
                headings: ["Version #", "Build #"],
-               rows: FastlaneCore::PrintTable.transform_output(build_deliveries)
+               rows: FastlaneCore::PrintTable.transform_output(processing_builds)
         ))
       end
 
@@ -263,6 +293,12 @@ module Pilot
           auto_notify_enabled: options[:notify_external_testers]
         })
       end
+
+      # Handle beta app clip invocations
+      update_app_clip_invocations(options: options, build: build)
+
+      # Handle routing app coverage file
+      update_routing_app_coverage(options)
     end
 
     def self.truncate_changelog(changelog)
@@ -293,7 +329,7 @@ module Pilot
 
     def self.strip_emoji(changelog)
       if changelog && changelog =~ emoji_regex
-        changelog.gsub!(emoji_regex, "")
+        changelog = changelog.gsub(emoji_regex, "")
         UI.important("Emoji symbols have been removed from the changelog, since they're not allowed by Apple.")
       end
       changelog
@@ -301,7 +337,7 @@ module Pilot
 
     def self.strip_less_than_sign(changelog)
       if changelog && changelog.include?("<")
-        changelog.delete!("<")
+        changelog = changelog.delete("<")
         UI.important("Less than signs (<) have been removed from the changelog, since they're not allowed by Apple.")
       end
       changelog
@@ -344,12 +380,17 @@ module Pilot
     end
 
     def reject_build_waiting_for_review(build)
-      waiting_for_review_build = build.app.get_builds(filter: { "betaAppReviewSubmission.betaReviewState" => "WAITING_FOR_REVIEW" }, includes: "betaAppReviewSubmission,preReleaseVersion").first
+      waiting_for_review_build = build.app.get_builds(
+        filter: { "betaAppReviewSubmission.betaReviewState" => "WAITING_FOR_REVIEW,IN_REVIEW",
+                  "expired" => false,
+                  "preReleaseVersion.version" => build.pre_release_version.version },
+        includes: "betaAppReviewSubmission,preReleaseVersion"
+      ).first
       unless waiting_for_review_build.nil?
         UI.important("Another build is already in review. Going to remove that build and submit the new one.")
-        UI.important("Deleting beta app review submission for build: #{waiting_for_review_build.app_version} - #{waiting_for_review_build.version}")
-        waiting_for_review_build.beta_app_review_submission.delete!
-        UI.success("Deleted beta app review submission for previous build: #{waiting_for_review_build.app_version} - #{waiting_for_review_build.version}")
+        UI.important("Canceling beta app review submission for build: #{waiting_for_review_build.app_version} - #{waiting_for_review_build.version}")
+        waiting_for_review_build.expire!
+        UI.success("Canceled beta app review submission for previous build: #{waiting_for_review_build.app_version} - #{waiting_for_review_build.version}")
       end
     end
 
@@ -362,30 +403,41 @@ module Pilot
     end
 
     # If App Store Connect API token, use token.
-    # If itc_provider was explicitly specified, use it.
+    # If api_key is specified and it is an Individual API Key, don't use token but use username.
+    # If itc_provider or provider_public_id was explicitly specified, use it.
     # If there are multiple teams, infer the provider from the selected team name.
     # If there are fewer than two teams, don't infer the provider.
     def transporter_for_selected_team(options)
       # Use JWT auth
       api_token = Spaceship::ConnectAPI.token
+      api_key = if options[:api_key].nil? && !api_token.nil?
+                  # Load api key info if user set api_key_path, not api_key
+                  { key_id: api_token.key_id, issuer_id: api_token.issuer_id, key: api_token.key_raw }
+                elsif !options[:api_key].nil?
+                  api_key = options[:api_key].transform_keys(&:to_sym).dup
+                  # key is still base 64 style if api_key is loaded from option
+                  api_key[:key] = Base64.decode64(api_key[:key]) if api_key[:is_key_content_base64]
+                  api_key
+                end
+
       unless api_token.nil?
         api_token.refresh! if api_token.expired?
-        return FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, api_token.text)
+        return FastlaneCore::ItunesTransporter.new(nil, nil, false, nil, api_token.text, altool_compatible_command: true, api_key: api_key, provider_public_id: nil)
       end
 
       # Otherwise use username and password
       tunes_client = Spaceship::ConnectAPI.client ? Spaceship::ConnectAPI.client.tunes_client : nil
 
-      generic_transporter = FastlaneCore::ItunesTransporter.new(options[:username], nil, false, options[:itc_provider])
-      return generic_transporter if options[:itc_provider] || tunes_client.nil?
+      generic_transporter = FastlaneCore::ItunesTransporter.new(options[:username], nil, false, options[:itc_provider], altool_compatible_command: true, api_key: api_key, provider_public_id: options[:provider_public_id])
+      return generic_transporter if options[:itc_provider] || options[:provider_public_id] || tunes_client.nil?
       return generic_transporter unless tunes_client.teams.count > 1
 
       begin
-        team = tunes_client.teams.find { |t| t['contentProvider']['contentProviderId'].to_s == tunes_client.team_id }
-        name = team['contentProvider']['name']
+        team = tunes_client.teams.find { |t| t['providerId'].to_s == tunes_client.team_id }
+        name = team['name']
         provider_id = generic_transporter.provider_ids[name]
         UI.verbose("Inferred provider id #{provider_id} for team #{name}.")
-        return FastlaneCore::ItunesTransporter.new(options[:username], nil, false, provider_id)
+        return FastlaneCore::ItunesTransporter.new(options[:username], nil, false, provider_id, altool_compatible_command: true, api_key: api_key)
       rescue => ex
         STDERR.puts(ex.to_s)
         UI.verbose("Couldn't infer a provider short name for team with id #{tunes_client.team_id} automatically: #{ex}. Proceeding without provider short name.")
@@ -399,18 +451,18 @@ module Pilot
       # This is where we could add a check to see if encryption is required and has been updated
       uploaded_build = set_export_compliance_if_needed(uploaded_build, options)
 
-      if options[:groups] || options[:distribute_external]
+      if options[:submit_beta_review] && (options[:groups] || options[:distribute_external])
         if uploaded_build.ready_for_beta_submission?
           uploaded_build.post_beta_app_review_submission
         else
-          UI.message("Build #{uploaded_build.app_version} - #{uploaded_build.version} already submitted for review")
+          log_beta_review_submission_state(uploaded_build)
         end
       end
 
       if options[:groups]
         app = uploaded_build.app
         beta_groups = app.get_beta_groups.select do |group|
-          options[:groups].include?(group.name)
+          group.matches_identifiers?(options[:groups])
         end
 
         unless beta_groups.empty?
@@ -425,6 +477,24 @@ module Pilot
       end
 
       true
+    end
+
+    def log_beta_review_submission_state(uploaded_build)
+      external_state = uploaded_build.build_beta_detail.external_build_state
+      build_description = "Build #{uploaded_build.app_version} - #{uploaded_build.version}"
+
+      case external_state
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::WAITING_FOR_BETA_REVIEW,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_REVIEW
+        UI.message("#{build_description} has already been submitted for beta review (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_APPROVED,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_TESTING
+        UI.message("#{build_description} has already been approved for beta testing (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_REJECTED
+        UI.important("#{build_description} was rejected during beta review (external state: #{external_state})")
+      else
+        UI.message("#{build_description} cannot be submitted for beta review (external state: #{external_state})")
+      end
     end
 
     def set_export_compliance_if_needed(uploaded_build, options)
@@ -558,7 +628,6 @@ module Pilot
       attributes[:autoNotifyEnabled] = info[:auto_notify_enabled] if info.key?(:auto_notify_enabled)
       build_beta_detail = build.build_beta_detail
 
-      # https://github.com/fastlane/fastlane/pull/16006
       if build_beta_detail
         Spaceship::ConnectAPI.patch_build_beta_details(build_beta_details_id: build_beta_detail.id, attributes: attributes)
       else
@@ -566,6 +635,99 @@ module Pilot
           UI.important("Unable to auto notify testers as the build did not include beta detail information - this is likely a temporary issue on TestFlight.")
         end
       end
+    end
+
+    def update_app_clip_invocations(options:, build:)
+      app_clip_invocations = options[:app_clip_invocations]
+      return unless app_clip_invocations
+
+      app_clip_build_bundle = build.build_bundles.find { |bundle| bundle.bundle_type.eql?("APP_CLIP") }
+      unless app_clip_build_bundle
+        UI.important("Skipping adding the app clip invocations. Cannot find the app clip build bundle for this build.")
+        return
+      end
+
+      # Beta app clip invocations from previous builds may be copied by ASC over to the uploaded
+      # build, so we have to check against what the user specified.
+      existing_invocations = Spaceship::ConnectAPI::BetaAppClipInvocation.find_all(build_bundle_id: app_clip_build_bundle.id)
+
+      if options[:overwrite_app_clip_invocations]
+        existing_invocations.each do |existing_invocation|
+          existing_invocation.delete
+          UI.message("Deleted existing beta app clip invocation: #{existing_invocation.url}")
+        end
+        existing_invocations = []
+      end
+
+      app_clip_invocations.each do |invocation|
+        # This is an additive function, meaning it won't delete existing invocations only update their localizations if needed.
+        existing_invocation = existing_invocations.find { |i| i.url.eql?(invocation[:url]) }
+
+        if existing_invocation.nil?
+          # Create it
+          localized_titles = []
+          invocation[:title].keys.map { |locale|
+            localized_titles << {
+              locale: locale,
+              title: invocation[:title][locale]
+            }
+          }
+
+          Spaceship::ConnectAPI::BetaAppClipInvocation.create(build_bundle_id: app_clip_build_bundle.id, attributes: { url: invocation[:url] }, localized_titles: localized_titles)
+          UI.message("Created beta app clip invocation for #{invocation[:url]}")
+        else
+          # Check if we should update it
+          existing_invocation_localizations = existing_invocation.beta_app_clip_invocation_localizations
+
+          invocation[:title].keys.each do |locale|
+            existing_localization = existing_invocation_localizations.find { |l| l.locale.eql?(locale.to_s) }
+
+            invocation_title = invocation[:title][locale]
+            if existing_localization.nil?
+              # Create the localization
+              Spaceship::ConnectAPI::BetaAppClipInvocationLocalization.create(beta_app_clip_invocation_id: existing_invocation.id, attributes: { locale: locale, title: invocation_title })
+              UI.message("Created beta app clip localization #{locale} #{invocation[:url]}")
+            else
+              # Check if we should update it
+              if !existing_localization.title.eql?(invocation_title)
+                existing_localization.update(attributes: { title: invocation_title })
+                UI.message("Updated beta app clip localization #{locale} #{invocation[:url]}")
+              else
+                UI.message("Skipping beta app clip localization #{locale} as it already exists.")
+              end
+            end
+          end
+        end
+      end
+    end
+
+    def update_routing_app_coverage(options)
+      # Skip logic entirely if no coverage file passed. So status-quo stays the same.
+      return unless options[:routing_app_coverage_file]
+
+      # We can only attach a coverage file to build upload - so pick the most recent edit.
+      platform = Spaceship::ConnectAPI::Platform.map(fetch_app_platform)
+      version = app.get_edit_app_store_version(platform: platform)
+      unless version
+        UI.important("Skipping upload of routing app coverage file - could not find an editable app store version")
+        return
+      end
+
+      routing_app_coverage =
+        begin
+          version.fetch_routing_app_coverage
+        rescue => error
+          UI.important("Error fetching routing app coverage - #{error.message}")
+          nil
+        end
+
+      if routing_app_coverage
+        UI.message("Removing previous routing app coverage file from App Store Connect")
+        routing_app_coverage.delete!
+      end
+
+      UI.message("Uploading routing app coverage file to App Store Connect")
+      version.upload_routing_app_coverage(path: options[:routing_app_coverage_file])
     end
   end
   # rubocop:enable Metrics/ClassLength
