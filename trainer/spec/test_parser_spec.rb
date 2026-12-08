@@ -615,6 +615,49 @@ describe Trainer do
       end
     end
 
+    # JSON that xcresulttool 25 (Xcode 27) printed for the unit test targets of the fixture project.
+    # Failure messages have no `File.swift:42: ` prefix; their location is in `sourceLocation`, as an absolute path.
+    describe 'Xcode 27 (xcresulttool 25) JSON' do
+      let(:xcresult_path) { File.expand_path('../fixtures/Xcode27-Mixed-XCTest-SwiftTesting.xcresult', __FILE__) }
+      let(:json_fixture) { JSON.parse(File.read(File.expand_path('../fixtures/Xcode27-Mixed-XCTest-SwiftTesting.json', __FILE__))) }
+
+      before do
+        allow(Trainer::XCResult::Parser).to receive(:xcresult_to_json).with(xcresult_path).and_return(json_fixture)
+        # The checkout folder of the CI run that the fixture paths point to
+        allow(Dir).to receive(:pwd).and_return('/Users/runner/work/fastlane/fastlane')
+      end
+
+      it 'generates correct JUnit XML including retries' do
+        junit_xml = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path).to_xml
+
+        expected_xml = File.read(File.expand_path('../fixtures/Xcode27-Mixed-XCTest-SwiftTesting-WithRetries.junit', __FILE__))
+        expect(junit_xml.chomp).to eq(expected_xml.chomp)
+      end
+
+      it 'generates correct JUnit XML excluding retries' do
+        junit_xml = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path, output_remove_retry_attempts: true).to_xml
+
+        expected_xml = File.read(File.expand_path('../fixtures/Xcode27-Mixed-XCTest-SwiftTesting-WithoutRetries.junit', __FILE__))
+        expect(junit_xml.chomp).to eq(expected_xml.chomp)
+      end
+
+      it 'writes the failure location relative to the working directory' do
+        doc = REXML::Document.new(Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path).to_xml)
+        failure = REXML::XPath.first(doc, "//testcase[@name='testBasicAssertions()']/failure")
+
+        expect(failure.attributes['message']).to eq('XCTAssertFalse failed - False should be false')
+        expect(failure.text).to eq('trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift:53')
+      end
+
+      it 'keeps the absolute path of a failure outside the working directory' do
+        allow(Dir).to receive(:pwd).and_return('/Users/runner/work/other')
+        doc = REXML::Document.new(Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path).to_xml)
+        failure = REXML::XPath.first(doc, "//testcase[@name='testBasicAssertions()']/failure")
+
+        expect(failure.text).to eq('/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift:53')
+      end
+    end
+
     # Like the Xcode 26 group, reads the JSON xcresulttool 23 printed for the bundle, so it runs on every Xcode.
     # This fixture has nested suites and retries.
     describe 'Xcode 16 (xcresulttool 23) JSON with flatten_nested_testsuites' do

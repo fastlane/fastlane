@@ -51,4 +51,54 @@ describe Trainer::XCResult::TestCase do
       expect(test_cases.last.failure_messages).to eq(['b failed on B'])
     end
   end
+
+  describe '#to_xml_nodes' do
+    def failure_nodes(failure_messages)
+      test_case = described_class.new(
+        name: 'testExample()',
+        identifier: 'TestTests/testExample()',
+        duration: 0.1,
+        result: 'Failed',
+        classname: 'TestTests',
+        failure_messages: failure_messages
+      )
+      test_case.to_xml_nodes.first.get_elements('failure')
+    end
+
+    it 'adds the file and line from the failure message as the failure text' do
+      failure = failure_nodes(['TestTests.swift:42: XCTAssertTrue failed']).first
+
+      expect(failure.attributes['message']).to eq('TestTests.swift:42: XCTAssertTrue failed')
+      expect(failure.text).to eq('TestTests.swift:42')
+    end
+
+    it 'keeps multi-line failure messages intact' do
+      message = "TestTests.swift:7: Expectation failed: (count → 11) < 8\nToo short"
+      failure = failure_nodes([message]).first
+
+      expect(failure.attributes['message']).to eq(message)
+      expect(failure.text).to eq('TestTests.swift:7')
+    end
+
+    it 'adds one failure element per failure message' do
+      failures = failure_nodes(['A.swift:1: first', 'B.swift:2: second'])
+
+      expect(failures.map(&:text)).to eq(['A.swift:1', 'B.swift:2'])
+      expect(failures.map { |f| f.attributes['message'] }).to eq(['A.swift:1: first', 'B.swift:2: second'])
+    end
+
+    it 'adds no failure text when the message has no location' do
+      failure = failure_nodes(['Test crashed with signal kill']).first
+
+      expect(failure.attributes['message']).to eq('Test crashed with signal kill')
+      expect(failure.text).to be_nil
+    end
+
+    it 'adds an empty failure element when there is no failure message' do
+      failure = failure_nodes([]).first
+
+      expect(failure.attributes['message']).to be_nil
+      expect(failure.text).to be_nil
+    end
+  end
 end

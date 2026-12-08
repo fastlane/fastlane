@@ -3,7 +3,7 @@
   <testsuite name='FastlaneTrainerExampleTests' time='17.362419724464417' tests='171' failures='15' skipped='6'>
     <testsuite name='FastlaneTrainer Tests' time='17.362419724464417' tests='171' failures='15' skipped='6'>
       <testcase name='Conditionally skipped test' classname='FastlaneTrainerTests' time='1.545529842376709'>
-        <failure message='FastlaneTrainerExampleTests.swift:122: Caught error: TestError(message: &quot;Experimental features not enabled&quot;)'/>
+        <failure message='FastlaneTrainerExampleTests.swift:122: Caught error: TestError(message: &quot;Experimental features not enabled&quot;)'>FastlaneTrainerExampleTests.swift:122</failure>
         <properties>
           <property name='repetition' value='Retry 2'/>
         </properties>
@@ -37,7 +37,7 @@
         </properties>
       </testcase>
       <testcase name='Validate multiple strings (&quot;FastlaneTrainer&quot;)' classname='FastlaneTrainerTests' time='0.3406839370727539'>
-        <failure message='FastlaneTrainerExampleTests.swift:50: Expectation failed: (input.count → 15) &lt; 8'/>
+        <failure message='FastlaneTrainerExampleTests.swift:50: Expectation failed: (input.count → 15) &lt; 8'>FastlaneTrainerExampleTests.swift:50</failure>
         <properties>
           <property name='testname' value='Validate multiple strings'/>
           <property name='argument' value='&quot;FastlaneTrainer&quot;'/>
@@ -108,7 +108,7 @@
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters()' classname='FastlaneTrainerTests' time='0.6119751930236816'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 0) &gt; 6
-Character '/>
+Character '>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value=''/>
@@ -117,7 +117,7 @@ Character '/>
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0001)' classname='FastlaneTrainerTests' time='0.2750110626220703'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 1) &gt; 6
-Character \u0001 has ASCII value &lt;= 6'/>
+Character \u0001 has ASCII value &lt;= 6'>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value='\u0001'/>
@@ -126,7 +126,7 @@ Character \u0001 has ASCII value &lt;= 6'/>
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0002)' classname='FastlaneTrainerTests' time='0.0014960765838623047'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 2) &gt; 6
-Character \u0002 has ASCII value &lt;= 6'/>
+Character \u0002 has ASCII value &lt;= 6'>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value='\u0002'/>
@@ -135,7 +135,7 @@ Character \u0002 has ASCII value &lt;= 6'/>
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0003)' classname='FastlaneTrainerTests' time='0.0001289844512939453'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 3) &gt; 6
-Character \u0003 has ASCII value &lt;= 6'/>
+Character \u0003 has ASCII value &lt;= 6'>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value='\u0003'/>
@@ -144,7 +144,7 @@ Character \u0003 has ASCII value &lt;= 6'/>
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0004)' classname='FastlaneTrainerTests' time='8.916854858398438e-05'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 4) &gt; 6
-Character \u0004 has ASCII value &lt;= 6'/>
+Character \u0004 has ASCII value &lt;= 6'>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value='\u0004'/>
@@ -153,7 +153,7 @@ Character \u0004 has ASCII value &lt;= 6'/>
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0005)' classname='FastlaneTrainerTests' time='0.0006990432739257812'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 5) &gt; 6
-Character \u0005 has ASCII value &lt;= 6'/>
+Character \u0005 has ASCII value &lt;= 6'>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value='\u0005'/>
@@ -162,7 +162,7 @@ Character \u0005 has ASCII value &lt;= 6'/>
       </testcase>
       <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0006)' classname='FastlaneTrainerTests' time='9.298324584960938e-05'>
         <failure message='FastlaneTrainerExampleTests.swift:67: Expectation failed: (asciiCharacter.asciiValue ?? 0 → 6) &gt; 6
-Character \u0006 has ASCII value &lt;= 6'/>
+Character \u0006 has ASCII value &lt;= 6'>FastlaneTrainerExampleTests.swift:67</failure>
         <properties>
           <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
           <property name='argument' value='\u0006'/>
@@ -1062,7 +1062,7 @@ Character \u0006 has ASCII value &lt;= 6'/>
           </testsuite>
           <testsuite name='Creation' time='0.2890138626098633' tests='1' failures='1' skipped='0'>
             <testcase name='Post length validation' classname='FastlaneTrainerTests.ContentTests.PostTests.CreationTests' time='0.5742919445037842'>
-              <failure message='FastlaneTrainerExampleTests.swift:232: Expectation failed: (longPost.count → 1000) &lt;= 500'/>
+              <failure message='FastlaneTrainerExampleTests.swift:232: Expectation failed: (longPost.count → 1000) &lt;= 500'>FastlaneTrainerExampleTests.swift:232</failure>
               <properties>
                 <property name='repetition' value='Retry 2'/>
               </properties>
@@ -1140,9 +1140,9 @@ Character \u0006 has ASCII value &lt;= 6'/>
           <testsuite name='Password Validation' time='0.6201525926589966' tests='2' failures='1' skipped='0'>
             <testcase name='Password length requirements' classname='FastlaneTrainerTests.UserTests.RegistrationTests.PasswordTests' time='0.6616420745849609'>
               <failure message='FastlaneTrainerExampleTests.swift:162: Expectation failed: (password.count → 11) &lt; 8
-Password &apos;justbarely8&apos; is too short'/>
+Password &apos;justbarely8&apos; is too short'>FastlaneTrainerExampleTests.swift:162</failure>
               <failure message='FastlaneTrainerExampleTests.swift:162: Expectation failed: (password.count → 16) &lt; 8
-Password &apos;thisislongenough&apos; is too short'/>
+Password &apos;thisislongenough&apos; is too short'>FastlaneTrainerExampleTests.swift:162</failure>
               <properties>
                 <property name='repetition' value='Retry 2'/>
               </properties>
@@ -1203,7 +1203,7 @@ Password &apos;thisislongenough&apos; is too short'/>
             </properties>
           </testcase>
           <testcase name='Feature flag dependent tests (&quot;experimental_feature&quot;)' classname='FastlaneTrainerTests.SkipTests.FeatureFlagTests' time='0.290726900100708'>
-            <failure message='FastlaneTrainerExampleTests.swift:340: Caught error: TestError(message: &quot;Feature \&apos;experimental_feature\&apos; is not enabled&quot;)'/>
+            <failure message='FastlaneTrainerExampleTests.swift:340: Caught error: TestError(message: &quot;Feature \&apos;experimental_feature\&apos; is not enabled&quot;)'>FastlaneTrainerExampleTests.swift:340</failure>
             <properties>
               <property name='testname' value='Feature flag dependent tests'/>
               <property name='argument' value='&quot;experimental_feature&quot;'/>
@@ -1211,7 +1211,7 @@ Password &apos;thisislongenough&apos; is too short'/>
             </properties>
           </testcase>
           <testcase name='Feature flag dependent tests (&quot;premium_feature&quot;)' classname='FastlaneTrainerTests.SkipTests.FeatureFlagTests' time='0.2906479835510254'>
-            <failure message='FastlaneTrainerExampleTests.swift:340: Caught error: TestError(message: &quot;Feature \&apos;premium_feature\&apos; is not enabled&quot;)'/>
+            <failure message='FastlaneTrainerExampleTests.swift:340: Caught error: TestError(message: &quot;Feature \&apos;premium_feature\&apos; is not enabled&quot;)'>FastlaneTrainerExampleTests.swift:340</failure>
             <properties>
               <property name='testname' value='Feature flag dependent tests'/>
               <property name='argument' value='&quot;premium_feature&quot;'/>
@@ -1221,14 +1221,14 @@ Password &apos;thisislongenough&apos; is too short'/>
         </testsuite>
         <testsuite name='Resource-Dependent Tests' time='0.5805871486663818' tests='2' failures='2' skipped='0'>
           <testcase name='Network-dependent test' classname='FastlaneTrainerTests.SkipTests.ResourceTests' time='0.5748050212860107'>
-            <failure message='FastlaneTrainerExampleTests.swift:297: Caught error: TestError(message: &quot;Test requires network access&quot;)'/>
+            <failure message='FastlaneTrainerExampleTests.swift:297: Caught error: TestError(message: &quot;Test requires network access&quot;)'>FastlaneTrainerExampleTests.swift:297</failure>
             <properties>
               <property name='repetition' value='Retry 2'/>
               <property name='tag1' value='network'/>
             </properties>
           </testcase>
           <testcase name='Database test with cleanup' classname='FastlaneTrainerTests.SkipTests.ResourceTests' time='0.5747461318969727'>
-            <failure message='FastlaneTrainerExampleTests.swift:307: Caught error: TestError(message: &quot;Database not available&quot;)'/>
+            <failure message='FastlaneTrainerExampleTests.swift:307: Caught error: TestError(message: &quot;Database not available&quot;)'>FastlaneTrainerExampleTests.swift:307</failure>
             <properties>
               <property name='repetition' value='Retry 2'/>
               <property name='tag1' value='database'/>
@@ -1249,7 +1249,7 @@ Password &apos;thisislongenough&apos; is too short'/>
       <testcase name='testAsyncOperationWithExpectation()' classname='FastlaneTrainerExampleXCTests' time='0.10597693920135498'/>
       <testcase name='testB_SecondTest()' classname='FastlaneTrainerExampleXCTests' time='0.0006200075149536133'/>
       <testcase name='testBasicAssertions()' classname='FastlaneTrainerExampleXCTests' time='0.0012729167938232422'>
-        <failure message='FastlaneTrainerExampleXCTests.swift:53: XCTAssertFalse failed - False should be false'/>
+        <failure message='FastlaneTrainerExampleXCTests.swift:53: XCTAssertFalse failed - False should be false'>FastlaneTrainerExampleXCTests.swift:53</failure>
         <properties>
           <property name='repetition' value='Retry 2'/>
         </properties>
@@ -1274,27 +1274,27 @@ Password &apos;thisislongenough&apos; is too short'/>
   <testsuite name='FastlaneTrainerExampleUITests' time='67.41378903388977' tests='10' failures='4' skipped='0'>
     <testsuite name='FastlaneTrainerExampleUITests' time='50.405019998550415' tests='6' failures='4' skipped='0'>
       <testcase name='testAccessibilityAndScreenshots()' classname='FastlaneTrainerExampleUITests' time='3.9857749938964844'>
-        <failure message='FastlaneTrainerExampleUITests.swift:129: XCTAssertTrue failed'/>
+        <failure message='FastlaneTrainerExampleUITests.swift:129: XCTAssertTrue failed'>FastlaneTrainerExampleUITests.swift:129</failure>
         <properties>
           <property name='repetition' value='Retry 2'/>
         </properties>
       </testcase>
       <testcase name='testAlertHandling()' classname='FastlaneTrainerExampleUITests' time='6.358703970909119'/>
       <testcase name='testBasicNavigation()' classname='FastlaneTrainerExampleUITests' time='8.151371002197266'>
-        <failure message='FastlaneTrainerExampleUITests.swift:43: Failed to tap &quot;Details&quot; Button: No matches found for first query match sequence: `Descendants matching type Button` -&gt; `Elements matching predicate &apos;&quot;Details&quot; IN identifiers&apos;`, given input App element pid: 14039'/>
+        <failure message='FastlaneTrainerExampleUITests.swift:43: Failed to tap &quot;Details&quot; Button: No matches found for first query match sequence: `Descendants matching type Button` -&gt; `Elements matching predicate &apos;&quot;Details&quot; IN identifiers&apos;`, given input App element pid: 14039'>FastlaneTrainerExampleUITests.swift:43</failure>
         <properties>
           <property name='repetition' value='Retry 2'/>
         </properties>
       </testcase>
       <testcase name='testGesturesAndInteractions()' classname='FastlaneTrainerExampleUITests' time='4.526044964790344'>
-        <failure message='FastlaneTrainerExampleUITests.swift:108: XCTAssertTrue failed'/>
+        <failure message='FastlaneTrainerExampleUITests.swift:108: XCTAssertTrue failed'>FastlaneTrainerExampleUITests.swift:108</failure>
         <properties>
           <property name='repetition' value='Retry 2'/>
         </properties>
       </testcase>
       <testcase name='testLaunchPerformance()' classname='FastlaneTrainerExampleUITests' time='22.216681957244873'/>
       <testcase name='testTextInputAndValidation()' classname='FastlaneTrainerExampleUITests' time='5.697602033615112'>
-        <failure message='FastlaneTrainerExampleUITests.swift:68: XCTAssertEqual failed: (&quot;Optional(&quot;Search&quot;)&quot;) is not equal to (&quot;Optional(&quot;&quot;)&quot;)'/>
+        <failure message='FastlaneTrainerExampleUITests.swift:68: XCTAssertEqual failed: (&quot;Optional(&quot;Search&quot;)&quot;) is not equal to (&quot;Optional(&quot;&quot;)&quot;)'>FastlaneTrainerExampleUITests.swift:68</failure>
         <properties>
           <property name='repetition' value='Retry 2'/>
         </properties>

@@ -21,6 +21,15 @@ module Trainer
         element
       end
 
+      # Makes a path relative to the working directory, if it is inside it
+      #
+      # @param path [String] An absolute path, e.g. a source file path reported by xcresulttool
+      # @return [String] The relative path, or the path unchanged if it is not inside the working directory
+      def self.relative_to_working_directory(path)
+        prefix = File.join(Dir.pwd, '')
+        path.start_with?(prefix) ? path.delete_prefix(prefix) : path
+      end
+
       # Find children of a node by specified node types
       #
       # @param node [Hash, nil] The JSON node to search within

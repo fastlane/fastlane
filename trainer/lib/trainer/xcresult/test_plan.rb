@@ -86,6 +86,9 @@ module Trainer
         doc.add(testsuites)
 
         formatter = REXML::Formatters::Pretty.new
+        # Keeps the text of text-only elements (e.g. <failure>) on the same line as its tags, at any length
+        formatter.compact = true
+        formatter.width = Float::INFINITY
         output = String.new
         formatter.write(doc, output)
         output

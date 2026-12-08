@@ -1,0 +1,1083 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites tests='182' failures='16' skipped='7' time='8.121940126683977'>
+  <testsuite name='FastlaneTrainerExampleTests' time='7.418478539254931' tests='171' failures='15' skipped='6'>
+    <testsuite name='FastlaneTrainer Tests' time='7.418478539254931' tests='171' failures='15' skipped='6'>
+      <testcase name='Multiple async operations (1)' classname='FastlaneTrainerTests' time='2.0790210564931235'>
+        <properties>
+          <property name='testname' value='Multiple async operations'/>
+          <property name='argument' value='1'/>
+          <property name='tag1' value='async'/>
+          <property name='tag2' value='performance'/>
+        </properties>
+      </testcase>
+      <testcase name='Multiple async operations (2)' classname='FastlaneTrainerTests' time='2.0790210564931235'>
+        <properties>
+          <property name='testname' value='Multiple async operations'/>
+          <property name='argument' value='2'/>
+          <property name='tag1' value='async'/>
+          <property name='tag2' value='performance'/>
+        </properties>
+      </testcase>
+      <testcase name='Multiple async operations (3)' classname='FastlaneTrainerTests' time='2.0790210564931235'>
+        <properties>
+          <property name='testname' value='Multiple async operations'/>
+          <property name='argument' value='3'/>
+          <property name='tag1' value='async'/>
+          <property name='tag2' value='performance'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters()' classname='FastlaneTrainerTests' time='0.00033092498779296875'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 0: Character '>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=''/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0001)' classname='FastlaneTrainerTests' time='8.797645568847656e-05'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 1: Character \u0001 has ASCII value &lt;= 6'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0001'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0002)' classname='FastlaneTrainerTests' time='6.890296936035156e-05'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 2: Character \u0002 has ASCII value &lt;= 6'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0002'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0003)' classname='FastlaneTrainerTests' time='6.29425048828125e-05'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 3: Character \u0003 has ASCII value &lt;= 6'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0003'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0004)' classname='FastlaneTrainerTests' time='6.031990051269531e-05'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 4: Character \u0004 has ASCII value &lt;= 6'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0004'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0005)' classname='FastlaneTrainerTests' time='6.67572021484375e-05'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 5: Character \u0005 has ASCII value &lt;= 6'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0005'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0006)' classname='FastlaneTrainerTests' time='6.103515625e-05'>
+        <failure message='Expectation failed: asciiCharacter.asciiValue ?? 0 &gt; 6
+asciiCharacter.asciiValue ?? 0 → 6: Character \u0006 has ASCII value &lt;= 6'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:67</failure>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0006'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0007)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0007'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0008)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0008'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u000e)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u000e'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u000f)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u000f'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0010)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0010'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0011)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0011'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0012)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0012'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0013)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0013'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0014)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0014'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0015)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0015'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0016)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0016'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0017)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0017'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0018)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0018'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u0019)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u0019'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u001a)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u001a'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u001b)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u001b'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u001c)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u001c'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u001d)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u001d'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u001e)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u001e'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u001f)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u001f'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u007f)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u007f'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(	)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='	'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u000b)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u000b'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\u000c)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\u000c'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters()' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=''/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters( )' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=' '/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters( )' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=' '/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(_)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='_'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(-)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='-'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(,)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=','/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(;)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=';'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(:)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=':'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(!)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='!'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(?)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='?'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(.)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='.'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(&apos;)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='&apos;'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(&quot;)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='&quot;'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(()' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='('/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters())' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=')'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters([)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='['/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(])' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value=']'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters({)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='{'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(})' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='}'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(@)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='@'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(*)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='*'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(/)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='/'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(\)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='\'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(&amp;)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='&amp;'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(#)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='#'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(%)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='%'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(`)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='`'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(^)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='^'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(+)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='+'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(&lt;)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='&lt;'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(=)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='='/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(&gt;)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='&gt;'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(|)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='|'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(~)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='~'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters($)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='$'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(0)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='0'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(1)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='1'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(2)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='2'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(3)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='3'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(4)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='4'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(5)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='5'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(6)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='6'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(7)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='7'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(8)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='8'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(9)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='9'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(a)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='a'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(A)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='A'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(b)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='b'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(B)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='B'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(c)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='c'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(C)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='C'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(d)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='d'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(D)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='D'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(e)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='e'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(E)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='E'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(f)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='f'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(F)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='F'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(g)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='g'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(G)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='G'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(h)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='h'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(H)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='H'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(i)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='i'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(I)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='I'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(j)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='j'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(J)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='J'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(k)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='k'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(K)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='K'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(l)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='l'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(L)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='L'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(m)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='m'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(M)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='M'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(n)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='n'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(N)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='N'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(o)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='o'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(O)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='O'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(p)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='p'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(P)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='P'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(q)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='q'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(Q)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='Q'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(r)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='r'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(R)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='R'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(s)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='s'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(S)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='S'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(t)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='t'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(T)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='T'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(u)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='u'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(U)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='U'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(v)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='v'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(V)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='V'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(w)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='w'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(W)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='W'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(x)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='x'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(X)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='X'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(y)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='y'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(Y)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='Y'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(z)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='z'/>
+        </properties>
+      </testcase>
+      <testcase name='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(Z)' classname='FastlaneTrainerTests' time='0.0003706349266899957'>
+        <properties>
+          <property name='testname' value='testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)'/>
+          <property name='argument' value='Z'/>
+        </properties>
+      </testcase>
+      <testcase name='Async operation test' classname='FastlaneTrainerTests' time='1.0637459754943848'>
+        <properties>
+          <property name='tag1' value='async'/>
+        </properties>
+      </testcase>
+      <testcase name='Skipped test with condition' classname='FastlaneTrainerTests' time='0.0'>
+        <skipped/>
+      </testcase>
+      <testcase name='Test number ranges ((min: 0, max: 10))' classname='FastlaneTrainerTests' time='0.0012030601501464844'>
+        <properties>
+          <property name='testname' value='Test number ranges'/>
+          <property name='argument' value='(min: 0, max: 10)'/>
+        </properties>
+      </testcase>
+      <testcase name='Test number ranges ((min: 10, max: 20))' classname='FastlaneTrainerTests' time='0.0012030601501464844'>
+        <properties>
+          <property name='testname' value='Test number ranges'/>
+          <property name='argument' value='(min: 10, max: 20)'/>
+        </properties>
+      </testcase>
+      <testcase name='Test number ranges ((min: 20, max: 30))' classname='FastlaneTrainerTests' time='0.0012030601501464844'>
+        <properties>
+          <property name='testname' value='Test number ranges'/>
+          <property name='argument' value='(min: 20, max: 30)'/>
+        </properties>
+      </testcase>
+      <testcase name='Simple string validation' classname='FastlaneTrainerTests' time='0.0004611015319824219'>
+        <properties>
+          <property name='tag1' value='basic'/>
+          <property name='tag2' value='string'/>
+          <property name='tag3' value='validation'/>
+        </properties>
+      </testcase>
+      <testcase name='Conditionally skipped test' classname='FastlaneTrainerTests' time='0.0002009868621826172'>
+        <failure message='Caught error: TestError(message: &quot;Experimental features not enabled&quot;)'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:122</failure>
+        <properties>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='Validate multiple strings (&quot;FastlaneTrainer&quot;)' classname='FastlaneTrainerTests' time='0.0003390312194824219'>
+        <failure message='Expectation failed: input.count &lt; 8
+input.count → 15'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:50</failure>
+        <properties>
+          <property name='testname' value='Validate multiple strings'/>
+          <property name='argument' value='&quot;FastlaneTrainer&quot;'/>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='Validate multiple strings (&quot;Hello&quot;)' classname='FastlaneTrainerTests' time='0.0030219554901123047'>
+        <properties>
+          <property name='testname' value='Validate multiple strings'/>
+          <property name='argument' value='&quot;Hello&quot;'/>
+        </properties>
+      </testcase>
+      <testcase name='Validate multiple strings (&quot;World&quot;)' classname='FastlaneTrainerTests' time='0.0030219554901123047'>
+        <properties>
+          <property name='testname' value='Validate multiple strings'/>
+          <property name='argument' value='&quot;World&quot;'/>
+        </properties>
+      </testcase>
+      <testcase name='Simple number validation' classname='FastlaneTrainerTests' time='0.0007967948913574219'>
+        <properties>
+          <property name='tag1' value='basic'/>
+          <property name='tag2' value='number'/>
+          <property name='tag3' value='validation'/>
+        </properties>
+      </testcase>
+      <testsuite name='Content Management' time='0.006749629974365234' tests='4' failures='1' skipped='0'>
+        <testsuite name='Posts' time='0.006749629974365234' tests='4' failures='1' skipped='0'>
+          <testsuite name='Moderation' time='0.0020096302032470703' tests='3' failures='0' skipped='0'>
+            <testcase name='Content filtering (&quot;normal post&quot;)' classname='FastlaneTrainerTests.ContentTests.PostTests.ModerationTests' time='0.0006698767344156901'>
+              <properties>
+                <property name='testname' value='Content filtering'/>
+                <property name='argument' value='&quot;normal post&quot;'/>
+              </properties>
+            </testcase>
+            <testcase name='Content filtering (&quot;post with @mention&quot;)' classname='FastlaneTrainerTests.ContentTests.PostTests.ModerationTests' time='0.0006698767344156901'>
+              <properties>
+                <property name='testname' value='Content filtering'/>
+                <property name='argument' value='&quot;post with @mention&quot;'/>
+              </properties>
+            </testcase>
+            <testcase name='Content filtering (&quot;post with #hashtag&quot;)' classname='FastlaneTrainerTests.ContentTests.PostTests.ModerationTests' time='0.0006698767344156901'>
+              <properties>
+                <property name='testname' value='Content filtering'/>
+                <property name='argument' value='&quot;post with #hashtag&quot;'/>
+              </properties>
+            </testcase>
+          </testsuite>
+          <testsuite name='Creation' time='0.004739999771118164' tests='1' failures='1' skipped='0'>
+            <testcase name='Post length validation' classname='FastlaneTrainerTests.ContentTests.PostTests.CreationTests' time='0.0001659393310546875'>
+              <failure message='Expectation failed: longPost.count &lt;= 500
+longPost.count → 1000'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:232</failure>
+              <properties>
+                <property name='repetition' value='Retry 1'/>
+              </properties>
+            </testcase>
+          </testsuite>
+        </testsuite>
+      </testsuite>
+      <testsuite name='User Management' time='0.01955091953277588' tests='11' failures='1' skipped='0'>
+        <testsuite name='Registration' time='0.00707852840423584' tests='4' failures='1' skipped='0'>
+          <testcase name='Basic registration' classname='FastlaneTrainerTests.UserTests.RegistrationTests' time='0.0005159378051757812'/>
+          <testsuite name='Password Validation' time='0.005684256553649902' tests='2' failures='1' skipped='0'>
+            <testcase name='Password complexity' classname='FastlaneTrainerTests.UserTests.RegistrationTests.PasswordTests' time='0.0010747909545898438'/>
+            <testcase name='Password length requirements' classname='FastlaneTrainerTests.UserTests.RegistrationTests.PasswordTests' time='0.002000093460083008'>
+              <failure message='Expectation failed: password.count &lt; 8
+password.count → 11: Password &apos;justbarely8&apos; is too short'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:162</failure>
+              <failure message='Expectation failed: password.count &lt; 8
+password.count → 16: Password &apos;thisislongenough&apos; is too short'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:162</failure>
+              <properties>
+                <property name='repetition' value='Retry 1'/>
+              </properties>
+            </testcase>
+          </testsuite>
+          <testsuite name='Email Validation' time='0.0008783340454101562' tests='1' failures='0' skipped='0'>
+            <testcase name='Valid email formats' classname='FastlaneTrainerTests.UserTests.RegistrationTests.EmailTests' time='0.0008783340454101562'/>
+          </testsuite>
+        </testsuite>
+        <testsuite name='Profile Management' time='0.012472391128540039' tests='7' failures='0' skipped='0'>
+          <testsuite name='Settings' time='0.0021543502807617188' tests='3' failures='0' skipped='0'>
+            <testcase name='Privacy settings ((setting: &quot;email&quot;, isPrivate: true))' classname='FastlaneTrainerTests.UserTests.ProfileTests.SettingsTests' time='0.0007181167602539062'>
+              <properties>
+                <property name='testname' value='Privacy settings'/>
+                <property name='argument' value='(setting: &quot;email&quot;, isPrivate: true)'/>
+              </properties>
+            </testcase>
+            <testcase name='Privacy settings ((setting: &quot;name&quot;, isPrivate: false))' classname='FastlaneTrainerTests.UserTests.ProfileTests.SettingsTests' time='0.0007181167602539062'>
+              <properties>
+                <property name='testname' value='Privacy settings'/>
+                <property name='argument' value='(setting: &quot;name&quot;, isPrivate: false)'/>
+              </properties>
+            </testcase>
+            <testcase name='Privacy settings ((setting: &quot;profile&quot;, isPrivate: true))' classname='FastlaneTrainerTests.UserTests.ProfileTests.SettingsTests' time='0.0007181167602539062'>
+              <properties>
+                <property name='testname' value='Privacy settings'/>
+                <property name='argument' value='(setting: &quot;profile&quot;, isPrivate: true)'/>
+              </properties>
+            </testcase>
+          </testsuite>
+          <testsuite name='Avatar' time='0.01031804084777832' tests='4' failures='0' skipped='0'>
+            <testcase name='Avatar dimensions' classname='FastlaneTrainerTests.UserTests.ProfileTests.AvatarTests' time='0.000762939453125'/>
+            <testcase name='Avatar file types (&quot;gif&quot;)' classname='FastlaneTrainerTests.UserTests.ProfileTests.AvatarTests' time='0.0031850337982177734'>
+              <properties>
+                <property name='testname' value='Avatar file types'/>
+                <property name='argument' value='&quot;gif&quot;'/>
+              </properties>
+            </testcase>
+            <testcase name='Avatar file types (&quot;jpg&quot;)' classname='FastlaneTrainerTests.UserTests.ProfileTests.AvatarTests' time='0.0031850337982177734'>
+              <properties>
+                <property name='testname' value='Avatar file types'/>
+                <property name='argument' value='&quot;jpg&quot;'/>
+              </properties>
+            </testcase>
+            <testcase name='Avatar file types (&quot;png&quot;)' classname='FastlaneTrainerTests.UserTests.ProfileTests.AvatarTests' time='0.0031850337982177734'>
+              <properties>
+                <property name='testname' value='Avatar file types'/>
+                <property name='argument' value='&quot;png&quot;'/>
+              </properties>
+            </testcase>
+          </testsuite>
+        </testsuite>
+      </testsuite>
+      <testsuite name='String Operations' time='0.0018627643585205078' tests='2' failures='0' skipped='0'>
+        <testcase name='String transformations' classname='FastlaneTrainerTests.StringTests' time='0.0007679462432861328'/>
+        <testcase name='String concatenation' classname='FastlaneTrainerTests.StringTests' time='0.001094818115234375'/>
+      </testsuite>
+      <testsuite name='Test Skipping Demonstrations' time='0.022345447540283205' tests='11' failures='4' skipped='5'>
+        <testcase name='Version-dependent test' classname='FastlaneTrainerTests.SkipTests' time='0.0005829334259033203'/>
+        <testcase name='Unconditionally skipped test' classname='FastlaneTrainerTests.SkipTests' time='0.0'>
+          <skipped/>
+        </testcase>
+        <testcase name='Platform-specific test' classname='FastlaneTrainerTests.SkipTests' time='0.0'>
+          <skipped/>
+        </testcase>
+        <testsuite name='Resource-Dependent Tests' time='0.009778976440429688' tests='2' failures='2' skipped='0'>
+          <testcase name='Network-dependent test' classname='FastlaneTrainerTests.SkipTests.ResourceTests' time='0.00012826919555664062'>
+            <failure message='Caught error: TestError(message: &quot;Test requires network access&quot;)'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:297</failure>
+            <properties>
+              <property name='repetition' value='Retry 1'/>
+              <property name='tag1' value='network'/>
+            </properties>
+          </testcase>
+          <testcase name='Database test with cleanup' classname='FastlaneTrainerTests.SkipTests.ResourceTests' time='0.00017189979553222656'>
+            <failure message='Caught error: TestError(message: &quot;Database not available&quot;)'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:307</failure>
+            <properties>
+              <property name='repetition' value='Retry 1'/>
+              <property name='tag1' value='database'/>
+            </properties>
+          </testcase>
+        </testsuite>
+        <testsuite name='Environment-Dependent Tests' time='0.0' tests='2' failures='0' skipped='2'>
+          <testcase name='Production config test' classname='FastlaneTrainerTests.SkipTests.EnvironmentTests' time='0.0'>
+            <skipped/>
+          </testcase>
+          <testcase name='CI environment test' classname='FastlaneTrainerTests.SkipTests.EnvironmentTests' time='0.0'>
+            <skipped/>
+          </testcase>
+        </testsuite>
+        <testsuite name='Feature Flag Tests' time='0.011983537673950197' tests='4' failures='2' skipped='1'>
+          <testcase name='Feature flag dependent tests (&quot;basic_feature&quot;)' classname='FastlaneTrainerTests.SkipTests.FeatureFlagTests' time='0.003994512557983399'>
+            <properties>
+              <property name='testname' value='Feature flag dependent tests'/>
+              <property name='argument' value='&quot;basic_feature&quot;'/>
+            </properties>
+          </testcase>
+          <testcase name='Feature flag dependent tests (&quot;experimental_feature&quot;)' classname='FastlaneTrainerTests.SkipTests.FeatureFlagTests' time='0.0002949237823486328'>
+            <failure message='Caught error: TestError(message: &quot;Feature \&apos;experimental_feature\&apos; is not enabled&quot;)'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:340</failure>
+            <properties>
+              <property name='testname' value='Feature flag dependent tests'/>
+              <property name='argument' value='&quot;experimental_feature&quot;'/>
+              <property name='repetition' value='Retry 1'/>
+            </properties>
+          </testcase>
+          <testcase name='Feature flag dependent tests (&quot;premium_feature&quot;)' classname='FastlaneTrainerTests.SkipTests.FeatureFlagTests' time='0.0003421306610107422'>
+            <failure message='Caught error: TestError(message: &quot;Feature \&apos;premium_feature\&apos; is not enabled&quot;)'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift:340</failure>
+            <properties>
+              <property name='testname' value='Feature flag dependent tests'/>
+              <property name='argument' value='&quot;premium_feature&quot;'/>
+              <property name='repetition' value='Retry 1'/>
+            </properties>
+          </testcase>
+          <testcase name='Premium feature test' classname='FastlaneTrainerTests.SkipTests.FeatureFlagTests' time='0.0'>
+            <skipped/>
+            <properties>
+              <property name='tag1' value='validation'/>
+            </properties>
+          </testcase>
+        </testsuite>
+      </testsuite>
+      <testsuite name='Math Operations' time='0.0004839897155761719' tests='1' failures='0' skipped='0'>
+        <testcase name='Basic arithmetic' classname='FastlaneTrainerTests.MathTests' time='0.0004839897155761719'/>
+      </testsuite>
+    </testsuite>
+    <properties>
+      <property name='Configuration' value='MyTestPlanConfig'/>
+      <property name='device' value='iPhone 17 Pro (26.5)'/>
+    </properties>
+  </testsuite>
+  <testsuite name='FastlaneTrainerExampleXCTests' time='0.7034615874290466' tests='11' failures='1' skipped='1'>
+    <testsuite name='FastlaneTrainerExampleXCTests' time='0.7034615874290466' tests='11' failures='1' skipped='1'>
+      <testcase name='testA_FirstTest()' classname='FastlaneTrainerExampleXCTests' time='0.0007289648056030273'/>
+      <testcase name='testAsyncOperation()' classname='FastlaneTrainerExampleXCTests' time='0.10216593742370605'/>
+      <testcase name='testAsyncOperationWithExpectation()' classname='FastlaneTrainerExampleXCTests' time='0.10355794429779053'/>
+      <testcase name='testB_SecondTest()' classname='FastlaneTrainerExampleXCTests' time='0.0004979372024536133'/>
+      <testcase name='testBasicAssertions()' classname='FastlaneTrainerExampleXCTests' time='0.0009520053863525391'>
+        <failure message='XCTAssertFalse failed - False should be false'>trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift:53</failure>
+        <properties>
+          <property name='repetition' value='Retry 1'/>
+        </properties>
+      </testcase>
+      <testcase name='testConditionalExecution()' classname='FastlaneTrainerExampleXCTests' time='0.004066944122314453'>
+        <skipped/>
+      </testcase>
+      <testcase name='testMultipleExpectations()' classname='FastlaneTrainerExampleXCTests' time='0.20631706714630127'/>
+      <testcase name='testPerformance()' classname='FastlaneTrainerExampleXCTests' time='0.2567288875579834'/>
+      <testcase name='testPerformanceWithMetrics()' classname='FastlaneTrainerExampleXCTests' time='0.010857939720153809'/>
+      <testcase name='testPlatformSpecific()' classname='FastlaneTrainerExampleXCTests' time='0.00038993358612060547'/>
+      <testcase name='testThrowingOperation()' classname='FastlaneTrainerExampleXCTests' time='0.0009829998016357422'/>
+    </testsuite>
+    <properties>
+      <property name='Configuration' value='MyTestPlanConfig'/>
+      <property name='device' value='iPhone 17 Pro (26.5)'/>
+    </properties>
+  </testsuite>
+</testsuites>
