@@ -36,8 +36,9 @@ describe Snapshot::SimulatorLauncher do
   end
 
   describe "#take_screenshots_simultaneously" do
+    let(:launch_args_set) { [[""]] }
     let(:launcher_config) do
-      instance_double(Snapshot::SimulatorLauncherConfiguration, launch_args_set: [[""]], languages: ["en-US"], concurrent_simulators?: true, devices: devices)
+      instance_double(Snapshot::SimulatorLauncherConfiguration, launch_args_set: launch_args_set, languages: ["en-US"], concurrent_simulators?: true, devices: devices)
     end
     let(:launcher) { Snapshot::SimulatorLauncher.new(launcher_configuration: launcher_config) }
 
@@ -53,9 +54,43 @@ describe Snapshot::SimulatorLauncher do
       let(:devices) { ["Mac"] }
 
       it "runs the Mac in one batch" do
-        expect(launcher).to receive(:launch_simultaneously).with(["Mac"], "en-US", nil, [""]).and_return(true)
+        expect(launcher).to receive(:launch_simultaneously).with(["Mac"], "en-US", nil, [""], batch_index: 0).and_return(true)
 
         launcher.take_screenshots_simultaneously
+      end
+    end
+
+    context "with more devices than simultaneous simulators" do
+      let(:devices) { ["iPhone 17", "iPhone 17 Pro"] }
+
+      before do
+        allow(launcher).to receive(:default_number_of_simultaneous_simulators).and_return(1)
+        allow(FastlaneCore::DeviceManager).to receive(:simulators).and_return([
+                                                                                FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", os_type: "iOS", os_version: "26.2", is_simulator: true),
+                                                                                FastlaneCore::DeviceManager::Device.new(name: "iPhone 17 Pro", os_type: "iOS", os_version: "26.2", is_simulator: true)
+                                                                              ])
+      end
+
+      it "passes a distinct batch index to each batch of one language" do
+        expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17"], "en-US", nil, [""], batch_index: 0).ordered.and_return(true)
+        expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, [""], batch_index: 1).ordered.and_return(true)
+
+        launcher.take_screenshots_simultaneously
+      end
+
+      context "with multiple launch argument sets" do
+        let(:first_launch_args) { [0, "first"] }
+        let(:second_launch_args) { [1, "second"] }
+        let(:launch_args_set) { [first_launch_args, second_launch_args] }
+
+        it "continues batch numbering for one language across all sets" do
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17"], "en-US", nil, first_launch_args, batch_index: 0).ordered.and_return(true)
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, first_launch_args, batch_index: 1).ordered.and_return(true)
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17"], "en-US", nil, second_launch_args, batch_index: 2).ordered.and_return(true)
+          expect(launcher).to receive(:launch_simultaneously).with(["iPhone 17 Pro"], "en-US", nil, second_launch_args, batch_index: 3).ordered.and_return(true)
+
+          launcher.take_screenshots_simultaneously
+        end
       end
     end
   end
@@ -143,13 +178,15 @@ describe Snapshot::SimulatorLauncher do
         devices: devices,
         language: "en-US",
         locale: nil,
-        log_path: "snapshot.log"
+        log_path: "snapshot.log",
+        batch_index: 0
       ).ordered.and_return(initial_command)
       expect(Snapshot::TestCommandGenerator).to receive(:generate).with(
         devices: ["iPad Pro 13-inch (M5)"],
         language: "en-US",
         locale: nil,
-        log_path: "snapshot.log"
+        log_path: "snapshot.log",
+        batch_index: 0
       ).ordered.and_return(retry_command)
 
       write_xcresult_bundle
@@ -161,6 +198,47 @@ describe Snapshot::SimulatorLauncher do
       launcher.launch_simultaneously(devices, "en-US", nil, [""])
 
       expect(commands).to eq([initial_command, retry_command])
+    end
+
+    context "in a later device batch" do
+      let(:output_directory) { Dir.mktmpdir("snapshot-output") }
+      let(:bundles_directory) { File.join(output_directory, "test_output", "en-US") }
+
+      def write_result_bundle(name, summary)
+        path = File.join(bundles_directory, name)
+        FileUtils.mkdir_p(path)
+        allow(Open3).to receive(:capture3)
+          .with('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', path)
+          .and_return([summary, "", instance_double(Process::Status, success?: true)])
+      end
+
+      before do
+        allow(Snapshot).to receive(:config).and_return({ devices: devices, result_bundle: true, scheme: "Example", output_directory: output_directory })
+        passing_summary = JSON.parse(xcresult_summary)
+        passing_summary["devicesAndConfigurations"].each { |device| device.merge!("failedTests" => 0, "passedTests" => 1) }
+        write_result_bundle("Example.xcresult", JSON.generate(passing_summary))
+        write_result_bundle("Example-batch-2.xcresult", xcresult_summary)
+      end
+
+      after do
+        FileUtils.rm_rf(output_directory)
+      end
+
+      it "retries the devices that failed in that batch, into that batch's result bundle" do
+        commands = []
+        expect(Snapshot::TestCommandGenerator).to receive(:generate)
+          .with(hash_including(devices: devices, batch_index: 1)).ordered.and_return(initial_command)
+        expect(Snapshot::TestCommandGenerator).to receive(:generate)
+          .with(hash_including(devices: ["iPad Pro 13-inch (M5)"], batch_index: 1)).ordered.and_return(retry_command)
+        allow(FastlaneCore::CommandExecutor).to receive(:execute) do |command:, error:, **|
+          commands << command
+          error.call("", 65) if commands.count == 1
+        end
+
+        launcher.launch_simultaneously(devices, "en-US", nil, [""], batch_index: 1)
+
+        expect(commands).to eq([initial_command, retry_command])
+      end
     end
 
     it "reads per-device failures from the xcresult summary" do
