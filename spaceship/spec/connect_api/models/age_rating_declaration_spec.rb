@@ -70,6 +70,21 @@ describe Spaceship::ConnectAPI::AgeRatingDeclaration do
                          ])
     end
 
+    it "#map_value_from_itc converts boolean values for sharedLocation and datingAndRelationships" do
+      %w[sharedLocation datingAndRelationships].each do |key|
+        expect(Spaceship::ConnectAPI::AgeRatingDeclaration.map_value_from_itc(key, 0)).to eq(false)
+        expect(Spaceship::ConnectAPI::AgeRatingDeclaration.map_value_from_itc(key, 1)).to eq(true)
+        expect(Spaceship::ConnectAPI::AgeRatingDeclaration.map_value_from_itc(key, true)).to eq(true)
+      end
+    end
+
+    it "maps sharedLocation and datingAndRelationships to and from API attribute names" do
+      declaration = Spaceship::ConnectAPI::AgeRatingDeclaration.new("id", { "sharedLocation" => true, "datingAndRelationships" => false })
+      expect(declaration.shared_location).to eq(true)
+      expect(declaration.dating_and_relationships).to eq(false)
+      expect(declaration.reverse_attr_mapping({ shared_location: true })).to eq({ "sharedLocation" => true })
+    end
+
     it "#map_value_from_itc" do
       values = from_itc.map do |key, value|
         key = Spaceship::ConnectAPI::AgeRatingDeclaration.map_key_from_itc(key)
