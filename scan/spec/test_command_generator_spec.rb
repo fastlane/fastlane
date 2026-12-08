@@ -59,13 +59,13 @@ describe Scan do
     Apple Watch - 42mm (A6371161-FEEA-46E2-9382-0DB41C85FA70) (Shutdown)
 "
     FastlaneCore::Simulator.clear_cache
-    response = "response"
+    response = +"response"
     allow(response).to receive(:read).and_return(@valid_simulators)
     allow(Open3).to receive(:popen3).with("xcrun simctl list devices").and_yield(nil, response, nil, nil)
 
     allow(Open3).to receive(:capture3).with("xcrun simctl runtime -h").and_return([nil, 'Usage: simctl runtime <operation> <arguments>', nil])
 
-    allow(FastlaneCore::Helper).to receive(:xcode_at_least?).and_return(false)
+    allow(FastlaneCore::CommandExecutor).to receive(:execute).with(hash_including(command: /^xcodebuild -resolvePackageDependencies /))
     allow(FastlaneCore::CommandExecutor).to receive(:execute).with(command: "sw_vers -productVersion", print_all: false, print_command: false).and_return('10.12.1')
 
     allow(Scan).to receive(:project).and_return(@project)
@@ -119,6 +119,7 @@ describe Scan do
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-toolchain com.apple.dt.toolchain.Swift_2_3",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          :build,
                                          :test
                                        ])
@@ -142,6 +143,7 @@ describe Scan do
                                        "-sdk 9.0",
                                        "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                        "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                       "-IDEBuildLocationStyle=Unique",
                                        "DEBUG=1 BUNDLE_NAME=Example\\ App",
                                        :build,
                                        :test
@@ -149,10 +151,6 @@ describe Scan do
       end
 
       describe "supports number of retries" do
-        before(:each) do
-          allow(FastlaneCore::Helper).to receive(:xcode_at_least?).and_return(true)
-        end
-
         it "with 1 or more retries", requires_xcodebuild: true do
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
@@ -169,6 +167,7 @@ describe Scan do
                                          "-sdk 9.0",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          "-retry-tests-on-failure",
                                          "-test-iterations 2",
                                          :build,
@@ -179,8 +178,6 @@ describe Scan do
 
       describe "supports collecting test diagnostics" do
         it "disables diagnostic collection", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_at_least?).with(14).and_return(true)
-
           options = { project: "./scan/examples/standard/app.xcodeproj", sdk: "9.0", collect_test_diagnostics: "never" }
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
 
@@ -189,8 +186,6 @@ describe Scan do
         end
 
         it "collects diagnostics on failure", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_at_least?).with(14).and_return(true)
-
           options = { project: "./scan/examples/standard/app.xcodeproj", sdk: "9.0", collect_test_diagnostics: "on-failure" }
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
 
@@ -199,24 +194,12 @@ describe Scan do
         end
 
         it "doesn't add the flag when the option is not set", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_at_least?).with(14).and_return(true)
-
           options = { project: "./scan/examples/standard/app.xcodeproj", sdk: "9.0" }
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
 
           result = @test_command_generator.generate
           expect(result).to_not(include("-collect-test-diagnostics never"))
           expect(result).to_not(include("-collect-test-diagnostics on-failure"))
-        end
-
-        it "doesn't add the flag on Xcode versions before 14", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_at_least?).with(14).and_return(false)
-
-          options = { project: "./scan/examples/standard/app.xcodeproj", sdk: "9.0", collect_test_diagnostics: "never" }
-          Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
-
-          result = @test_command_generator.generate
-          expect(result).to_not(include("-collect-test-diagnostics never"))
         end
 
         it "rejects unsupported values" do
@@ -291,6 +274,7 @@ describe Scan do
                                            "-project ./scan/examples/standard/app.xcodeproj",
                                            "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                            "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                           "-IDEBuildLocationStyle=Unique",
                                            :build,
                                            :test
                                          ])
@@ -338,6 +322,7 @@ describe Scan do
                                              "-scheme package",
                                              "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                              "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                             "-IDEBuildLocationStyle=Unique",
                                              :build,
                                              :test
                                            ])
@@ -346,6 +331,13 @@ describe Scan do
             it "#project_path_array", requires_xcodebuild: true do
               result = @test_command_generator.project_path_array
               expect(result).to eq(["-scheme package"])
+            end
+
+            it "includes packageAuthorizationProvider argument in build command when set", requires_xcodebuild: true do
+              options = { package_path: "./scan/examples/package/", scheme: "package", package_authorization_provider: "netrc" }
+              Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+              result = @test_command_generator.generate
+              expect(result).to include("-packageAuthorizationProvider netrc")
             end
           end
 
@@ -367,6 +359,7 @@ describe Scan do
                                              "-workspace .",
                                              "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                              "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                             "-IDEBuildLocationStyle=Unique",
                                              :build,
                                              :test
                                            ])
@@ -397,9 +390,17 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath /tmp/my/derived_data",
+                                         "-IDEBuildLocationStyle=Unique",
                                          :build,
                                          :test
                                        ])
+        end
+
+        it "keeps the products in derived_data_path with a custom xcodebuild_command", requires_xcodebuild: true do
+          Scan.config[:xcodebuild_command] = "xcrun xcodebuild"
+
+          result = @test_command_generator.generate
+          expect(result).to include("-derivedDataPath /tmp/my/derived_data", "-IDEBuildLocationStyle=Unique")
         end
       end
 
@@ -412,8 +413,8 @@ describe Scan do
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
 
           result = @test_command_generator.generate
-          expect(result).not_to include("-parallel-testing-enabled YES") if FastlaneCore::Helper.xcode_at_least?(10)
-          expect(result).not_to include("-parallel-testing-enabled NO") if FastlaneCore::Helper.xcode_at_least?(10)
+          expect(result).not_to include("-parallel-testing-enabled YES")
+          expect(result).not_to include("-parallel-testing-enabled NO")
         end
 
         it "specify YES when set to true", requires_xcodebuild: true do
@@ -423,7 +424,7 @@ describe Scan do
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
 
           result = @test_command_generator.generate
-          expect(result).to include("-parallel-testing-enabled YES") if FastlaneCore::Helper.xcode_at_least?(10)
+          expect(result).to include("-parallel-testing-enabled YES")
         end
 
         it "specify NO when set to false", requires_xcodebuild: true do
@@ -433,7 +434,7 @@ describe Scan do
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
 
           result = @test_command_generator.generate
-          expect(result).to include("-parallel-testing-enabled NO") if FastlaneCore::Helper.xcode_at_least?(10)
+          expect(result).to include("-parallel-testing-enabled NO")
         end
       end
 
@@ -447,7 +448,7 @@ describe Scan do
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
           result = @test_command_generator.generate
-          expect(result).to include("-parallel-testing-worker-count 4") if FastlaneCore::Helper.xcode_at_least?(10)
+          expect(result).to include("-parallel-testing-worker-count 4")
         end
       end
 
@@ -461,7 +462,7 @@ describe Scan do
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
           result = @test_command_generator.generate
-          expect(result).to include("-maximum-concurrent-test-simulator-destinations 3") if FastlaneCore::Helper.xcode_at_least?(10)
+          expect(result).to include("-maximum-concurrent-test-simulator-destinations 3")
         end
       end
 
@@ -475,7 +476,7 @@ describe Scan do
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
           result = @test_command_generator.generate
-          expect(result).to include("-disable-concurrent-testing") if FastlaneCore::Helper.xcode_at_least?(10)
+          expect(result).to include("-disable-concurrent-testing")
         end
       end
 
@@ -495,11 +496,11 @@ describe Scan do
 
             expect(FastlaneCore::CommandExecutor).
               to receive(:execute).
-              with(command: %r{xcrun simctl spawn 021A465B-A294-4D9E-AD07-6BDC8E186343 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/system_logs-iPhone\\ 6s_iOS_10.0.logarchive 2>/dev/null}, print_all: false, print_command: true)
+              with(command: %r{xcrun simctl spawn 021A465B-A294-4D9E-AD07-6BDC8E186343 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/system_logs-iPhone\\ 6s_iOS_10.0.logarchive}, print_all: false, print_command: true, suppress_error_output: true, error: kind_of(Proc))
 
             expect(FastlaneCore::CommandExecutor).
               to receive(:execute).
-              with(command: %r{xcrun simctl spawn 2ABEAF08-E480-4617-894F-6BAB587E7963 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/system_logs-iPad\\ Air_iOS_10.0.logarchive 2>/dev/null}, print_all: false, print_command: true)
+              with(command: %r{xcrun simctl spawn 2ABEAF08-E480-4617-894F-6BAB587E7963 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/system_logs-iPad\\ Air_iOS_10.0.logarchive}, print_all: false, print_command: true, suppress_error_output: true, error: kind_of(Proc))
 
             allow(Trainer::TestParser).to receive(:auto_convert).and_return({
               "some/path": {
@@ -530,29 +531,7 @@ describe Scan do
       end
 
       describe "Result Bundle Example" do
-        it "uses the correct build command with the example project when using Xcode 10 or earlier", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_version).and_return('10')
-          log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
-
-          options = { project: "./scan/examples/standard/app.xcodeproj", result_bundle: true, scheme: 'app' }
-          Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
-
-          result = @test_command_generator.generate
-          expect(result).to start_with([
-                                         "set -o pipefail &&",
-                                         "env NSUnbufferedIO=YES xcodebuild",
-                                         "-scheme app",
-                                         "-project ./scan/examples/standard/app.xcodeproj",
-                                         "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
-                                         "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
-                                         "-resultBundlePath ./fastlane/test_output/app.test_result",
-                                         :build,
-                                         :test
-                                       ])
-        end
-
         it "uses the correct build command with the example project when using Xcode 11 or later", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_version).and_return('11')
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
           options = { project: "./scan/examples/standard/app.xcodeproj", result_bundle: true, scheme: 'app' }
@@ -566,14 +545,14 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
-                                         "-resultBundlePath ./fastlane/test_output/app.xcresult",
+                                         "-IDEBuildLocationStyle=Unique",
+                                         "-resultBundlePath #{File.expand_path('./fastlane/test_output/app.xcresult').shellescape}",
                                          :build,
                                          :test
                                        ])
         end
 
         it "uses the correct build command with the example project when using Xcode 11 or later and a custom result bundle path", requires_xcodebuild: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_version).and_return('11')
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
           options = { project: "./scan/examples/standard/app.xcodeproj", result_bundle_path: "./my_test_output/Alice's Man$ion backtick` quote\" 2024-09-30 at 5.10.35 PM (1).xcresult", scheme: 'app' }
@@ -587,10 +566,37 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          "-resultBundlePath ./my_test_output/Alice\\'s\\ Man\\$ion\\ backtick\\`\\ quote\\\"\\ 2024-09-30\\ at\\ 5.10.35\\ PM\\ \\(1\\).xcresult",
                                          :build,
                                          :test
                                        ])
+        end
+      end
+
+      describe "#result_bundle_path" do
+        def result_bundle_path_with(config)
+          allow(Scan).to receive(:config).and_return({ scheme: 'app', package_path: nil }.merge(config))
+          allow(Scan).to receive(:cache).and_return({})
+          @test_command_generator.send(:result_bundle_path, true)
+        end
+
+        it "is absolute for a relative output directory, as xcodebuild may run from the package directory" do
+          expect(result_bundle_path_with(output_directory: './test_output', package_path: 'MyPackage')).to eq(File.join(Dir.pwd, 'test_output', 'app.xcresult'))
+        end
+
+        it "keeps an absolute output directory" do
+          Dir.mktmpdir do |dir|
+            expect(result_bundle_path_with(output_directory: dir)).to eq(File.join(dir, 'app.xcresult'))
+          end
+        end
+
+        it "deletes the result bundle of an earlier run" do
+          Dir.mktmpdir do |dir|
+            FileUtils.mkdir_p(File.join(dir, 'app.xcresult'))
+            result_bundle_path_with(output_directory: dir)
+            expect(File.exist?(File.join(dir, 'app.xcresult'))).to be(false)
+          end
         end
       end
 
@@ -611,6 +617,7 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          '-only-testing:TestBundleA/TestSuiteB',
                                          '-only-testing:TestBundleC',
                                          :build,
@@ -634,6 +641,7 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          '-only-testing:TestBundleA/TestSuiteB',
                                          :build,
                                          :test
@@ -656,6 +664,7 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          '-skip-testing:TestBundleA/TestSuiteB',
                                          '-skip-testing:TestBundleC',
                                          :build,
@@ -679,6 +688,7 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          '-skip-testing:TestBundleA/TestSuiteB',
                                          :build,
                                          :test
@@ -699,6 +709,7 @@ describe Scan do
                                        # expect the single highest versioned iOS simulator device available with matching name
                                        "-destination platform\\=iOS\\ Simulator,id\\=021A465B-A294-4D9E-AD07-6BDC8E186343",
                                        "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                       "-IDEBuildLocationStyle=Unique",
                                        :build,
                                        :test
                                      ])
@@ -720,6 +731,7 @@ describe Scan do
                                        "-destination platform\\=iOS\\ Simulator,id\\=70E1E92F-A292-4980-BC3C-7770C5EEFCFD " \
                                        "-destination platform\\=iOS\\ Simulator,id\\=DD134998-177F-47DA-99FA-D549D9305476",
                                        "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                       "-IDEBuildLocationStyle=Unique",
                                        :build,
                                        :test
                                      ])
@@ -754,6 +766,7 @@ describe Scan do
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPhone\\ 6s,OS\\=9.3 " \
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPad\\ Air\\ 2,OS\\=9.2",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          "build-for-testing"
                                        ])
         end
@@ -769,6 +782,7 @@ describe Scan do
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPhone\\ 6s,OS\\=9.3 " \
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPad\\ Air\\ 2,OS\\=9.2",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          "test-without-building"
                                        ])
         end
@@ -795,6 +809,7 @@ describe Scan do
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPhone\\ 6s,OS\\=9.3 " \
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPad\\ Air\\ 2,OS\\=9.2",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          "-xctestrun /folder/mytests.xctestrun",
                                          "test-without-building"
                                        ])
@@ -818,6 +833,7 @@ describe Scan do
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPhone\\ 6s,OS\\=9.3 " \
                                          "-destination platform\\=iOS\\ Simulator,name\\=iPad\\ Air\\ 2,OS\\=9.2",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          :build,
                                          :test
                                        ])
@@ -839,6 +855,7 @@ describe Scan do
                                          "-destination platform\\=iOS\\ Simulator,id\\=70E1E92F-A292-4980-BC3C-7770C5EEFCFD " \
                                          "-destination platform\\=iOS\\ Simulator,id\\=DD134998-177F-47DA-99FA-D549D9305476",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          :build,
                                          :test
                                        ])
@@ -859,6 +876,7 @@ describe Scan do
                                          "-project ./scan/examples/standard/app.xcodeproj",
                                          "-destination platform\\=iOS\\ Simulator,id\\=9905A018-9DC9-4DD8-BA14-B0B000CC8622",
                                          "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
                                          :build,
                                          :test
                                        ])
@@ -914,7 +932,7 @@ describe Scan do
           log_path = File.expand_path("~/Library/Logs/scan/app-app.log")
 
           result = @test_command_generator.generate
-          expect(result).to include("-testPlan simple") if FastlaneCore::Helper.xcode_at_least?(11)
+          expect(result).to include("-testPlan simple")
         end
       end
 
@@ -929,21 +947,20 @@ describe Scan do
 
           result = @test_command_generator.generate
 
-          if FastlaneCore::Helper.xcode_at_least?(11)
-            expect(result).to start_with([
-                                           "set -o pipefail &&",
-                                           "env NSUnbufferedIO=YES xcodebuild",
-                                           "-scheme app",
-                                           "-project ./scan/examples/standard/app.xcodeproj",
-                                           "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
-                                           "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
-                                           "-testPlan simple",
-                                           "-only-test-configuration TestConfigurationA",
-                                           "-only-test-configuration TestConfigurationB",
-                                           :build,
-                                           :test
-                                         ])
-          end
+          expect(result).to start_with([
+                                         "set -o pipefail &&",
+                                         "env NSUnbufferedIO=YES xcodebuild",
+                                         "-scheme app",
+                                         "-project ./scan/examples/standard/app.xcodeproj",
+                                         "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
+                                         "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
+                                         "-testPlan simple",
+                                         "-only-test-configuration TestConfigurationA",
+                                         "-only-test-configuration TestConfigurationB",
+                                         :build,
+                                         :test
+                                       ])
         end
 
         it "only tests the test configuration specified in only_test_configurations when the input is a string", requires_xcodebuild: true do
@@ -956,20 +973,19 @@ describe Scan do
 
           result = @test_command_generator.generate
 
-          if FastlaneCore::Helper.xcode_at_least?(11)
-            expect(result).to start_with([
-                                           "set -o pipefail &&",
-                                           "env NSUnbufferedIO=YES xcodebuild",
-                                           "-scheme app",
-                                           "-project ./scan/examples/standard/app.xcodeproj",
-                                           "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
-                                           "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
-                                           "-testPlan simple",
-                                           "-only-test-configuration TestConfigurationA",
-                                           :build,
-                                           :test
-                                         ])
-          end
+          expect(result).to start_with([
+                                         "set -o pipefail &&",
+                                         "env NSUnbufferedIO=YES xcodebuild",
+                                         "-scheme app",
+                                         "-project ./scan/examples/standard/app.xcodeproj",
+                                         "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
+                                         "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
+                                         "-testPlan simple",
+                                         "-only-test-configuration TestConfigurationA",
+                                         :build,
+                                         :test
+                                       ])
         end
 
         it "does not test the test configuration specified in skip_test_configurations when the input is an array", requires_xcodebuild: true do
@@ -982,21 +998,20 @@ describe Scan do
 
           result = @test_command_generator.generate
 
-          if FastlaneCore::Helper.xcode_at_least?(11)
-            expect(result).to start_with([
-                                           "set -o pipefail &&",
-                                           "env NSUnbufferedIO=YES xcodebuild",
-                                           "-scheme app",
-                                           "-project ./scan/examples/standard/app.xcodeproj",
-                                           "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
-                                           "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
-                                           "-testPlan simple",
-                                           "-skip-test-configuration TestConfigurationA",
-                                           "-skip-test-configuration TestConfigurationB",
-                                           :build,
-                                           :test
-                                         ])
-          end
+          expect(result).to start_with([
+                                         "set -o pipefail &&",
+                                         "env NSUnbufferedIO=YES xcodebuild",
+                                         "-scheme app",
+                                         "-project ./scan/examples/standard/app.xcodeproj",
+                                         "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
+                                         "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
+                                         "-testPlan simple",
+                                         "-skip-test-configuration TestConfigurationA",
+                                         "-skip-test-configuration TestConfigurationB",
+                                         :build,
+                                         :test
+                                       ])
         end
 
         it "does not test the test configuration specified in skip_test_configurations when the input is a string", requires_xcodebuild: true do
@@ -1009,20 +1024,19 @@ describe Scan do
 
           result = @test_command_generator.generate
 
-          if FastlaneCore::Helper.xcode_at_least?(11)
-            expect(result).to start_with([
-                                           "set -o pipefail &&",
-                                           "env NSUnbufferedIO=YES xcodebuild",
-                                           "-scheme app",
-                                           "-project ./scan/examples/standard/app.xcodeproj",
-                                           "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
-                                           "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
-                                           "-testPlan simple",
-                                           "-skip-test-configuration TestConfigurationA",
-                                           :build,
-                                           :test
-                                         ])
-          end
+          expect(result).to start_with([
+                                         "set -o pipefail &&",
+                                         "env NSUnbufferedIO=YES xcodebuild",
+                                         "-scheme app",
+                                         "-project ./scan/examples/standard/app.xcodeproj",
+                                         "-destination platform\\=iOS\\ Simulator,id\\=E697990C-3A83-4C01-83D1-C367011B31EE",
+                                         "-derivedDataPath #{Scan.config[:derived_data_path].shellescape}",
+                                         "-IDEBuildLocationStyle=Unique",
+                                         "-testPlan simple",
+                                         "-skip-test-configuration TestConfigurationA",
+                                         :build,
+                                         :test
+                                       ])
         end
       end
 
@@ -1032,7 +1046,6 @@ describe Scan do
         end
 
         it "keeps destinations, test plan and test configurations as one argument each", requires_xcodebuild: true, aggregate_failures: true do
-          allow(FastlaneCore::Helper).to receive(:xcode_at_least?).with(11).and_return(true)
           options = {
             project: "./scan/examples/standard/app.xcodeproj",
             destination: ["platform=iOS Simulator,name=Kaldi's iPhone,OS=17.0", "platform=iOS Simulator,name=iPad Air 2"],

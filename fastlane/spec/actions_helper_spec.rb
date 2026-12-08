@@ -22,6 +22,15 @@ describe Fastlane do
         expect(result[:error]).to include("Some error")
         expect(result[:error]).to include("actions_helper.rb")
       end
+
+      it "measures the duration with the monotonic clock when the wall clock jumps" do
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+        allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(500))
+
+        Fastlane::Actions.execute_action(step_name) {}
+
+        expect(Fastlane::Actions.executed_actions.last[:time]).to eq(5.0)
+      end
     end
 
     it "#action_class_ref" do
@@ -51,10 +60,6 @@ describe Fastlane do
         # Stored without the .rb extension, so that tools which parse every Ruby file (CodeQL) skip it
         content = File.read('./fastlane/spec/fixtures/broken_files/broken_file.rb.txt', encoding: 'utf-8')
         expect(UI).to receive(:content_error).with(content, '7') # syntax error, unexpected ':', expecting '}'
-        # in ruby < 3.2, the SyntaxError string representation contains a second error
-        if Gem::Version.new(RUBY_VERSION) < Gem::Version.new('3.2')
-          expect(UI).to receive(:content_error).with(content, '8') # syntax error, unexpected ':', expecting `end'
-        end
         expect(UI).to receive(:user_error!).with("Syntax error in broken_file.rb")
         Dir.mktmpdir do |dir|
           File.write(File.join(dir, 'broken_file.rb'), content)

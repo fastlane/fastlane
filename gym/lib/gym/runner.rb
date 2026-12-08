@@ -12,6 +12,9 @@ require_relative 'error_handler'
 
 module Gym
   class Runner
+    # @return (Float) Seconds spent in `xcodebuild archive` or `build`
+    attr_reader :build_time
+
     # @return (String) The path to the resulting ipa
     def run
       unless Gym.config[:skip_build_archive]
@@ -25,7 +28,7 @@ module Gym
 
       # Archive
       if Gym.building_for_ipa?
-        fix_generic_archive unless Gym.project.watchos? # See https://github.com/fastlane/fastlane/pull/4325
+        fix_generic_archive
         return BuildCommandGenerator.archive_path if Gym.config[:skip_package_ipa]
 
         package_app
@@ -96,6 +99,16 @@ module Gym
 
     def fix_generic_archive
       return unless FastlaneCore::Env.truthy?("GYM_USE_GENERIC_ARCHIVE_FIX")
+
+      # Not for watchOS apps, see https://github.com/fastlane/fastlane/pull/4325. When build
+      # settings can't be read, the destination (which then has to name the platform) says so
+      watchos = if Gym.project.xcodebuild_settings_lookup_disallowed_by
+                  Gym.destination_platform.match?(/\AwatchOS/i)
+                else
+                  Gym.project.watchos?
+                end
+      return if watchos
+
       Gym::XcodebuildFixes.generic_archive_fix
     end
 
@@ -108,12 +121,14 @@ module Gym
     def build_app
       command = BuildCommandGenerator.generate
       print_command(command, "Generated Build Command") if FastlaneCore::Globals.verbose?
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       FastlaneCore::CommandExecutor.execute(command: command,
                                           print_all: true,
                                       print_command: !Gym.config[:silent],
                                               error: proc do |output|
                                                 ErrorHandler.handle_build_error(output)
                                               end)
+      @build_time = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
 
       unless Gym.config[:skip_archive]
         mark_archive_as_built_by_gym(BuildCommandGenerator.archive_path)
@@ -224,10 +239,16 @@ module Gym
 
       output_path = File.expand_path(File.join(Gym.config[:output_directory], Gym.config[:output_name] + ".app.dSYM.zip"))
       command = "cd #{containing_directory.shellescape} && zip -r #{output_path.shellescape} *.dSYM"
-      Helper.backticks(command, print: !Gym.config[:silent])
+      FastlaneCore::CommandExecutor.execute(command: command,
+                                          print_all: !Gym.config[:silent],
+                                      print_command: !Gym.config[:silent],
+                                              error: proc do |output|
+                                                UI.user_error!("Could not compress the dSYM(s) to '#{output_path}':\n#{output}")
+                                              end)
       puts("") # new line
 
-      UI.success("Successfully exported and compressed dSYM file")
+      UI.success("Successfully exported and compressed dSYM file:")
+      UI.message(output_path)
     end
 
     # Moves over the binary and dsym file to the output directory
@@ -286,7 +307,7 @@ module Gym
         app_path = Dir[File.join(BuildCommandGenerator.archive_path, "Products", "Applications", "*.app")].last
       end
 
-      UI.crash!("Couldn't find application in '#{BuildCommandGenerator.archive_path}'") unless File.exist?(app_path)
+      UI.user_error!("Couldn't find application in '#{BuildCommandGenerator.archive_path}'") unless app_path && File.exist?(app_path)
 
       joined_app_path = File.join(Gym.config[:output_directory], File.basename(app_path))
       FileUtils.rm_rf(joined_app_path)

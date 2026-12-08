@@ -179,8 +179,8 @@ module Fastlane
             path: "/repos/:owner/:repo/readme",
             body: { ref: "master" }
           )',
-            '# Alternatively call directly with optional error handling or block usage
-            GithubApiAction.run(
+            '# With error handlers, and a block called with the result on success
+            github_api(
               server_url: "https://api.github.com",
               api_token: ENV["GITHUB_TOKEN"],
               http_method: "GET",

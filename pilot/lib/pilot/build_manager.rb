@@ -218,28 +218,28 @@ module Pilot
       end
 
       # Get processing builds
-      build_deliveries = app.get_build_deliveries.map do |build_delivery|
+      processing_builds = app.get_builds(filter: { processingState: "PROCESSING" }, includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
-          build_delivery.cf_build_short_version_string,
-          build_delivery.cf_build_version
+          build.app_version,
+          build.version
         ]
       end
 
       # Get processed builds
-      builds = app.get_builds(includes: "betaBuildMetrics,preReleaseVersion", sort: "-uploadedDate").map do |build|
+      builds = app.get_builds(includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
           build.app_version,
           build.version,
-          (build.beta_build_metrics || []).map(&:install_count).compact.reduce(:+)
+          build.fetch_install_count
         ]
       end
 
-      # Only show table if there are any build deliveries
-      unless build_deliveries.empty?
+      # Only show table if there are any processing builds
+      unless processing_builds.empty?
         puts(Terminal::Table.new(
                title: "#{app.name} Processing Builds".green,
                headings: ["Version #", "Build #"],
-               rows: FastlaneCore::PrintTable.transform_output(build_deliveries)
+               rows: FastlaneCore::PrintTable.transform_output(processing_builds)
         ))
       end
 
@@ -455,7 +455,7 @@ module Pilot
         if uploaded_build.ready_for_beta_submission?
           uploaded_build.post_beta_app_review_submission
         else
-          UI.message("Build #{uploaded_build.app_version} - #{uploaded_build.version} already submitted for review")
+          log_beta_review_submission_state(uploaded_build)
         end
       end
 
@@ -477,6 +477,24 @@ module Pilot
       end
 
       true
+    end
+
+    def log_beta_review_submission_state(uploaded_build)
+      external_state = uploaded_build.build_beta_detail.external_build_state
+      build_description = "Build #{uploaded_build.app_version} - #{uploaded_build.version}"
+
+      case external_state
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::WAITING_FOR_BETA_REVIEW,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_REVIEW
+        UI.message("#{build_description} has already been submitted for beta review (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_APPROVED,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_TESTING
+        UI.message("#{build_description} has already been approved for beta testing (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_REJECTED
+        UI.important("#{build_description} was rejected during beta review (external state: #{external_state})")
+      else
+        UI.message("#{build_description} cannot be submitted for beta review (external state: #{external_state})")
+      end
     end
 
     def set_export_compliance_if_needed(uploaded_build, options)

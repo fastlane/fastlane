@@ -25,6 +25,29 @@ describe Deliver::UploadScreenshots do
       end
     end
 
+    context 'when the wall clock jumps during a deletion' do
+      it 'reports the duration with the monotonic clock' do
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
+                                    screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
+                                    app_screenshots: [],
+                                    delete!: nil)
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization',
+                              locale: 'en-US',
+                              get_app_screenshot_sets: [app_screenshot_set])
+        allow_any_instance_of(Deliver::AppScreenshotIterator).to receive(:each_app_screenshot_set) do |&args|
+          next([[localization, app_screenshot_set]]) unless args
+          args.call(localization, app_screenshot_set)
+        end
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+        allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(500))
+        allow(FastlaneCore::UI).to receive(:message)
+
+        described_class.new.delete_screenshots([localization], { 'en-US' => [] })
+
+        expect(FastlaneCore::UI).to have_received(:message).with("Deleted 'en-US APP_IPHONE_55' -  (5.0 secs)")
+      end
+    end
+
     context 'when deletion fails once' do
       it 'should retry to delete screenshots' do
         app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', id: 'some-id')
@@ -276,8 +299,6 @@ describe Deliver::UploadScreenshots do
                               get_app_screenshot_sets: [app_screenshot_set])
         iterator = Deliver::AppScreenshotIterator.new([localization])
 
-        allow(Time).to receive(:now).and_return(0)
-
         expect(::Kernel).to_not(receive(:sleep))
         expect(subject.wait_for_complete(iterator, 3600)).to eq('COMPLETE' => 1)
       end
@@ -293,8 +314,6 @@ describe Deliver::UploadScreenshots do
                               locale: 'en-US',
                               get_app_screenshot_sets: [app_screenshot_set])
         iterator = Deliver::AppScreenshotIterator.new([localization])
-
-        allow(Time).to receive(:now).and_return(0)
 
         expect_any_instance_of(Object).to receive(:sleep).with(kind_of(Numeric)).once
         expect(app_screenshot).to receive(:asset_delivery_state).and_return({ 'state' => 'UPLOAD_COMPLETE' }, { 'state' => 'COMPLETE' })
@@ -315,11 +334,30 @@ describe Deliver::UploadScreenshots do
                               get_app_screenshot_sets: [app_screenshot_set])
         iterator = Deliver::AppScreenshotIterator.new([localization])
 
-        allow(Time).to receive(:now).and_return(0)
-
         expect_any_instance_of(Object).to receive(:sleep).with(kind_of(Numeric)).once
         expect(app_screenshot).to receive(:source_file_checksum).and_return(nil, 'checksum')
         expect(subject.wait_for_complete(iterator, 3600)).to eq('COMPLETE' => 1)
+      end
+    end
+
+    context 'when the wall clock jumps before the monotonic timeout' do
+      it 'should keep waiting' do
+        app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot')
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
+                                    screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
+                                    app_screenshots: [app_screenshot])
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization',
+                              locale: 'en-US',
+                              get_app_screenshot_sets: [app_screenshot_set])
+        iterator = Deliver::AppScreenshotIterator.new([localization])
+
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+        allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(5000))
+        expect_any_instance_of(Object).to receive(:sleep).with(kind_of(Numeric)).once
+        expect(app_screenshot).to receive(:asset_delivery_state).and_return({ 'state' => 'UPLOAD_COMPLETE' }, { 'state' => 'COMPLETE' })
+        allow(app_screenshot).to receive(:source_file_checksum).and_return('checksum')
+
+        expect(subject.wait_for_complete(iterator, 30)).to eq('COMPLETE' => 1)
       end
     end
 
@@ -335,7 +373,7 @@ describe Deliver::UploadScreenshots do
         iterator = Deliver::AppScreenshotIterator.new([localization])
         states = { 'UPLOAD_COMPLETE' => 1 }
 
-        allow(Time).to receive(:now).and_return(0, 3601)
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0, 3601)
 
         expect(subject.wait_for_complete(iterator, 3600)).to eq(states)
       end

@@ -3,6 +3,12 @@ require 'spaceship/connect_api/tunes/client'
 module Spaceship
   class ConnectAPI
     module Tunes
+      # Raised when the compliance form service (the regulated medical device
+      # declaration) is used while authenticated with an App Store Connect API key,
+      # or with a web session that has no team selected. Apple only exposes it to
+      # Apple ID (web session) logins.
+      class ComplianceFormNotSupportedError < StandardError; end
+
       module API
         module Version
           V1 = "v1"
@@ -319,6 +325,40 @@ module Spaceship
         end
 
         #
+        # complianceForm (regulated medical device declaration)
+        #
+        # Only available with Apple ID auth. App Store Connect's web UI saves this
+        # declaration through a separate compliance-form service that the public
+        # API does not expose. Its accounts are keyed by the session's PUBLIC
+        # provider id (a UUID), not the numeric team id, which answers
+        # 403 PPM.generic.unableProcessRequest.
+        #
+
+        def compliance_form_account_url
+          unless tunes_request_client.web_session?
+            raise ComplianceFormNotSupportedError, "The compliance form can only be reached when logged in with an Apple ID; the App Store Connect API does not expose it"
+          end
+
+          public_provider_id = tunes_request_client.user_details_data.dig("provider", "publicProviderId")
+          raise ComplianceFormNotSupportedError, "The compliance form needs an Apple ID session with a selected team (no publicProviderId found)" if public_provider_id.to_s.empty?
+          "https://appstoreconnect.apple.com/ppm/complianceform/v1/accounts/#{public_provider_id}"
+        end
+
+        def get_compliance_requirements(app_id:)
+          tunes_request_client.get("#{compliance_form_account_url}/requirements", { contentId: app_id })
+        end
+
+        def get_compliance_requirement_form(requirement_id:, app_id:)
+          tunes_request_client.get("#{compliance_form_account_url}/requirements/#{requirement_id}/forms", { contentId: app_id })
+        end
+
+        # Submits the FIRST answer to a requirement form. Changing an existing
+        # answer is a PUT to the same path, which also re-signs the form.
+        def post_compliance_requirement_form(requirement_id:, app_id:, form:)
+          tunes_request_client.post("#{compliance_form_account_url}/contents/#{app_id}/requirements/#{requirement_id}/forms", form)
+        end
+
+        #
         # appPreview
         #
 
@@ -425,6 +465,57 @@ module Spaceship
           tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_id}", params)
         end
 
+        def get_app_availability_v2(app_id:)
+          response = tunes_request_client.raw_request(:get, "#{Version::V1}/apps/#{app_id}/appAvailabilityV2")
+          body = response.body
+          # A fresh app reports a missing availability resource, not a missing app.
+          if response.status == 404 && body.kind_of?(Hash)
+            errors = body["errors"]
+            error = errors.first if errors.kind_of?(Array) && errors.size == 1
+            detail = error["detail"] if error.kind_of?(Hash) && error["code"] == "NOT_FOUND"
+            return nil if detail.kind_of?(String) && detail.match?(/\bappAvailabilities\b/) && detail.include?("'#{app_id}'") && !detail.include?("'apps'")
+          end
+
+          unless response.status == 200 && body.kind_of?(Hash) && body.key?("data") && !body["errors"] && !body["error"] && body["statusCode"] != "ERROR"
+            raise UnexpectedResponse, "Could not read app availability for #{app_id} (HTTP #{response.status})"
+          end
+          data = body["data"]
+          return nil if data.nil?
+
+          unless data.kind_of?(Hash) && data["type"] == "appAvailabilities" && data["id"].kind_of?(String) && !data["id"].empty?
+            raise UnexpectedResponse, "App Store Connect returned invalid app availability for #{app_id}"
+          end
+          return Models.parse(body)
+        end
+
+        def get_app_territory_availabilities(app_availability_id:)
+          params = tunes_request_client.build_params(includes: "territory", limit: 200)
+          tunes_request_client.get("#{Version::V2}/appAvailabilities/#{app_availability_id}/territoryAvailabilities", params)
+        end
+
+        def post_app_availability_v2(app_id:, territories:)
+          included = territories.map do |territory_id, available|
+            {
+              type: "territoryAvailabilities",
+              id: "${#{territory_id}}",
+              attributes: { available: available },
+              relationships: { territory: { data: { type: "territories", id: territory_id } } }
+            }
+          end
+          body = {
+            data: {
+              type: "appAvailabilities",
+              attributes: { availableInNewTerritories: false },
+              relationships: {
+                app: { data: { type: "apps", id: app_id } },
+                territoryAvailabilities: { data: included.map { |entry| entry.slice(:type, :id) } }
+              }
+            },
+            included: included
+          }
+          tunes_request_client.post("#{Version::V2}/appAvailabilities", body, tries: 1)
+        end
+
         #
         # availableTerritories
         #
@@ -451,9 +542,47 @@ module Spaceship
         #
         # appPricePoints
         #
-        def get_app_price_points(filter: {}, includes: nil, limit: nil, sort: nil)
+        def get_app_price_points(app_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
           params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
-          tunes_request_client.get("#{Version::V1}/appPricePoints", params)
+          path = app_id ? "#{Version::V1}/apps/#{app_id}/appPricePoints" : "#{Version::V1}/appPricePoints"
+          tunes_request_client.get(path, params)
+        end
+
+        #
+        # appPriceSchedules
+        #
+
+        def get_app_price_schedule(app_id:, includes: nil)
+          params = tunes_request_client.build_params(includes: includes)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/appPriceSchedule", params)
+        end
+
+        def get_app_price_schedule_manual_prices(app_price_schedule_id:, filter: {}, includes: nil, limit: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit)
+          tunes_request_client.get("#{Version::V1}/appPriceSchedules/#{app_price_schedule_id}/manualPrices", params)
+        end
+
+        def post_app_price_schedule(app_id:, base_territory_id:, price_point_id:, preserved_price_ids: [])
+          new_price = {
+            type: "appPrices",
+            id: "${new-price}",
+            attributes: { startDate: nil, endDate: nil },
+            relationships: { appPricePoint: { data: { type: "appPricePoints", id: price_point_id } } }
+          }
+          prices = preserved_price_ids.map { |id| { type: "appPrices", id: id } }
+          prices << { type: "appPrices", id: new_price[:id] }
+          body = {
+            data: {
+              type: "appPriceSchedules",
+              relationships: {
+                app: { data: { type: "apps", id: app_id } },
+                baseTerritory: { data: { type: "territories", id: base_territory_id } },
+                manualPrices: { data: prices }
+              }
+            },
+            included: [new_price]
+          }
+          tunes_request_client.post("#{Version::V1}/appPriceSchedules", body, tries: 1)
         end
 
         #
@@ -550,6 +679,64 @@ module Spaceship
         end
 
         #
+        # App Asset Library (App Store Connect API 4.5)
+        #
+
+        def get_app_asset_library(app_id:)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/assetLibrary", {})
+        end
+
+        def get_app_asset_library_ref_data(filter: {})
+          params = tunes_request_client.build_params(filter: filter, includes: nil, limit: nil, sort: nil)
+          tunes_request_client.get("#{Version::V1}/appAssetLibraryRefData", params)
+        end
+
+        def get_app_asset_library_image(app_asset_library_image_id:)
+          tunes_request_client.get("#{Version::V1}/appAssetLibraryImages/#{app_asset_library_image_id}", {})
+        end
+
+        def post_app_asset_library_image(app_asset_library_id:, attributes: {})
+          body = {
+            data: {
+              type: 'appAssetLibraryImages',
+              attributes: attributes,
+              relationships: {
+                assetLibrary: { data: { type: 'appAssetLibraries', id: app_asset_library_id } }
+              }
+            }
+          }
+          tunes_request_client.post("#{Version::V1}/appAssetLibraryImages", body, tries: 1)
+        end
+
+        def patch_app_asset_library_image(app_asset_library_image_id:, attributes: {})
+          body = { data: { type: 'appAssetLibraryImages', id: app_asset_library_image_id, attributes: attributes } }
+          tunes_request_client.patch("#{Version::V1}/appAssetLibraryImages/#{app_asset_library_image_id}", body)
+        end
+
+        def get_app_asset_library_placements(app_store_version_localization_id:, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appStoreVersionLocalizations/#{app_store_version_localization_id}/placements", params)
+        end
+
+        def post_app_asset_library_placement(app_store_version_localization_id:, image_id:, attributes: {})
+          body = {
+            data: {
+              type: 'appAssetLibraryPlacements',
+              attributes: attributes,
+              relationships: {
+                image: { data: { type: 'appAssetLibraryImages', id: image_id } },
+                appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: app_store_version_localization_id } }
+              }
+            }
+          }
+          tunes_request_client.post("#{Version::V1}/appAssetLibraryPlacements", body, tries: 1)
+        end
+
+        def delete_app_asset_library_placement(app_asset_library_placement_id:)
+          tunes_request_client.delete("#{Version::V1}/appAssetLibraryPlacements/#{app_asset_library_placement_id}", {})
+        end
+
+        #
         # appScreenshots
         #
 
@@ -592,6 +779,86 @@ module Spaceship
         def delete_app_screenshot(app_screenshot_id: nil)
           params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
           tunes_request_client.delete("#{Version::V1}/appScreenshots/#{app_screenshot_id}", params)
+        end
+
+        #
+        # Custom Product Pages
+        #
+
+        def get_app_custom_product_pages(app_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/apps/#{app_id}/appCustomProductPages", params)
+        end
+
+        def get_app_custom_product_page(app_custom_product_page_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPages/#{app_custom_product_page_id}", params)
+        end
+
+        # AppCustomProductPageVersions
+        def get_app_custom_product_page_versions(app_custom_product_page_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPages/#{app_custom_product_page_id}/appCustomProductPageVersions", params)
+        end
+
+        def get_app_custom_product_page_version(app_custom_product_page_version_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageVersions/#{app_custom_product_page_version_id}", params)
+        end
+
+        # AppCustomProductPageLocalizations (under Versions)
+        def get_app_custom_product_page_version_localizations(app_custom_product_page_version_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageVersions/#{app_custom_product_page_version_id}/appCustomProductPageLocalizations", params)
+        end
+
+        def post_app_custom_product_page_version_localization(app_custom_product_page_version_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appCustomProductPageLocalizations",
+              attributes: attributes,
+              relationships: {
+                appCustomProductPageVersion: {
+                  data: {
+                    type: "appCustomProductPageVersions",
+                    id: app_custom_product_page_version_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appCustomProductPageLocalizations", body)
+        end
+
+        def get_app_custom_product_page_localization(app_custom_product_page_localization_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageLocalizations/#{app_custom_product_page_localization_id}", params)
+        end
+
+        # App Screenshot Sets for Custom Product Page Localizations
+        def get_app_custom_product_page_localization_app_screenshot_sets(app_custom_product_page_localization_id: nil, filter: {}, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/appCustomProductPageLocalizations/#{app_custom_product_page_localization_id}/appScreenshotSets", params)
+        end
+
+        def post_app_custom_product_page_localization_app_screenshot_set(app_custom_product_page_localization_id: nil, attributes: {})
+          body = {
+            data: {
+              type: "appScreenshotSets",
+              attributes: attributes,
+              relationships: {
+                appCustomProductPageLocalization: {
+                  data: {
+                    type: "appCustomProductPageLocalizations",
+                    id: app_custom_product_page_localization_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/appScreenshotSets", body)
         end
 
         #
@@ -1114,7 +1381,9 @@ module Spaceship
               }
           }
 
-          tunes_request_client.post("#{Version::V1}/appStoreVersionReleaseRequests", body)
+          # App Store Connect can return a 500/504 after it has accepted the release request. A retry is then
+          # rejected because the version is already being released, so leave it to the caller to check the version state
+          tunes_request_client.post("#{Version::V1}/appStoreVersionReleaseRequests", body, tries: 1)
         end
 
         #
@@ -1301,7 +1570,7 @@ module Spaceship
         #
 
         def get_territories(filter: {}, includes: nil, limit: nil, sort: nil)
-          params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)
+          params = tunes_request_client.build_params(filter: filter, includes: includes, limit: limit, sort: sort)
           tunes_request_client.get("#{Version::V1}/territories", params)
         end
 

@@ -18,14 +18,16 @@ module Trainer
         #
         # @param path [String] The path to the xcresult file
         # @param output_remove_retry_attempts [Boolean] Whether to remove retry attempts from the output
+        # @param flatten_nested_testsuites [Boolean] Whether to write each test target as one <testsuite> holding all its test cases in the JUnit output
         # @return [TestPlan] A TestPlan object containing the test results
-        def parse_xcresult(path:, output_remove_retry_attempts: false)
+        def parse_xcresult(path:, output_remove_retry_attempts: false, flatten_nested_testsuites: false)
           json = xcresult_to_json(path)
 
           TestPlan.from_json(
             json: json
           ).tap do |test_plan|
             test_plan.output_remove_retry_attempts = output_remove_retry_attempts
+            test_plan.flatten_nested_testsuites = flatten_nested_testsuites
           end
         end
 

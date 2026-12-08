@@ -11,6 +11,7 @@ module Supply
       client.begin_edit(package_name: Supply.config[:package_name])
 
       verify_config!
+      verify_files_to_upload_exist!
 
       apk_version_codes = []
       apk_version_codes.concat(upload_apks) unless Supply.config[:skip_upload_apk]
@@ -60,6 +61,9 @@ module Supply
 
       package_name = Supply.config[:package_name]
 
+      verify_files_exist!("apk", [Supply.config[:apk], Supply.config[:apk_paths]].flatten.compact)
+      verify_files_exist!("aab", [Supply.config[:aab], Supply.config[:aab_paths]].flatten.compact)
+
       apk_paths = [Supply.config[:apk]] unless (apk_paths = Supply.config[:apk_paths])
       apk_paths.compact!
       apk_paths.each do |apk_path|
@@ -85,18 +89,16 @@ module Supply
 
     def perform_upload_meta(version_codes, track_name)
       if (!Supply.config[:skip_upload_metadata] || !Supply.config[:skip_upload_images] || !Supply.config[:skip_upload_changelogs] || !Supply.config[:skip_upload_screenshots]) && metadata_path
-        # Use version code from config if version codes is empty and no nil or empty string
+        # Use version code from config if version codes is empty. Keep it even when nil:
+        # metadata, images and screenshots are uploaded in this loop and don't need one
         version_codes = [Supply.config[:version_code]] if version_codes.empty?
-        version_codes = version_codes.reject do |version_code|
-          version_codes.to_s == ""
-        end
 
         version_codes.each do |version_code|
           UI.user_error!("Could not find folder #{metadata_path}") unless File.directory?(metadata_path)
 
           track, release = fetch_track_and_release!(track_name, version_code)
-          UI.user_error!("Unable to find the requested track - '#{Supply.config[:track]}'") unless track
-          UI.user_error!("Could not find release for version code '#{version_code}' to update changelog") unless release
+          UI.user_error!("Unable to find the requested track '#{track_name}'") unless track
+          UI.user_error!("Could not find release for version code '#{version_code}' in track '#{track_name}' to update changelog") unless release
 
           release_notes_queue = Queue.new
           upload_worker = create_meta_upload_worker
@@ -131,12 +133,13 @@ module Supply
 
     def update_rollout
       track, release = fetch_track_and_release!(Supply.config[:track], Supply.config[:version_code], [Supply::ReleaseStatus::IN_PROGRESS, Supply::ReleaseStatus::DRAFT])
-      UI.user_error!("Unable to find the requested track - '#{Supply.config[:track]}'") unless track
-      UI.user_error!("Unable to find the requested release on track - '#{Supply.config[:track]}'") unless release
+      UI.user_error!("Unable to find the requested track '#{Supply.config[:track]}'") unless track
+      version_code_hint = Supply.config[:version_code] ? " for version code '#{Supply.config[:version_code]}'" : ""
+      UI.user_error!("Unable to find a release with status '#{Supply::ReleaseStatus::IN_PROGRESS}' or '#{Supply::ReleaseStatus::DRAFT}'#{version_code_hint} in track '#{Supply.config[:track]}'") unless release
 
       version_code = release.version_codes.max
 
-      UI.message("Updating #{version_code}'s rollout to '#{Supply.config[:rollout]}' on track '#{Supply.config[:track]}'...")
+      UI.message("Updating #{version_code}'s rollout to '#{Supply.config[:rollout]}' in track '#{Supply.config[:track]}'...")
 
       if track && release
         rollout = Supply.config[:rollout]
@@ -163,6 +166,22 @@ module Supply
       client.update_track(Supply.config[:track], track)
     end
 
+    # Checked here rather than when the options are set, so that a Supplyfile can name a file that a run doesn't upload
+    def verify_files_to_upload_exist!
+      apk_paths = Supply.config[:skip_upload_apk] ? [] : [Supply.config[:apk], Supply.config[:apk_paths]].flatten.compact
+      aab_paths = Supply.config[:skip_upload_aab] ? [] : [Supply.config[:aab], Supply.config[:aab_paths]].flatten.compact
+      verify_files_exist!("apk", apk_paths)
+      verify_files_exist!("aab", aab_paths)
+      # Mapping files are uploaded only with a binary
+      verify_files_exist!("mapping", [Supply.config[:mapping], Supply.config[:mapping_paths]].flatten.compact) unless (apk_paths + aab_paths).empty?
+    end
+
+    def verify_files_exist!(kind, paths)
+      paths.each do |path|
+        UI.user_error!("Could not find #{kind} file at path '#{path}'") unless File.exist?(path)
+      end
+    end
+
     def verify_config!
       unless metadata_path || Supply.config[:apk] || Supply.config[:apk_paths] || Supply.config[:aab] || Supply.config[:aab_paths] || (Supply.config[:track] && Supply.config[:track_promote_to]) || (Supply.config[:track] && Supply.config[:rollout])
         UI.user_error!("No local metadata, apks, aab, or track to promote were found, make sure to run `fastlane supply init` to setup supply")
@@ -177,6 +196,8 @@ module Supply
         UI.user_error!("Cannot provide both apk(s) and aab - use `skip_upload_apk`, `skip_upload_aab`, or  make sure to remove any existing .apk or .aab files that are no longer needed")
       end
 
+      verify_changelogs_have_version_code!(could_upload_apk)
+
       if Supply.config[:release_status] == Supply::ReleaseStatus::DRAFT && Supply.config[:rollout]
         UI.user_error!(%(Cannot specify rollout percentage when the release status is set to 'draft'))
       end
@@ -190,14 +211,28 @@ module Supply
       end
     end
 
+    # Without a version code, the changelog step would abort the run after everything else was uploaded
+    def verify_changelogs_have_version_code!(could_upload_apk)
+      return unless metadata_path && !Supply.config[:skip_upload_changelogs]
+
+      aab_paths = [Supply.config[:aab], Supply.config[:aab_paths]].flatten.compact
+      return if could_upload_apk || (!aab_paths.empty? && !Supply.config[:skip_upload_aab])
+      return if Supply.config[:version_code].to_s != "" || !Supply.config[:version_codes_to_retain].to_a.empty?
+
+      UI.user_error!("Cannot upload changelogs because no version code given - please specify :version_code, or use :skip_upload_changelogs")
+    end
+
     def promote_track
       track_from = client.tracks(Supply.config[:track]).first
       unless track_from
         UI.user_error!("Cannot promote from track '#{Supply.config[:track]}' - track doesn't exist")
       end
 
-      releases = track_from.releases
-      if Supply.config[:version_code].to_s != ""
+      releases = track_from.releases || []
+
+      if Supply.config[:track_promote_force]
+        releases = [forced_track_release]
+      elsif Supply.config[:version_code].to_s != ""
         releases = releases.select do |release|
           release.version_codes.include?(Supply.config[:version_code].to_s)
         end
@@ -220,8 +255,13 @@ module Supply
       if rollout > 0 && rollout < 1
         release.status = Supply::ReleaseStatus::IN_PROGRESS
         release.user_fraction = rollout
+      elsif Supply.config[:track_promote_release_status] == Supply::ReleaseStatus::HALTED
+        # Google Play requires a fraction on a halted release: keep the one the release already has on the source track
+        UI.user_error!("Cannot promote the release as '#{Supply::ReleaseStatus::HALTED}' - it has no rollout fraction on track '#{Supply.config[:track]}'") if release.user_fraction.nil?
+        release.status = Supply::ReleaseStatus::HALTED
       else
         release.status = Supply.config[:track_promote_release_status]
+        # user_fraction is only valid for IN_PROGRESS or HALTED status
         release.user_fraction = nil
       end
 
@@ -237,6 +277,29 @@ module Supply
       end
 
       client.update_track(Supply.config[:track_promote_to], track_to)
+    end
+
+    # Builds the release to promote instead of looking it up in the source track.
+    #
+    # The Play Developer API only returns the release currently serving each
+    # track, so a version that has already been superseded is absent from the
+    # payload and cannot be found by `promote_track`, even though the Play
+    # Console still allows promoting it. Building the release out of the
+    # configured values is the only way to promote such a version.
+    # See https://github.com/fastlane/fastlane/issues/18497
+    def forced_track_release
+      version_code = Supply.config[:version_code].to_s
+      version_name = Supply.config[:version_name].to_s
+
+      UI.user_error!("To force a track promotion, it is mandatory to enter the :version_code") if version_code.empty?
+      UI.user_error!("To force a track promotion, it is mandatory to enter the :version_name") if version_name.empty?
+
+      UI.important("Forcing the promotion of version code '#{version_code}' - it is not checked against track '#{Supply.config[:track]}'")
+
+      AndroidPublisher::TrackRelease.new(
+        name: version_name,
+        version_codes: [version_code]
+      )
     end
 
     def upload_changelog(language, version_code)
@@ -257,10 +320,13 @@ module Supply
         end
       end
 
-      AndroidPublisher::LocalizedText.new(
-        language: language,
-        text: changelog_text
-      )
+      # An empty text made the whole release notes update fail (fastlane#21004)
+      unless changelog_text.strip.empty?
+        AndroidPublisher::LocalizedText.new(
+          language: language,
+          text: changelog_text
+        )
+      end
     end
 
     def upload_changelogs(release_notes, release, track, track_name)
@@ -288,7 +354,7 @@ module Supply
         next unless path
 
         if Supply.config[:sync_image_upload]
-          UI.message("🔍 Checking #{image_type} checksum...")
+          UI.message("🔍 Checking #{language} #{image_type} checksum...")
           existing_images = client.fetch_images(image_type: image_type, language: language)
           sha256 = Digest::SHA256.file(path).hexdigest
           if existing_images.map(&:sha256).include?(sha256)
@@ -307,11 +373,17 @@ module Supply
     def upload_screenshots(language)
       Supply::SCREENSHOT_TYPES.each do |screenshot_type|
         search = File.join(metadata_path, language, Supply::IMAGES_FOLDER_NAME, screenshot_type, "*.#{IMAGE_FILE_EXTENSIONS}")
-        paths = Dir.glob(search, File::FNM_CASEFOLD).sort
-        next unless paths.count > 0
+        paths = without_framed_originals(Dir.glob(search, File::FNM_CASEFOLD).sort)
+        if paths.empty?
+          if Array(Supply.config[:clear_missing_screenshot_types]).include?(screenshot_type)
+            UI.message("🚮 Deleting #{language} #{screenshot_type} screenshots, as there are none locally...")
+            client.clear_screenshots(image_type: screenshot_type, language: language)
+          end
+          next
+        end
 
         if Supply.config[:sync_image_upload]
-          UI.message("🔍 Checking #{screenshot_type} checksums...")
+          UI.message("🔍 Checking #{language} #{screenshot_type} checksums...")
           existing_images = client.fetch_images(image_type: screenshot_type, language: language)
           # Don't keep images that either don't exist locally, or that are out of order compared to the `paths` to upload
           first_path_checksum = Digest::SHA256.file(paths.first).hexdigest
@@ -321,7 +393,7 @@ module Supply
               paths.shift # Remove first path from the list of paths to be uploaded
               first_path_checksum = paths.empty? ? nil : Digest::SHA256.file(paths.first).hexdigest
             else
-              UI.message("🚮 Deleting #{language} screenshot id ##{image.id} as it does not exist locally or is out of order...")
+              UI.message("🚮 Deleting #{language} #{screenshot_type} screenshot id ##{image.id} as it does not exist locally or is out of order...")
               client.clear_screenshot(image_type: screenshot_type, language: language, image_id: image.id)
             end
           end
@@ -330,12 +402,20 @@ module Supply
         end
 
         paths.each do |path|
-          UI.message("⬆️  Uploading screenshot #{path}...")
+          UI.message("⬆️ Uploading screenshot #{path}...")
           client.upload_image(image_path: File.expand_path(path),
                               image_type: screenshot_type,
                                 language: language)
         end
       end
+    end
+
+    # frameit writes <name>_framed.png next to <name>.png: upload only the framed copy
+    def without_framed_originals(paths)
+      framed_originals = paths.grep(/_framed\.[^.]+\z/i).map { |path| path.sub(/_framed\.[^.]+\z/i, '').downcase }
+      skipped, kept = paths.partition { |path| framed_originals.include?(path.sub(/\.[^.]+\z/, '').downcase) }
+      skipped.each { |path| UI.message("🏃 Skipping screenshot #{path}, its framed copy is uploaded instead") }
+      kept
     end
 
     def upload_apks
@@ -351,8 +431,12 @@ module Supply
       return apk_version_codes
     end
 
+    # Where the Android Gradle plugin puts the R8/ProGuard mapping file in an app bundle
+    BUNDLE_MAPPING_PATH = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"
+
     def upload_mapping(apk_version_codes)
       mapping_paths = [Supply.config[:mapping]] unless (mapping_paths = Supply.config[:mapping_paths])
+      warn_about_mapping_in_bundles(mapping_paths)
       mapping_paths.product(apk_version_codes).each do |mapping_path, version_code|
         if mapping_path
           UI.message("Preparing mapping at path '#{mapping_path}', version code #{version_code} for upload...")
@@ -378,6 +462,24 @@ module Supply
     end
 
     private
+
+    # Google Play reads the mapping file from an app bundle, so uploading it separately is only needed for APKs
+    def warn_about_mapping_in_bundles(mapping_paths)
+      return if Supply.config[:skip_upload_aab]
+      return unless mapping_paths.compact.any? { |path| File.extname(path).downcase != ".zip" } # .zip is native debug symbols
+
+      aab_paths = [Supply.config[:aab]] unless (aab_paths = Supply.config[:aab_paths])
+      aab_paths.to_a.compact.select { |aab_path| bundle_contains_mapping?(aab_path) }.each do |aab_path|
+        UI.important("'#{aab_path}' already contains its mapping file, which Google Play uses for app bundles: `mapping` is only needed for APKs")
+      end
+    end
+
+    def bundle_contains_mapping?(aab_path)
+      require 'zip'
+      Zip::File.open(aab_path) { |zip| !zip.find_entry(BUNDLE_MAPPING_PATH).nil? }
+    rescue Zip::Error
+      false
+    end
 
     ##
     # Upload binary apk and obb and corresponding change logs with client
@@ -537,7 +639,10 @@ module Supply
         upload_metadata(job.language, listing) unless Supply.config[:skip_upload_metadata]
         upload_images(job.language) unless Supply.config[:skip_upload_images]
         upload_screenshots(job.language) unless Supply.config[:skip_upload_screenshots]
-        job.release_notes_queue << upload_changelog(job.language, job.version_code) unless Supply.config[:skip_upload_changelogs]
+        unless Supply.config[:skip_upload_changelogs]
+          changelog = upload_changelog(job.language, job.version_code)
+          job.release_notes_queue << changelog unless changelog.nil?
+        end
         UI.message("Uploaded all items for language '#{job.language}'... (#{Time.now - start_time} secs)")
       rescue => error
         UI.abort_with_message!("#{job.language} - #{error}")

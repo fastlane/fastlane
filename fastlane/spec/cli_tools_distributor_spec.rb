@@ -77,10 +77,65 @@ describe Fastlane::CLIToolsDistributor do
       expect(FastlaneCore::UI).to have_received(:message).with("fastlane #{Fastlane::VERSION} (Ruby #{RUBY_VERSION}, gem)")
     end
 
+    it "measures the startup duration with the monotonic clock when the wall clock jumps" do
+      wall_time = Time.at(1000)
+      allow(Time).to receive(:now) { wall_time }
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 4.0)
+      allow(Fastlane::CLIToolsDistributor).to receive(:load_dot_env) { wall_time = Time.at(500) }
+      expect(Fastlane::CLIToolsDistributor).to receive(:print_bundle_exec_warning).with(is_slow: true)
+
+      take_off_with(["sigh"])
+    end
+
     it "does not print it for fastlane -v" do
       take_off_with(["-v"])
 
       expect(FastlaneCore::UI).not_to have_received(:message).with(/\Afastlane .* \(Ruby /)
+    end
+  end
+
+  describe "JSON commands" do
+    def stdout_after_take_off(argv)
+      stdout = $stdout
+      FastlaneSpec::Env.with_ARGV(argv) do
+        require 'fastlane/commands_generator'
+        require 'gym/options'
+        require 'gym/commands_generator'
+        allow(Fastlane::CommandsGenerator).to receive(:start).and_return(nil)
+        allow(Gym::CommandsGenerator).to receive(:start).and_return(nil)
+        allow(FastlaneCore::UI).to receive(:message)
+        Fastlane::CLIToolsDistributor.take_off
+      end
+      $stdout
+    ensure
+      $stdout = stdout
+    end
+
+    it "sends everything but the JSON to stderr for lanes --json and -j" do
+      expect(stdout_after_take_off(%w(lanes --json))).to be($stderr)
+      expect(stdout_after_take_off(%w(lanes -j))).to be($stderr)
+    end
+
+    it "sends everything but the JSON to stderr for spaceship api" do
+      require 'spaceship/commands_generator'
+      allow(Spaceship::CommandsGenerator).to receive(:start).and_return(nil)
+      expect(stdout_after_take_off(%w(spaceship api GET /v1/apps))).to be($stderr)
+    end
+
+    it "sends everything but the JSON to stderr for supply api" do
+      require 'supply/commands_generator'
+      allow(Supply::CommandsGenerator).to receive(:start).and_return(nil)
+      expect(stdout_after_take_off(%w(supply api GET /androidpublisher/v3/applications/com.example/edits/1))).to be($stderr)
+    end
+
+    it "sends everything but the JSON to stderr for actions --json and action <name> -j" do
+      expect(stdout_after_take_off(%w(actions --json))).to be($stderr)
+      expect(stdout_after_take_off(%w(action gym -j))).to be($stderr)
+    end
+
+    it "keeps stdout for lanes without --json, and for -j given to another command" do
+      expect(stdout_after_take_off(%w(lanes))).to be($stdout)
+      expect(stdout_after_take_off(%w(gym -j))).to be($stdout)
     end
   end
 

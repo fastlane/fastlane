@@ -129,7 +129,6 @@ module Supply
                                      default_value_dynamic: true,
                                      optional: true,
                                      verify_block: proc do |value|
-                                       UI.user_error!("Could not find apk file at path '#{value}'") unless File.exist?(value)
                                        UI.user_error!("apk file is not an apk") unless value.end_with?('.apk')
                                      end),
         FastlaneCore::ConfigItem.new(key: :apk_paths,
@@ -143,7 +142,6 @@ module Supply
                                      verify_block: proc do |value|
                                        UI.user_error!("Could not evaluate array from '#{value}'") unless value.kind_of?(Array)
                                        value.each do |path|
-                                         UI.user_error!("Could not find apk file at path '#{path}'") unless File.exist?(path)
                                          UI.user_error!("file at path '#{path}' is not an apk") unless path.end_with?('.apk')
                                        end
                                      end),
@@ -157,7 +155,6 @@ module Supply
                                      default_value_dynamic: true,
                                      optional: true,
                                      verify_block: proc do |value|
-                                       UI.user_error!("Could not find aab file at path '#{value}'") unless File.exist?(value)
                                        UI.user_error!("aab file is not an aab") unless value.end_with?('.aab')
                                      end),
         FastlaneCore::ConfigItem.new(key: :aab_paths,
@@ -171,7 +168,6 @@ module Supply
                                      verify_block: proc do |value|
                                        UI.user_error!("Could not evaluate array from '#{value}'") unless value.kind_of?(Array)
                                        value.each do |path|
-                                         UI.user_error!("Could not find aab file at path '#{path}'") unless File.exist?(path)
                                          UI.user_error!("file at path '#{path}' is not an aab") unless path.end_with?('.aab')
                                        end
                                      end),
@@ -216,6 +212,15 @@ module Supply
                                      description: "Whether to use sha256 comparison to skip upload of images and screenshots that are already in Play Store",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :clear_missing_screenshot_types,
+                                     env_name: "SUPPLY_CLEAR_MISSING_SCREENSHOT_TYPES",
+                                     optional: true,
+                                     type: Array,
+                                     description: "Screenshot types to delete from Google Play for a language that has no local screenshots of that type (#{Supply::SCREENSHOT_TYPES.join(', ')})",
+                                     verify_block: proc do |value|
+                                       unknown = value - Supply::SCREENSHOT_TYPES
+                                       UI.user_error!("Unknown screenshot types: #{unknown.join(', ')}. Use any of #{Supply::SCREENSHOT_TYPES.join(', ')}") unless unknown.empty?
+                                     end),
         FastlaneCore::ConfigItem.new(key: :track_promote_to,
                                      env_name: "SUPPLY_TRACK_PROMOTE_TO",
                                      optional: true,
@@ -231,6 +236,12 @@ module Supply
                                      verify_block: proc do |value|
                                                      UI.user_error!("Value must be one of '#{Supply::RELEASE_STATUS}'") unless Supply::ReleaseStatus::ALL.include?(value)
                                                    end),
+        FastlaneCore::ConfigItem.new(key: :track_promote_force,
+                                     env_name: "SUPPLY_TRACK_PROMOTE_FORCE",
+                                     optional: true,
+                                     description: "Force the promotion of a version code that is no longer returned for the source track (:version_code and :version_name are required)",
+                                     type: Boolean,
+                                     default_value: false),
         FastlaneCore::ConfigItem.new(key: :validate_only,
                                      env_name: "SUPPLY_VALIDATE_ONLY",
                                      optional: true,
@@ -242,10 +253,7 @@ module Supply
                                      description: "Path to the mapping file to upload (mapping.txt or native-debug-symbols.zip alike)",
                                      short_option: "-d",
                                      conflicting_options: [:mapping_paths],
-                                     optional: true,
-                                     verify_block: proc do |value|
-                                       UI.user_error!("Could not find mapping file at path '#{value}'") unless File.exist?(value)
-                                     end),
+                                     optional: true),
         FastlaneCore::ConfigItem.new(key: :mapping_paths,
                                      env_name: "SUPPLY_MAPPING_PATHS",
                                      conflicting_options: [:mapping],
@@ -255,9 +263,6 @@ module Supply
                                      short_option: "-s",
                                      verify_block: proc do |value|
                                        UI.user_error!("Could not evaluate array from '#{value}'") unless value.kind_of?(Array)
-                                       value.each do |path|
-                                         UI.user_error!("Could not find mapping file at path '#{path}'") unless File.exist?(path)
-                                       end
                                      end),
         FastlaneCore::ConfigItem.new(key: :root_url,
                                      env_name: "SUPPLY_ROOT_URL",

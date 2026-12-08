@@ -9,10 +9,13 @@ require 'spaceship'
 require_relative 'html_generator'
 require_relative 'submit_for_review'
 require_relative 'upload_price_tier'
+require_relative 'upload_app_availability'
 require_relative 'upload_metadata'
 require_relative 'upload_app_clip_default_experience_metadata'
 require_relative 'upload_app_clip_default_experience_header_images'
 require_relative 'upload_screenshots'
+require_relative 'upload_creative_assets'
+require_relative 'upload_custom_product_page_screenshots'
 require_relative 'sync_screenshots'
 require_relative 'sync_app_previews'
 require_relative 'detect_values'
@@ -56,13 +59,30 @@ module Deliver
         return
       end
 
+      if options[:creative_assets]&.any? && (options[:edit_live] || options[:use_live_version])
+        UI.user_error!("'creative_assets' requires an editable version and cannot be used with 'edit_live' or 'use_live_version'.")
+      end
+
+      if options[:custom_product_page_id]
+        upload_custom_product_page_screenshots
+        return
+      end
+
+      if options[:reset_ratings] && !options[:skip_metadata] && Spaceship::ConnectAPI.token
+        UI.user_error!("'reset_ratings' needs a username/password login session: the App Store Connect API has no endpoint to reset ratings.")
+      end
+
+      availability = UploadAppAvailability.new.prepare(options)
+      pricing = UploadPriceTier.new.prepare(options)
+
       verify_version if options[:app_version].to_s.length > 0 && !options[:skip_app_version_update]
 
       # Rejecting before upload meta
       # Screenshots cannot be updated or deleted if the app is in the "waiting for review" state
       reject_version_if_possible if options[:reject_if_possible]
 
-      upload_metadata
+      upload_metadata(pricing)
+      availability&.call
 
       has_binary = (options[:ipa] || options[:pkg])
       if !options[:skip_binary_upload] && !options[:build_number] && has_binary
@@ -110,8 +130,13 @@ module Deliver
       precheck_success = true
       begin
         precheck_success = Precheck::Runner.new.run
+      rescue Precheck::Runner::BlockingViolationError => ex
+        UI.error(ex.message)
+        return false
+      rescue FastlaneCore::Interface::FastlaneError
+        raise
       rescue => ex
-        UI.error("fastlane precheck just tried to inspect your app's metadata for App Store guideline violations and ran into a problem. We're not sure what the problem was, but precheck failed to finish. You can run it in verbose mode if you want to see the whole error. We'll have a fix out soon 🚀")
+        UI.error("fastlane precheck couldn't finish checking your app's metadata for App Store guideline violations: #{ex.class}: #{ex.message}. Run in verbose mode to see where it failed.")
         UI.verbose(ex.inspect)
         UI.verbose(ex.backtrace.join("\n"))
       end
@@ -138,7 +163,10 @@ module Deliver
     end
 
     # Upload all metadata, screenshots, pricing information, etc. to App Store Connect
-    def upload_metadata
+    def upload_metadata(pricing = UploadPriceTier.new.prepare(options))
+      creative_assets = UploadCreativeAssets.new if options[:creative_assets]&.any?
+      creative_assets&.check(options)
+
       # App clip experience metadata upload must happen before the upload metadata step. The app
       # clip app store review detail upload depends on there being a valid app clip default
       # experience on the edit version.
@@ -162,7 +190,7 @@ module Deliver
       upload_metadata.upload
 
       if options[:sync_screenshots]
-        sync_screenshots = SyncScreenshots.new(app: Deliver.cache[:app], platform: Spaceship::ConnectAPI::Platform.map(options[:platform]))
+        sync_screenshots = SyncScreenshots.new(app: Deliver.cache[:app], platform: Spaceship::ConnectAPI::Platform.map(options[:platform]), processing_timeout: options[:screenshot_processing_timeout])
         sync_screenshots.sync(screenshots)
       else
         upload_screenshots.upload(options, screenshots)
@@ -179,7 +207,19 @@ module Deliver
         previews.sync_from_path
       end
 
-      UploadPriceTier.new.upload(options)
+      creative_assets&.upload(options)
+
+      pricing&.call
+    end
+
+    # Upload screenshots to a custom product page, and nothing else: the metadata, app previews,
+    # price tier and binary belong to the app version, and the page is reviewed on its own
+    def upload_custom_product_page_screenshots
+      UI.important("Uploading screenshots to the Custom Product Page '#{options[:custom_product_page_id]}' only. " \
+                   "Metadata, app previews, the price tier, the binary, precheck and the submission for review are skipped.")
+
+      screenshots = UploadScreenshots.new.collect_screenshots(options)
+      UploadCustomProductPageScreenshots.new.upload(options, screenshots)
     end
 
     # Verify the binary with App Store Connect
@@ -261,15 +301,15 @@ module Deliver
       app = Deliver.cache[:app]
       platform = Spaceship::ConnectAPI::Platform.map(options[:platform])
 
-      submission = app.get_in_progress_review_submission(platform: platform)
+      submission = app.get_in_progress_review_submissions(platform: platform).find(&:includes_app_store_version?)
       if submission
         submission.cancel_submission
         UI.message("Review submission cancellation has been requested")
 
-        # An app version won't get removed from review instantly
-        # Polling until there is no longer an in-progress version
         loop do
-          break if app.get_in_progress_review_submission(platform: platform).nil?
+          in_progress = app.get_in_progress_review_submissions(platform: platform)
+          break unless in_progress.any? { |review| review.id == submission.id }
+
           UI.message("Waiting for cancellation to take effect...")
           sleep(15)
         end

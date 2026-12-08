@@ -24,7 +24,7 @@ module Fastlane
 
       super()
 
-      self.actions_not_supported = ["import", "import_from_git"].to_set
+      self.actions_not_supported = ["import", "import_from_git", "import_from_gem"].to_set
       self.action_options_to_ignore = {
 
         "precheck" => [
@@ -83,7 +83,7 @@ module Fastlane
         available_actions << action.action_name unless available_external_actions.include?(action)
       end
 
-      self.actions_not_supported = (["import", "import_from_git"] + available_actions).to_set
+      self.actions_not_supported = (["import", "import_from_git", "import_from_gem"] + available_actions).to_set
       self.action_options_to_ignore = {}
     end
   end
@@ -106,14 +106,14 @@ module Fastlane
         Fastlane::Runner.new.class_reference_from_action_name(plugin_action)
       end
 
-      # Excludes all actions that aren't pluign actions (including external actions)
+      # Excludes all actions that aren't plugin actions (including external actions)
       available_actions = []
       ActionsList.all_actions do |action|
         next unless action.respond_to?(:action_name)
         available_actions << action.action_name unless available_plugins.include?(action)
       end
 
-      self.actions_not_supported = (["import", "import_from_git"] + available_actions).to_set
+      self.actions_not_supported = (["import", "import_from_git", "import_from_gem"] + available_actions).to_set
       self.action_options_to_ignore = {}
     end
   end
@@ -241,7 +241,7 @@ module Fastlane
     end
 
     def generate_lanefile_parsing_functions
-      parsing_functions = 'func parseArray(fromString: String, function: String = #function) -> [String] {
+      parsing_functions = 'public func parseArray(fromString: String, function: String = #function) -> [String] {
   verbose(message: "parsing an Array from data: \(fromString), from function: \(function)")
   let potentialArray: String
   if fromString.count < 2 {
@@ -253,11 +253,11 @@ module Fastlane
   return array
 }
 
-func parseDictionary(fromString: String, function: String = #function) -> [String : String] {
+public func parseDictionary(fromString: String, function: String = #function) -> [String : String] {
     return parseDictionaryHelper(fromString: fromString, function: function) as! [String: String]
 }
 
-func parseDictionary(fromString: String, function: String = #function) -> [String : Any] {
+public func parseDictionary(fromString: String, function: String = #function) -> [String : Any] {
     return parseDictionaryHelper(fromString: fromString, function: function)
 }
 
@@ -274,12 +274,12 @@ func parseDictionaryHelper(fromString: String, function: String = #function) -> 
   return dictionary
 }
 
-func parseBool(fromString: String, function: String = #function) -> Bool {
+public func parseBool(fromString: String, function: String = #function) -> Bool {
   verbose(message: "parsing a Bool from data: \(fromString), from function: \(function)")
   return NSString(string: fromString.trimmingCharacters(in: .punctuationCharacters)).boolValue
 }
 
-func parseInt(fromString: String, function: String = #function) -> Int {
+public func parseInt(fromString: String, function: String = #function) -> Int {
   verbose(message: "parsing an Int from data: \(fromString), from function: \(function)")
   return NSString(string: fromString.trimmingCharacters(in: .punctuationCharacters)).integerValue
 }

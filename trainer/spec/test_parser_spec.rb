@@ -26,6 +26,25 @@ describe Trainer do
       end
     end
 
+    describe "flatten_nested_testsuites" do
+      let(:xcresult_path) { File.expand_path("./trainer/spec/fixtures/Xcode26-Mixed-XCTest-SwiftTesting.xcresult") }
+
+      it "is passed to the xcresulttool 23+ parser" do
+        allow(Trainer::XCResult::Helper).to receive(:supports_xcresulttool_version_23?).and_return(true)
+        expect(Trainer::XCResult::Parser).to receive(:parse_xcresult)
+          .with(path: xcresult_path, output_remove_retry_attempts: nil, flatten_nested_testsuites: true).and_return([])
+
+        Trainer::TestParser.new(xcresult_path, { flatten_nested_testsuites: true })
+      end
+
+      it "is not passed to the legacy parser, whose output has no nested suites" do
+        allow(Trainer::XCResult::Helper).to receive(:supports_xcresulttool_version_23?).and_return(true)
+        expect(Trainer::LegacyXCResult::Parser).to receive(:parse_xcresult).with(path: xcresult_path, output_remove_retry_attempts: nil).and_return([])
+
+        Trainer::TestParser.new(xcresult_path, { flatten_nested_testsuites: true, force_legacy_xcresulttool: true })
+      end
+    end
+
     describe "#generate_cmd_parse_xcresult" do
       let(:xcresult_sample_path) { "./trainer/spec/fixtures/Test.test_result.xcresult" }
       let(:command) { Trainer::LegacyXCResult::Parser.send(:generate_cmd_parse_xcresult, xcresult_sample_path) }
@@ -56,6 +75,13 @@ describe Trainer do
 
     describe "Stores the data in a useful format" do
       let(:config) { { force_legacy_xcresulttool: true } }
+
+      around do |example|
+        with_fixture_copy("./trainer/spec/fixtures/Test.test_result.xcresult") do |path|
+          @xcresult_path = path
+          example.run
+        end
+      end
 
       describe "#tests_successful?" do
         it "returns false if tests failed" do
@@ -120,7 +146,7 @@ describe Trainer do
       end
 
       it "works as expected with xcresult", requires_xcode: true do
-        tp = Trainer::TestParser.new("./trainer/spec/fixtures/Test.test_result.xcresult", config)
+        tp = Trainer::TestParser.new(@xcresult_path, config)
         expect(tp.data).to eq([
                                 {
                                   project_path: "Test.xcodeproj",
@@ -231,7 +257,7 @@ describe Trainer do
 
       it "still produces a test failure message when file url is missing", requires_xcode: true do
         allow_any_instance_of(Trainer::LegacyXCResult::TestFailureIssueSummary).to receive(:document_location_in_creating_workspace).and_return(nil)
-        tp = Trainer::TestParser.new("./trainer/spec/fixtures/Test.test_result.xcresult", config)
+        tp = Trainer::TestParser.new(@xcresult_path, config)
         test_failures = tp.data.last[:tests].select { |t| t[:failures] }
         failure_messages = test_failures.map { |tf| tf[:failures].first[:failure_message] }
         expect(failure_messages).to eq(["XCTAssertTrue failed", "XCTAssertTrue failed"])
@@ -398,7 +424,59 @@ describe Trainer do
     end
   end
 
+  describe Trainer::XCResult::TestPlan do
+    describe '#to_xml with flatten_nested_testsuites' do
+      def test_case(name, classname, result: 'Passed')
+        Trainer::XCResult::TestCase.new(name: name, identifier: name, duration: 1.0, result: result, classname: classname)
+      end
+
+      let(:target) do
+        email = Trainer::XCResult::TestSuite.new(name: 'Email Validation', identifier: nil, type: 'Test Suite', result: 'Failed',
+                                                 test_cases: [test_case('Valid email formats', 'UserTests.EmailTests', result: 'Failed')])
+        user = Trainer::XCResult::TestSuite.new(name: 'User Management', identifier: nil, type: 'Test Suite', result: 'Failed',
+                                                test_cases: [test_case('Basic registration', 'UserTests')], sub_suites: [email])
+        # A @Test function outside any suite sits directly under the target, with an empty classname
+        Trainer::XCResult::TestSuite.new(name: 'AppTests', identifier: nil, type: 'Unit test bundle', result: 'Failed',
+                                         test_cases: [test_case('freeFunction()', '')], sub_suites: [user])
+      end
+
+      let(:doc) { REXML::Document.new(Trainer::XCResult::TestPlan.new(test_suites: [target], flatten_nested_testsuites: true).to_xml) }
+
+      it 'puts every test case of the target, including one outside any suite, in a single suite' do
+        suites = REXML::XPath.match(doc, '/testsuites/testsuite')
+        expect(suites.map { |suite| suite.attributes['name'] }).to eq(['AppTests'])
+        expect(REXML::XPath.match(doc, '//testsuite/testsuite')).to be_empty
+        test_cases = REXML::XPath.match(suites.first, 'testcase').map { |node| [node.attributes['classname'], node.attributes['name']] }
+        expect(test_cases).to eq([
+                                   ['', 'freeFunction()'],
+                                   ['UserTests', 'Basic registration'],
+                                   ['UserTests.EmailTests', 'Valid email formats']
+                                 ])
+      end
+
+      it 'counts the test cases of the sub-suites in that suite' do
+        suite = REXML::XPath.first(doc, '/testsuites/testsuite')
+        expect(suite.attributes['tests']).to eq('3')
+        expect(suite.attributes['failures']).to eq('1')
+        expect(suite.attributes['time']).to eq('3.0')
+      end
+
+      it 'leaves the parsed suites as they were' do
+        doc
+        expect(target.sub_suites.map(&:name)).to eq(['User Management'])
+        expect(target.test_cases.map(&:name)).to eq(['freeFunction()'])
+      end
+    end
+  end
+
   describe Trainer::XCResult::Parser do
+    around do |example|
+      with_fixture_copy("./trainer/spec/fixtures/Test.test_result.xcresult") do |path|
+        @xcresult_path = path
+        example.run
+      end
+    end
+
     # Read once at load. Each fixture group below encodes the output of one
     # xcresulttool version, so the groups that do not apply to this machine are
     # left undefined rather than defined and skipped. Unlike the actions, the
@@ -408,7 +486,7 @@ describe Trainer do
 
     if xcresulttool_23
       it 'generates same data for legacy and new commands', requires_xcodebuild: true do
-        xcresult_path = File.expand_path('../fixtures/Test.test_result.xcresult', __FILE__)
+        xcresult_path = @xcresult_path
 
         keys_to_compare = [
           :number_of_tests,
@@ -462,32 +540,132 @@ describe Trainer do
       end
     end
 
-    if xcresulttool_24
-      describe 'Xcode 26 (xcresulttool 24) xcresult bundle' do
-        let(:xcresult_path) { File.expand_path('../fixtures/Xcode26-Mixed-XCTest-SwiftTesting.xcresult', __FILE__) }
-        let(:json_fixture_path) { File.expand_path("../fixtures/Xcode26-Mixed-XCTest-SwiftTesting.json", __FILE__) }
-        let(:json_fixture) { JSON.parse(File.read(json_fixture_path)) }
+    # Reads the JSON that xcresulttool 24 printed for the bundle rather than the bundle
+    # itself, so this runs on every platform and on every Xcode. A newer xcresulttool
+    # cannot read the bundle's committed `database.sqlite3`: on a schema change it
+    # deletes the database and rebuilds it from `Data/`, which is not committed.
+    describe 'Xcode 26 (xcresulttool 24) JSON' do
+      let(:xcresult_path) { File.expand_path('../fixtures/Xcode26-Mixed-XCTest-SwiftTesting.xcresult', __FILE__) }
+      let(:json_fixture_path) { File.expand_path("../fixtures/Xcode26-Mixed-XCTest-SwiftTesting.json", __FILE__) }
+      let(:json_fixture) { JSON.parse(File.read(json_fixture_path)) }
 
-        it 'generates correct JUnit XML including retries', requires_xcodebuild: true do
-          # Uncomment this if you want to bypass the xcresult_to_json call during testing
-          # allow(Trainer::XCResult::Parser).to receive(:xcresult_to_json).with(xcresult_path).and_return(json_fixture)
-          test_plan = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path)
-          junit_xml = test_plan.to_xml
+      before do
+        allow(Trainer::XCResult::Parser).to receive(:xcresult_to_json).with(xcresult_path).and_return(json_fixture)
+      end
 
-          expected_xml_path = File.expand_path('../fixtures/Xcode26-Mixed-XCTest-SwiftTesting-WithRetries.junit', __FILE__)
-          expected_xml = File.read(expected_xml_path)
-          expect(junit_xml.chomp).to eq(expected_xml.chomp)
+      it 'generates correct JUnit XML including retries' do
+        test_plan = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path)
+        junit_xml = test_plan.to_xml
+
+        expected_xml_path = File.expand_path('../fixtures/Xcode26-Mixed-XCTest-SwiftTesting-WithRetries.junit', __FILE__)
+        expected_xml = File.read(expected_xml_path)
+        expect(junit_xml.chomp).to eq(expected_xml.chomp)
+      end
+
+      it 'generates correct JUnit XML excluding retries' do
+        test_plan = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path, output_remove_retry_attempts: true)
+        junit_xml = test_plan.to_xml
+
+        expected_xml_path = File.expand_path('../fixtures/Xcode26-Mixed-XCTest-SwiftTesting-WithoutRetries.junit', __FILE__)
+        expected_xml = File.read(expected_xml_path)
+        expect(junit_xml.chomp).to eq(expected_xml.chomp)
+      end
+
+      describe 'with flatten_nested_testsuites' do
+        def junit_doc(flatten_nested_testsuites:)
+          test_plan = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path, flatten_nested_testsuites: flatten_nested_testsuites)
+          REXML::Document.new(test_plan.to_xml)
         end
 
-        it 'generates correct JUnit XML excluding retries', requires_xcodebuild: true do
-          # Uncomment this if you want to bypass the xcresult_to_json call during testing
-          # allow(Trainer::XCResult::Parser).to receive(:xcresult_to_json).with(xcresult_path).and_return(json_fixture)
+        let(:flat) { junit_doc(flatten_nested_testsuites: true) }
+        let(:nested) { junit_doc(flatten_nested_testsuites: false) }
 
-          test_plan = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path, output_remove_retry_attempts: true)
-          junit_xml = test_plan.to_xml
-          expected_xml_path = File.expand_path('../fixtures/Xcode26-Mixed-XCTest-SwiftTesting-WithoutRetries.junit', __FILE__)
-          expected_xml = File.read(expected_xml_path)
-          expect(junit_xml.chomp).to eq(expected_xml.chomp)
+        it 'writes no <testsuite> inside another' do
+          expect(REXML::XPath.match(nested, '//testsuite/testsuite')).not_to be_empty
+          expect(REXML::XPath.match(flat, '//testsuite/testsuite')).to be_empty
+        end
+
+        it 'writes one suite per test target, named after it' do
+          names = REXML::XPath.match(flat, '/testsuites/testsuite').map { |suite| suite.attributes['name'] }
+          expect(names).to eq(['FastlaneTrainerExampleTests', 'FastlaneTrainerExampleUITests', 'FastlaneTrainerExampleXCTests'])
+        end
+
+        it 'keeps the nesting in each test case classname, as the path of Swift type names' do
+          suite = REXML::XPath.first(flat, "/testsuites/testsuite[@name='FastlaneTrainerExampleTests']")
+          test_case = REXML::XPath.first(suite, "testcase[@name='Valid email formats']")
+          expect(test_case.attributes['classname']).to eq('FastlaneTrainerTests.UserTests.RegistrationTests.EmailTests')
+        end
+
+        it 'keeps every test case and the totals' do
+          testcases = ->(doc) { REXML::XPath.match(doc, '//testcase').map { |test_case| test_case.attributes.values_at('classname', 'name') } }
+          expect(testcases.call(flat)).to match_array(testcases.call(nested))
+
+          root = flat.root
+          %w(tests failures skipped).each do |count|
+            expect(root.attributes[count]).to eq(nested.root.attributes[count])
+            suites_sum = REXML::XPath.match(flat, '/testsuites/testsuite').sum { |suite| suite.attributes[count].to_i }
+            expect(suites_sum).to eq(root.attributes[count].to_i), "sum of the suites' #{count}"
+          end
+        end
+
+        it 'gives each flattened suite the configuration and device properties' do
+          suites = REXML::XPath.match(flat, '/testsuites/testsuite')
+          expect(suites).to all(satisfy { |suite| suite.elements['properties'] })
+        end
+      end
+    end
+
+    # Like the Xcode 26 group, reads the JSON xcresulttool 23 printed for the bundle, so it runs on every Xcode.
+    # This fixture has nested suites and retries.
+    describe 'Xcode 16 (xcresulttool 23) JSON with flatten_nested_testsuites' do
+      let(:xcresult_path) { File.expand_path('../fixtures/Xcode16-Mixed-XCTest-SwiftTesting.xcresult', __FILE__) }
+      let(:json_fixture) { JSON.parse(File.read(File.expand_path('../fixtures/Xcode16-Mixed-XCTest-SwiftTesting.json', __FILE__))) }
+
+      before do
+        allow(Trainer::XCResult::Parser).to receive(:xcresult_to_json).with(xcresult_path).and_return(json_fixture)
+      end
+
+      def junit_doc(flatten_nested_testsuites:, output_remove_retry_attempts:)
+        test_plan = Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path,
+                                                             output_remove_retry_attempts: output_remove_retry_attempts,
+                                                             flatten_nested_testsuites: flatten_nested_testsuites)
+        REXML::Document.new(test_plan.to_xml)
+      end
+
+      def testcase_xml(doc)
+        # Without the indentation between tags, which depends on how deep the suite is
+        REXML::XPath.match(doc, '//testcase').map { |test_case| test_case.to_s.gsub(/>\s+</, '><') }
+      end
+
+      [true, false].each do |output_remove_retry_attempts|
+        context "and output_remove_retry_attempts: #{output_remove_retry_attempts}" do
+          let(:flat) { junit_doc(flatten_nested_testsuites: true, output_remove_retry_attempts: output_remove_retry_attempts) }
+          let(:nested) { junit_doc(flatten_nested_testsuites: false, output_remove_retry_attempts: output_remove_retry_attempts) }
+
+          it 'writes the same test cases, retries included or not, in one suite per target' do
+            expect(REXML::XPath.match(nested, '//testsuite/testsuite')).not_to be_empty
+            expect(REXML::XPath.match(flat, '//testsuite/testsuite')).to be_empty
+            expect(testcase_xml(flat)).to eq(testcase_xml(nested))
+            expect(testcase_xml(flat).count).to eq(output_remove_retry_attempts ? 64 : 112)
+          end
+
+          it 'keeps the totals, and the suites add up to them' do
+            %w(tests failures skipped).each do |count|
+              expect(flat.root.attributes[count]).to eq(nested.root.attributes[count])
+              suites_sum = REXML::XPath.match(flat, '/testsuites/testsuite').sum { |suite| suite.attributes[count].to_i }
+              expect(suites_sum).to eq(flat.root.attributes[count].to_i), "sum of the suites' #{count}"
+            end
+          end
+
+          it 'keeps the configuration and device properties on each target suite' do
+            properties = lambda do |doc|
+              REXML::XPath.match(doc, '/testsuites/testsuite').map do |suite|
+                [suite.attributes['name'], REXML::XPath.match(suite, 'properties/property').map { |property| property.attributes.values_at('name', 'value').map(&:to_s) }]
+              end
+            end
+            expect(properties.call(flat)).to eq(properties.call(nested))
+            expect(properties.call(flat).map(&:last)).to all(include(['Configuration', a_kind_of(String)], ['device', a_kind_of(String)]))
+          end
         end
       end
     end

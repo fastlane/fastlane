@@ -1,11 +1,11 @@
 class PortalStubbing
   class << self
     def adp_read_fixture_file(filename)
-      File.read(File.join('spaceship', 'spec', 'portal', 'fixtures', filename))
+      spaceship_fixture(File.join('spaceship', 'spec', 'portal', 'fixtures', filename))
     end
 
     def adp_read_binary_fixture_file(filename)
-      File.binread(File.join('spaceship', 'spec', 'portal', 'fixtures', filename))
+      spaceship_fixture(File.join('spaceship', 'spec', 'portal', 'fixtures', filename), binary: true)
     end
 
     # Necessary, as we're now running this in a different context
@@ -218,6 +218,11 @@ class PortalStubbing
     end
 
     def adp_stub_persons
+      # Describe all Apple Developer teams
+      stub_request(:post, "https://developer.apple.com/services-account/QH65B2/account/getTeams").
+        with(body: "{\"includeInMigrationTeams\":1}").
+        to_return(status: 200, body: adp_read_fixture_file("getTeams.json"), headers: { 'Content-Type' => 'application/json' })
+
       # get all members
       stub_request(:post, "https://developer.apple.com/services-account/QH65B2/account/getTeamMembers").
         with(body: "{\"teamId\":\"XXXXXXXXXX\"}").

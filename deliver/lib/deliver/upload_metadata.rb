@@ -113,6 +113,8 @@ module Deliver
         if version.nil?
           UI.message("Couldn't find live version, editing the current version on App Store Connect instead")
           version = fetch_edit_app_store_version(app, platform)
+          UI.user_error!("Cannot update metadata - could not find a live or editable version for '#{platform}'") unless version
+          UI.message("Found current version")
           # we don't want to update the localised_options and non_localised_options
           # as we also check for `options[:edit_live]` at other areas in the code
           # by not touching those 2 variables, deliver is more consistent with what the option says
@@ -120,6 +122,9 @@ module Deliver
         else
           UI.message("Found live version")
         end
+
+        # Languages are not enabled on the live version, so only its existing localizations are updated
+        app_store_version_localizations = version.get_app_store_version_localizations
       else
         version = fetch_edit_app_store_version(app, platform)
         localised_options = (LOCALISED_VERSION_VALUES.keys + LOCALISED_APP_VALUES.keys)
@@ -373,6 +378,24 @@ module Deliver
       return Time.at(time_in_s_to_hour).utc.strftime("%Y-%m-%dT%H:%M:%S%:z")
     end
 
+    # Locales present only on App Store Connect that still need default values.
+    def app_store_locales
+      app = Deliver.cache[:app]
+      return [] unless app
+
+      platform = Spaceship::ConnectAPI::Platform.map(options[:platform])
+      version = if options[:edit_live]
+                  app.get_live_app_store_version(platform: platform) || fetch_edit_app_store_version(app, platform)
+                else
+                  fetch_edit_app_store_version(app, platform)
+                end
+      app_info = options[:edit_live] ? fetch_live_app_info(app) : fetch_edit_app_info(app)
+
+      locales = version&.get_app_store_version_localizations&.map(&:locale) || []
+      locales += app_info&.get_app_info_localizations&.map(&:locale) || []
+      locales.compact
+    end
+
     # If the user is using the 'default' language, then assign values where they are needed
     def assign_defaults
       # Normalizes languages keys from symbols to strings
@@ -396,8 +419,15 @@ module Deliver
         enabled_languages << lang_folder.basename unless enabled_languages.include?(lang_folder.basename)
       end
 
-      return unless enabled_languages.include?("default")
+      return if options[:skip_metadata] || !enabled_languages.include?("default")
       UI.message("Detected languages: " + enabled_languages.to_s)
+
+      # Locales that exist only on App Store Connect also need the default values.
+      # Query only when "default" is actually in use, so screenshot-only and other
+      # non-default runs do not wait on an App Store Connect fetch and retry.
+      app_store_locales.each do |locale|
+        enabled_languages << locale unless enabled_languages.include?(locale)
+      end
 
       (LOCALISED_VERSION_VALUES.keys + LOCALISED_APP_VALUES.keys).each do |key|
         current = options[key]
@@ -746,21 +776,21 @@ module Deliver
     end
 
     def review_attachment_file(version)
+      attachment_path = options[:app_review_attachment_file]
+      return unless attachment_path
+
       app_store_review_detail = version.fetch_app_store_review_detail
       app_store_review_attachments = app_store_review_detail.app_store_review_attachments || []
 
-      if options[:app_review_attachment_file]
-        app_store_review_attachments.each do |app_store_review_attachment|
-          UI.message("Removing previous review attachment file from App Store Connect")
-          app_store_review_attachment.delete!
-        end
-
-        UI.message("Uploading review attachment file to App Store Connect")
-        app_store_review_detail.upload_attachment(path: options[:app_review_attachment_file])
-      else
-        app_store_review_attachments.each(&:delete!)
-        UI.message("Removing review attachment file to App Store Connect") unless app_store_review_attachments.empty?
+      app_store_review_attachments.each do |app_store_review_attachment|
+        UI.message("Removing previous review attachment file from App Store Connect")
+        app_store_review_attachment.delete!
       end
+
+      return if attachment_path.empty?
+
+      UI.message("Uploading review attachment file to App Store Connect")
+      app_store_review_detail.upload_attachment(path: attachment_path)
     end
 
     def routing_app_coverage_file(version)

@@ -13,6 +13,9 @@ module Snapshot
       configuration_file_path = File.expand_path(Snapshot.snapfile_name)
       config.load_configuration_file(Snapshot.snapfile_name)
 
+      # The report only reads output_directory: it needs no project or simulators
+      return if config[:report_only]
+
       # Detect the project
       FastlaneCore::Project.detect_projects(config)
       Snapshot.project = FastlaneCore::Project.new(config)
@@ -34,6 +37,8 @@ module Snapshot
       coerce_to_array_of_strings(:skip_testing)
 
       # Devices
+      # Picking the default devices depends on whether the project builds for macOS
+      Snapshot.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: "devices") if config[:devices].nil?
       if config[:devices].nil? && !Snapshot.project.mac?
         config[:devices] = []
 
@@ -67,6 +72,7 @@ module Snapshot
           config[:devices] << sim.name
         end
       elsif config[:devices].nil? && Snapshot.project.mac?
+        UI.important("The scheme's SUPPORTED_PLATFORMS include macOS, so snapshot runs on the Mac. Set `devices` to take screenshots on iOS simulators.") if Snapshot.project.ios?
         config[:devices] = ["Mac"]
       end
     end

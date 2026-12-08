@@ -8,10 +8,10 @@ module Snapshot
   # to be used for executing simultaneous tests
   class TestCommandGenerator < TestCommandGeneratorBase
     class << self
-      def generate(devices: nil, language: nil, locale: nil, log_path: nil)
+      def generate(devices: nil, language: nil, locale: nil, log_path: nil, batch_index: 0)
         parts = prefix
         parts << "xcodebuild"
-        parts += options(language, locale)
+        parts += options(language, locale, batch_index: batch_index)
         parts += destination(devices)
         parts += build_settings(language, locale)
         parts += actions

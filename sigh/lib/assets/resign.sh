@@ -165,6 +165,8 @@ fi
 ORIGINAL_FILE="$1"
 CERTIFICATE="$2"
 ENTITLEMENTS=
+RAW_ENTITLEMENTS=()
+ENTITLEMENTS_BY_ID=()
 BUNDLE_IDENTIFIER=""
 DISPLAY_NAME=""
 KEYCHAIN=""
@@ -179,7 +181,6 @@ DEFAULT_PROVISION=""
 TEMP_DIR="_floatsignTemp"
 USE_APP_ENTITLEMENTS=""
 VERBOSE=""
-XCODE_VERSION="$(xcodebuild -version | grep "Xcode" | /usr/bin/cut -f 2 -d ' ')"
 
 # List of plist keys used for reference to and from nested apps and extensions
 NESTED_APP_REFERENCE_KEYS=(":WKCompanionAppBundleIdentifier" ":NSExtension:NSExtensionAttributes:WKAppBundleIdentifier")
@@ -196,7 +197,7 @@ while [ "$1" != "" ]; do
             ;;
         -e | --entitlements )
             shift
-            ENTITLEMENTS="$1"
+            RAW_ENTITLEMENTS+=("$1")
             ;;
         -d | --display-name )
             shift
@@ -271,7 +272,13 @@ done
 log "Original file: '$ORIGINAL_FILE'"
 log "Certificate: '$CERTIFICATE'"
 [[ -n "${DISPLAY_NAME}" ]] && log "Specified display name: '$DISPLAY_NAME'"
-[[ -n "${ENTITLEMENTS}" ]] && log "Specified signing entitlements: '$ENTITLEMENTS'"
+for entitlements in "${RAW_ENTITLEMENTS[@]}"; do
+    if [[ "$entitlements" =~ .+=.+ ]]; then
+        log "Specified signing entitlements: '${entitlements#*=}' for bundle identifier: '${entitlements%%=*}'"
+    else
+        log "Specified signing entitlements: '$entitlements'"
+    fi
+done
 [[ -n "${BUNDLE_IDENTIFIER}" ]] && log "Specified bundle identifier: '$BUNDLE_IDENTIFIER'"
 [[ -n "${KEYCHAIN}" ]] && log "Specified keychain to use: '$KEYCHAIN'"
 [[ -n "${VERSION_NUMBER}" ]] && log "Specified version number to use: '$VERSION_NUMBER'"
@@ -286,7 +293,7 @@ log "Certificate: '$CERTIFICATE'"
 [[ -n "$VERSION_NUMBER" && (-n "$SHORT_VERSION" || -n "$BUNDLE_VERSION") ]] && error "versionNumber option cannot be used in combination with shortVersion or bundleVersion options"
 
 # Check that --use-app-entitlements and -e, --entitlements are not used at the same time
-[[ -n "${USE_APP_ENTITLEMENTS}" && -n ${ENTITLEMENTS} ]] && error "--use-app-entitlements option cannot be used in combination with -e, --entitlements option."
+[[ -n "${USE_APP_ENTITLEMENTS}" && "${#RAW_ENTITLEMENTS[*]}" != "0" ]] && error "--use-app-entitlements option cannot be used in combination with -e, --entitlements option."
 
 # Check output file name
 if [ -z "$NEW_FILE" ]; then
@@ -383,10 +390,28 @@ function provision_for_bundle_id {
     done
 }
 
+# Find the entitlements file given for a bundle identifier with -e BUNDLE_ID=PATH, if any
+function entitlements_for_bundle_id {
+
+    for ARG in "${ENTITLEMENTS_BY_ID[@]}"; do
+        if does_bundle_id_match "${ARG%%=*}" "$1"; then
+            echo "${ARG#*=}"
+            break
+        fi
+    done
+}
+
+# Print the plist inside a provisioning profile. Unlike `security cms -D`, this imports no certificate
+# into the default keychain (#30186). Like it, it does not check the signature.
+function decode_provision {
+
+    /usr/bin/openssl smime -verify -noverify -nosigs -inform DER -in "$1" 2> >(grep -v '^Verification successful$' >&2)
+}
+
 # Find the bundle identifier contained inside a provisioning profile
 function bundle_id_for_provision {
 
-    local FULL_BUNDLE_ID=$(PlistBuddy -c 'Print :Entitlements:application-identifier' /dev/stdin <<< "$(security cms -D -i "$1")")
+    local FULL_BUNDLE_ID=$(PlistBuddy -c 'Print :Entitlements:application-identifier' /dev/stdin <<< "$(decode_provision "$1")")
     checkStatus
     echo "${FULL_BUNDLE_ID#*.}"
 }
@@ -431,6 +456,16 @@ for ARG in "${RAW_PROVISIONS[@]}"; do
     add_provision "$ARG"
 done
 
+# Load the entitlements files: BUNDLE_ID=PATH for that bundle, a plain PATH for every bundle (the last one wins)
+for ARG in "${RAW_ENTITLEMENTS[@]}"; do
+    if [[ "$ARG" =~ .+=.+ ]]; then
+        [[ -e "${ARG#*=}" ]] || error "Entitlements file '${ARG#*=}' does not exist"
+        ENTITLEMENTS_BY_ID+=("$ARG")
+    else
+        ENTITLEMENTS="$ARG"
+    fi
+done
+
 # Resign the given application
 function resign {
 
@@ -458,6 +493,8 @@ function resign {
     local CURRENT_NAME=$(PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist")
     local CURRENT_BUNDLE_IDENTIFIER=$(PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist")
     local NEW_PROVISION=$(provision_for_bundle_id "${BUNDLE_IDENTIFIER:-$CURRENT_BUNDLE_IDENTIFIER}")
+    local BUNDLE_ENTITLEMENTS=$(entitlements_for_bundle_id "${BUNDLE_IDENTIFIER:-$CURRENT_BUNDLE_IDENTIFIER}")
+    local ENTITLEMENTS="${BUNDLE_ENTITLEMENTS:-$ENTITLEMENTS}"
 
     if [[ "$NEW_PROVISION" == "" && "$NESTED" != NESTED ]]; then
         NEW_PROVISION="$DEFAULT_PROVISION"
@@ -502,7 +539,7 @@ function resign {
 
     # Replace the embedded mobile provisioning profile
     log "Validating the new provisioning profile: $NEW_PROVISION"
-    security cms -D -i "$NEW_PROVISION" > "$TEMP_DIR/profile.plist"
+    decode_provision "$NEW_PROVISION" > "$TEMP_DIR/profile.plist"
     checkStatus
 
     APP_IDENTIFIER_PREFIX=$(PlistBuddy -c "Print :Entitlements:application-identifier" "$TEMP_DIR/profile.plist" | grep -E '^[A-Z0-9]*' -o | tr -d '\n')
@@ -649,10 +686,6 @@ function resign {
 
         log "Resigning application using certificate: '$CERTIFICATE'"
         log "and entitlements: $ENTITLEMENTS"
-        if [[ "${XCODE_VERSION/.*/}" -lt 10 ]]; then
-            log "Creating an archived-expanded-entitlements.xcent file for Xcode 9 builds or earlier"
-            cp -f "$ENTITLEMENTS" "$APP_PATH/archived-expanded-entitlements.xcent"
-        fi
         /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der -f -s "$CERTIFICATE" --entitlements "$ENTITLEMENTS" "$APP_PATH"
         checkStatus
     elif  [[ -n "${USE_APP_ENTITLEMENTS}" ]]; then
@@ -681,7 +714,7 @@ function resign {
 
         # Get the old and the new team ID
         # Old team ID is not part of app entitlements, have to get it from old embedded provisioning profile
-        security cms -D -i "$TEMP_DIR/old-embedded.mobileprovision" > "$TEMP_DIR/old-embedded-profile.plist"
+        decode_provision "$TEMP_DIR/old-embedded.mobileprovision" > "$TEMP_DIR/old-embedded-profile.plist"
         OLD_TEAM_ID=$(PlistBuddy -c "Print :TeamIdentifier:0" "$TEMP_DIR/old-embedded-profile.plist" 2>/dev/null)
         if [ "$OLD_TEAM_ID" == "" ]; then
             OLD_TEAM_ID="$OLD_APP_ID"
@@ -906,10 +939,6 @@ function resign {
         log "Resigning application using certificate: '$CERTIFICATE'"
         log "and patched entitlements:"
         log "$(cat "$PATCHED_ENTITLEMENTS")"
-        if [[ "${XCODE_VERSION/.*/}" -lt 10 ]]; then
-            log "Creating an archived-expanded-entitlements.xcent file for Xcode 9 builds or earlier"
-            cp -f "$PATCHED_ENTITLEMENTS" "$APP_PATH/archived-expanded-entitlements.xcent"
-        fi
         /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der -f -s "$CERTIFICATE" --entitlements "$PATCHED_ENTITLEMENTS" "$APP_PATH"
         checkStatus
     else
@@ -918,10 +947,6 @@ function resign {
         checkStatus
         log "Resigning application using certificate: '$CERTIFICATE'"
         log "and entitlements from provisioning profile: $NEW_PROVISION"
-        if [[ "${XCODE_VERSION/.*/}" -lt 10 ]]; then
-            log "Creating an archived-expanded-entitlements.xcent file for Xcode 9 builds or earlier"
-            cp -- "$TEMP_DIR/newEntitlements" "$APP_PATH/archived-expanded-entitlements.xcent"
-        fi
         /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der "${KEYCHAIN_ARGS[@]}" -f -s "$CERTIFICATE" --entitlements "$TEMP_DIR/newEntitlements" "$APP_PATH"
         checkStatus
     fi
