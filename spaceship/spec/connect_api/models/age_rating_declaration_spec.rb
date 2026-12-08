@@ -5,6 +5,8 @@ describe Spaceship::ConnectAPI::AgeRatingDeclaration do
       "REALISTIC_VIOLENCE" => 1,
       "HORROR" => 2,
       "UNRESTRICTED_WEB_ACCESS" => 1,
+      "socialMedia" => 1,
+      "socialMediaAgeRestricted" => 0,
       "profanityOrCrudeHumor" => "NONE"
     }
   end
@@ -62,8 +64,25 @@ describe Spaceship::ConnectAPI::AgeRatingDeclaration do
                            "violenceRealistic",
                            "horrorOrFearThemes",
                            "unrestrictedWebAccess",
+                           "socialMedia",
+                           "socialMediaAgeRestricted",
                            "profanityOrCrudeHumor"
                          ])
+    end
+
+    it "#map_value_from_itc converts boolean values for sharedLocation and datingAndRelationships" do
+      %w[sharedLocation datingAndRelationships].each do |key|
+        expect(Spaceship::ConnectAPI::AgeRatingDeclaration.map_value_from_itc(key, 0)).to eq(false)
+        expect(Spaceship::ConnectAPI::AgeRatingDeclaration.map_value_from_itc(key, 1)).to eq(true)
+        expect(Spaceship::ConnectAPI::AgeRatingDeclaration.map_value_from_itc(key, true)).to eq(true)
+      end
+    end
+
+    it "maps sharedLocation and datingAndRelationships to and from API attribute names" do
+      declaration = Spaceship::ConnectAPI::AgeRatingDeclaration.new("id", { "sharedLocation" => true, "datingAndRelationships" => false })
+      expect(declaration.shared_location).to eq(true)
+      expect(declaration.dating_and_relationships).to eq(false)
+      expect(declaration.reverse_attr_mapping({ shared_location: true })).to eq({ "sharedLocation" => true })
     end
 
     it "#map_value_from_itc" do
@@ -77,6 +96,8 @@ describe Spaceship::ConnectAPI::AgeRatingDeclaration do
                              "INFREQUENT_OR_MILD",
                              "FREQUENT_OR_INTENSE",
                              true,
+                             true,
+                             false,
                              "NONE"
                            ])
     end

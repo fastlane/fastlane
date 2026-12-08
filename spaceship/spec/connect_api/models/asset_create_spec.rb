@@ -1,0 +1,83 @@
+describe 'Creating an App Store asset after a server error' do
+  let(:client) { double('client') }
+  let(:upload_operations) { [{ 'method' => 'PUT' }] }
+
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @path = File.join(dir, 'iPhone-01.png')
+      File.binwrite(@path, 'png bytes')
+      example.run
+    end
+  end
+
+  before do
+    allow(Spaceship::ConnectAPI::FileUploader).to receive(:upload)
+  end
+
+  def state(name)
+    { 'assetDeliveryState' => { 'state' => name } }
+  end
+
+  describe Spaceship::ConnectAPI::AppScreenshot do
+    def screenshot(id, state_name, file_name: 'iPhone-01.png', file_size: 9)
+      described_class.new(id, { 'fileName' => file_name, 'fileSize' => file_size, 'uploadOperations' => [{ 'id' => id }] }.merge(state(state_name)))
+    end
+
+    it 'uploads to the reservation with the same file name when creating it failed' do
+      allow(described_class).to receive(:sleep)
+      expect(client).to receive(:post_app_screenshot).and_raise('503')
+      other = screenshot('other', 'AWAITING_UPLOAD', file_name: 'iPhone-02.png')
+      own = screenshot('own', 'AWAITING_UPLOAD')
+      set = double('set', app_screenshots: [other, own])
+      allow(Spaceship::ConnectAPI::AppScreenshotSet).to receive(:get).and_return(set)
+      expect(Spaceship::ConnectAPI::FileUploader).to receive(:upload).with([{ 'id' => 'own' }], 'png bytes')
+      expect(Spaceship::ConnectAPI).to receive(:patch_app_screenshot).with(app_screenshot_id: 'own', attributes: anything).and_return([screenshot('own', 'UPLOAD_COMPLETE')])
+
+      expect(described_class.create(client: client, app_screenshot_set_id: 'set', path: @path, wait_for_processing: false).id).to eq('own')
+    end
+
+    it 'accepts an upload marked done although the response failed' do
+      expect(client).to receive(:post_app_screenshot).and_return([screenshot('own', 'AWAITING_UPLOAD')])
+      expect(Spaceship::ConnectAPI).to receive(:patch_app_screenshot).and_raise('504')
+      expect(client).to receive(:get_app_screenshot).with(app_screenshot_id: 'own').and_return([screenshot('own', 'UPLOAD_COMPLETE')])
+
+      expect(described_class.create(client: client, app_screenshot_set_id: 'set', path: @path, wait_for_processing: false).id).to eq('own')
+    end
+
+    it 'raises the error when the upload was not marked done' do
+      expect(client).to receive(:post_app_screenshot).and_return([screenshot('own', 'AWAITING_UPLOAD')])
+      expect(Spaceship::ConnectAPI).to receive(:patch_app_screenshot).and_raise('504')
+      expect(client).to receive(:get_app_screenshot).and_return([screenshot('own', 'AWAITING_UPLOAD')])
+
+      expect { described_class.create(client: client, app_screenshot_set_id: 'set', path: @path, wait_for_processing: false) }.to raise_error('504')
+    end
+  end
+
+  describe Spaceship::ConnectAPI::AppPreview do
+    def preview(state_name)
+      described_class.new('own', { 'uploadOperations' => upload_operations }.merge(state(state_name)))
+    end
+
+    it 'accepts an upload marked done although the response failed' do
+      expect(client).to receive(:post_app_preview).and_return([preview('AWAITING_UPLOAD')])
+      expect(client).to receive(:patch_app_preview).and_raise('504')
+      expect(client).to receive(:get_app_preview).with(app_preview_id: 'own').and_return([preview('UPLOAD_COMPLETE')])
+
+      expect(described_class.create(client: client, app_preview_set_id: 'set', path: @path, wait_for_processing: false).id).to eq('own')
+    end
+  end
+
+  describe Spaceship::ConnectAPI::AppClipHeaderImage do
+    def header_image(state_name)
+      described_class.new('own', { 'uploadOperations' => upload_operations }.merge(state(state_name)))
+    end
+
+    it 'accepts an upload marked done although the response failed' do
+      expect(client).to receive(:post_app_clip_header_image).and_return([header_image('AWAITING_UPLOAD')])
+      expect(Spaceship::ConnectAPI).to receive(:patch_app_clip_header_image).and_raise('504')
+      expect(client).to receive(:get_app_clip_header_image).with(app_clip_header_image_id: 'own').and_return([header_image('UPLOAD_COMPLETE')])
+
+      expect(described_class.create(client: client, app_clip_default_experience_localization_id: 'loc', path: @path, wait_for_processing: false).id).to eq('own')
+    end
+  end
+end

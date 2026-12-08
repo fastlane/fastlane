@@ -17,9 +17,10 @@ module Snapshot
         UI.user_error!("No project/workspace found")
       end
 
-      def options(language, locale)
+      def options(language, locale, batch_index: 0)
         config = Snapshot.config
-        result_bundle_path = resolve_result_bundle_path(language, locale) if config[:result_bundle]
+        # On macOS the screenshots come back through the result bundle (see Collector)
+        result_bundle_path = resolve_result_bundle_path(language, locale, batch_index: batch_index) if config[:result_bundle] || macos?
 
         options = []
         options += project_path_array
@@ -28,15 +29,17 @@ module Snapshot
           options << "-derivedDataPath #{derived_data_path.shellescape}"
         end
         options << "-resultBundlePath '#{result_bundle_path}'" if result_bundle_path
-        if FastlaneCore::Helper.xcode_at_least?(11)
-          options << "-testPlan '#{config[:testplan]}'" if config[:testplan]
-        end
+        options << "-testPlan '#{config[:testplan]}'" if config[:testplan]
         options << config[:xcargs] if config[:xcargs]
 
         # detect_values will ensure that these values are present as Arrays if
         # they are present at all
         options += config[:only_testing].map { |test_id| "-only-testing:#{test_id.shellescape}" } if config[:only_testing]
         options += config[:skip_testing].map { |test_id| "-skip-testing:#{test_id.shellescape}" } if config[:skip_testing]
+
+        # Explicitly run simulator in Rosetta (needed for Xcode 14.3 and up)
+        options << "ARCHS=x86_64" if config[:run_rosetta_simulator]
+
         return options
       end
 
@@ -95,19 +98,36 @@ module Snapshot
         Snapshot.cache[:derived_data_path] ||= (Snapshot.config[:derived_data_path] || Dir.mktmpdir("snapshot_derived"))
       end
 
-      def resolve_result_bundle_path(language, locale)
-        Snapshot.cache[:result_bundle_path] = {}
-        language_key = locale || language
+      # Snapshot runs the app on this Mac rather than in simulators
+      def macos?
+        Array(Snapshot.config[:devices]).first.to_s =~ /^Mac/ ? true : false
+      end
 
-        unless Snapshot.cache[:result_bundle_path][language_key]
-          ext = FastlaneCore::Helper.xcode_at_least?(11) ? '.xcresult' : '.test_result'
-          path = File.join(Snapshot.config[:output_directory], "test_output", language_key, Snapshot.config[:scheme]) + ext
-          if File.directory?(path)
-            FileUtils.remove_dir(path)
-          end
-          Snapshot.cache[:result_bundle_path][language_key] = path
+      # Where a batch's result bundle goes, without the clean-up resolve_result_bundle_path does
+      def result_bundle_path(language, locale, batch_index: 0)
+        bundle_name = Snapshot.config[:scheme]
+        bundle_name += "-batch-#{batch_index + 1}" if batch_index.positive?
+        File.join(Snapshot.config[:output_directory], "test_output", locale || language, bundle_name) + '.xcresult'
+      end
+
+      def resolve_result_bundle_path(language, locale, batch_index: 0)
+        remove_stale_result_bundles(language, locale) if batch_index.zero?
+        path = result_bundle_path(language, locale, batch_index: batch_index)
+        FileUtils.remove_dir(path) if File.directory?(path)
+        path
+      end
+
+      def remove_stale_result_bundles(language, locale)
+        directory = File.join(Snapshot.config[:output_directory], "test_output", locale || language)
+        return unless File.directory?(directory)
+
+        scheme = Regexp.escape(Snapshot.config[:scheme])
+        Dir.children(directory).each do |entry|
+          next unless entry.match?(/\A#{scheme}-batch-\d+\.xcresult\z/)
+
+          path = File.join(directory, entry)
+          FileUtils.remove_dir(path) if File.directory?(path)
         end
-        return Snapshot.cache[:result_bundle_path][language_key]
       end
 
       def initialize

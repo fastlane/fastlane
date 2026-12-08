@@ -1,4 +1,5 @@
 require 'screengrab/commands_generator'
+require 'tmpdir'
 
 describe Screengrab::CommandsGenerator do
   let(:available_options) { Screengrab::Options.available_options }
@@ -29,6 +30,23 @@ describe Screengrab::CommandsGenerator do
       Screengrab::CommandsGenerator.start
 
       expect(Screengrab.config[:output_directory]).to eq('output/dir')
+    end
+  end
+
+  describe ":run with report_only" do
+    it "writes screenshots.html from output_directory without the package name or Android SDK" do
+      Dir.mktmpdir do |dir|
+        folder = File.join(dir, "en-US", "images", "phoneScreenshots")
+        FileUtils.mkdir_p(folder)
+        File.write(File.join(folder, "01Main.png"), "")
+        stub_commander_runner_args(['--report_only', '--output_directory', dir, '--skip_open_summary'])
+
+        expect(Screengrab::DependencyChecker).not_to receive(:check)
+
+        Screengrab::CommandsGenerator.start
+
+        expect(File.read(File.join(dir, "screenshots.html"))).to include("en-US/images/phoneScreenshots/01Main.png")
+      end
     end
   end
 

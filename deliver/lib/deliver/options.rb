@@ -2,6 +2,7 @@ require 'fastlane_core/configuration/config_item'
 require 'credentials_manager/appfile_config'
 
 require_relative 'module'
+require_relative 'upload_creative_assets'
 
 module Deliver
   # rubocop:disable Metrics/ClassLength
@@ -35,6 +36,10 @@ module Deliver
                                      optional: true,
                                      default_value: user,
                                      default_value_dynamic: true),
+        FastlaneCore::ConfigItem.new(key: :custom_product_page_id,
+                                     env_name: "DELIVER_CUSTOM_PRODUCT_PAGE_ID",
+                                     description: "The ID of a Custom Product Page ('Product Page ID' in App Store Connect) to upload the screenshots to. Only the screenshots are uploaded: metadata, binary and submission are skipped",
+                                     optional: true),
         FastlaneCore::ConfigItem.new(key: :app_identifier,
                                      short_option: "-a",
                                      env_name: "DELIVER_APP_IDENTIFIER",
@@ -99,7 +104,7 @@ module Deliver
                                      optional: true,
                                      default_value: "ios",
                                      verify_block: proc do |value|
-                                       UI.user_error!("The platform can only be ios, appletvos, or osx") unless %('ios', 'appletvos', 'osx').include?(value)
+                                       UI.user_error!("The platform can only be ios, appletvos/tvos, xros or osx") unless %w(ios appletvos tvos xros osx).include?(value)
                                      end),
 
         # live version
@@ -127,6 +132,47 @@ module Deliver
                                      env_name: "DELIVER_SCREENSHOTS_PATH",
                                      description: "Path to the folder containing the screenshots",
                                      optional: true),
+        FastlaneCore::ConfigItem.new(key: :app_clip_header_images_path,
+                                     env_name: "DELIVER_APP_CLIP_HEADER_IMAGES_PATH",
+                                     description: "Path to the folder containing the app clip header images",
+                                     optional: true),
+        FastlaneCore::ConfigItem.new(key: :app_clip_default_experience_metadata_path,
+                                     env_name: "DELIVER_APP_CLIP_DEFAULT_EXPERIENCE_METADATA_PATH",
+                                     description: "Path to the folder containing the app clip default experience metadata",
+                                     optional: true),
+
+        # Product page header and organic search result images
+        FastlaneCore::ConfigItem.new(key: :creative_assets,
+                                     description: "Creative image placements, each with locale, path, placement_type and placement_group",
+                                     type: Array,
+                                     optional: true,
+                                     conflicting_options: [:edit_live, :use_live_version],
+                                     conflict_block: proc do |conflict|
+                                       UI.user_error!("You can't use 'creative_assets' and '#{conflict.key}' together. Creative assets require an editable version.")
+                                     end,
+                                     verify_block: proc do |value|
+                                       UploadCreativeAssets.validate(value)
+                                     end),
+        FastlaneCore::ConfigItem.new(key: :overwrite_creative_assets,
+                                     description: "Replace existing creative asset placements for the explicitly configured targets",
+                                     type: Boolean,
+                                     default_value: false),
+
+        # app previews (videos)
+        FastlaneCore::ConfigItem.new(key: :app_previews_path,
+                                     env_name: "DELIVER_APP_PREVIEWS_PATH",
+                                     description: "Path to the folder containing localized App Preview videos",
+                                     optional: true),
+        FastlaneCore::ConfigItem.new(key: :preview_frame_time_code,
+                                     env_name: "DELIVER_PREVIEW_FRAME_TIME_CODE",
+                                     description: "Time code for the App Preview still frame written as hour:minute:second:centisecond (e.g. 00:00:00:01)",
+                                     optional: true,
+                                     default_value: "00:00:05:00"),
+        FastlaneCore::ConfigItem.new(key: :overwrite_preview_videos,
+                                     env_name: "DELIVER_OVERWRITE_PREVIEW_VIDEOS",
+                                     description: "Clear all previously uploaded App Preview videos before uploading the new ones",
+                                     type: Boolean,
+                                     default_value: false),
 
         # skip
         FastlaneCore::ConfigItem.new(key: :skip_binary_upload,
@@ -154,7 +200,7 @@ module Deliver
         FastlaneCore::ConfigItem.new(key: :force,
                                      short_option: "-f",
                                      env_name: "DELIVER_FORCE",
-                                     description: "Skip verification of HTML preview file",
+                                     description: "Skip verification of HTML preview file or overwrite existing metadata without prompt (download_metadata)",
                                      type: Boolean,
                                      default_value: false),
         FastlaneCore::ConfigItem.new(key: :overwrite_screenshots,
@@ -162,6 +208,11 @@ module Deliver
                                      description: "Clear all previously uploaded screenshots before uploading the new ones",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :screenshot_processing_timeout,
+                                     env_name: "DELIVER_SCREENSHOT_PROCESSING_TIMEOUT",
+                                     description: "Timeout in seconds to wait before considering screenshot processing as failed, used to handle cases where uploads to the App Store are stuck in processing",
+                                     type: Integer,
+                                     default_value: 3600),
         FastlaneCore::ConfigItem.new(key: :sync_screenshots,
                                      env_name: "DELIVER_SYNC_SCREENSHOTS",
                                      description: "Sync screenshots with local ones. This is currently beta option so set true to 'FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS' environment variable as well",
@@ -182,16 +233,25 @@ module Deliver
                                      description: "Rejects the previously submitted build if it's in a state where it's possible",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :version_check_wait_retry_limit,
+                                     env_name: "DELIVER_VERSION_CHECK_WAIT_RETRY_LIMIT",
+                                     description: "After submitting a new version, App Store Connect takes some time to recognize the new version and we must wait until it's available before attempting to upload metadata for it. There is a mechanism that will check if it's available and retry with an exponential backoff if it's not available yet. " \
+                                     "This option specifies how many times we should retry before giving up. Setting this to a value below 5 is not recommended and will likely cause failures. Increase this parameter when Apple servers seem to be degraded or slow",
+                                     type: Integer,
+                                     default_value: 7,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("'#{value}' needs to be greater than 0") if value <= 0
+                                     end),
 
         # release
         FastlaneCore::ConfigItem.new(key: :automatic_release,
                                      env_name: "DELIVER_AUTOMATIC_RELEASE",
-                                     description: "Should the app be automatically released once it's approved? (Can not be used together with `auto_release_date`)",
+                                     description: "Should the app be automatically released once it's approved? (Cannot be used together with `auto_release_date`)",
                                      type: Boolean,
                                      optional: true),
         FastlaneCore::ConfigItem.new(key: :auto_release_date,
                                      env_name: "DELIVER_AUTO_RELEASE_DATE",
-                                     description: "Date in milliseconds for automatically releasing on pending approval (Can not be used together with `automatic_release`)",
+                                     description: "Date in milliseconds for automatically releasing on pending approval (Cannot be used together with `automatic_release`)",
                                      type: Integer,
                                      optional: true,
                                      conflicting_options: [:automatic_release],
@@ -201,7 +261,7 @@ module Deliver
                                      verify_block: proc do |value|
                                        now_in_ms = Time.now.to_i * 1000
                                        if value < now_in_ms
-                                         UI.user_error!("'#{value}' needs to be in the future and in milliseonds (current time is '#{now_in_ms}')")
+                                         UI.user_error!("'#{value}' needs to be in the future and in milliseconds (current time is '#{now_in_ms}')")
                                        end
                                      end),
         FastlaneCore::ConfigItem.new(key: :phased_release,
@@ -218,12 +278,8 @@ module Deliver
                                     default_value: false),
 
         # other app configuration
-        FastlaneCore::ConfigItem.new(key: :price_tier,
-                                     short_option: "-r",
-                                     env_name: "DELIVER_PRICE_TIER",
-                                     description: "The price tier of this application",
-                                     type: Integer,
-                                     optional: true),
+        *pricing_options,
+        initial_availability_option,
         FastlaneCore::ConfigItem.new(key: :app_rating_config_path,
                                      short_option: "-g",
                                      env_name: "DELIVER_APP_RATING_CONFIG_PATH",
@@ -235,7 +291,7 @@ module Deliver
                                      end),
         FastlaneCore::ConfigItem.new(key: :submission_information,
                                      short_option: "-b",
-                                     description: "Extra information for the submission (e.g. compliance specifications, IDFA settings)",
+                                     description: "Extra information for the submission (e.g. compliance specifications)",
                                      type: Hash,
                                      optional: true),
 
@@ -288,10 +344,17 @@ module Deliver
         # rubocop:disable Layout/LineLength
         FastlaneCore::ConfigItem.new(key: :itc_provider,
                                      env_name: "DELIVER_ITC_PROVIDER",
-                                     description: "The provider short name to be used with the iTMSTransporter to identify your team. This value will override the automatically detected provider short name. To get provider short name run `pathToXcode.app/Contents/Applications/Application\\ Loader.app/Contents/itms/bin/iTMSTransporter -m provider -u 'USERNAME' -p 'PASSWORD' -account_type itunes_connect -v off`. The short names of providers should be listed in the second column",
+                                     description: "The provider short name to be used with the iTMSTransporter to identify your team. This value will override the automatically detected provider short name. To get provider short name run `xcrun iTMSTransporter -m provider -u 'USERNAME' -p 'PASSWORD' -account_type itunes_connect -v off`. The short names of providers should be listed in the second column",
                                      optional: true,
                                      code_gen_sensitive: true,
                                      default_value: CredentialsManager::AppfileConfig.try_fetch_value(:itc_provider),
+                                     default_value_dynamic: true),
+        FastlaneCore::ConfigItem.new(key: :provider_public_id,
+                                     env_name: "DELIVER_PROVIDER_PUBLIC_ID",
+                                     description: "The provider public ID to be used with altool (--provider-public-id). This value will override the automatically detected provider value for altool uploads. Required after Xcode 26 when your account is associated with multiple providers and using username/app-password authentication",
+                                     optional: true,
+                                     code_gen_sensitive: true,
+                                     default_value: CredentialsManager::AppfileConfig.try_fetch_value(:provider_public_id),
                                      default_value_dynamic: true),
         # rubocop:enable Layout/LineLength
 
@@ -311,7 +374,7 @@ module Deliver
 
         # App Metadata
         FastlaneCore::ConfigItem.new(key: :individual_metadata_items,
-                                     env_name: "DELIVER_INDIVUDAL_METADATA_ITEMS",
+                                     env_names: ["DELIVER_INDIVUDAL_METADATA_ITEMS", "DELIVER_INDIVIDUAL_METADATA_ITEMS"], # The version with typo must be deprecated
                                      description: "An array of localized metadata items to upload individually by language so that errors can be identified. E.g. ['name', 'keywords', 'description']. Note: slow",
                                      deprecated: "Removed after the migration to the new App Store Connect API in June 2020",
                                      type: Array,
@@ -367,10 +430,22 @@ module Deliver
                                      description: "Metadata: A hash containing the review information",
                                      optional: true,
                                      type: Hash),
+        FastlaneCore::ConfigItem.new(key: :app_clip_review_information,
+                                     description: "Metadata: A hash containing the app clip review information",
+                                     optional: true,
+                                     type: Hash),
         FastlaneCore::ConfigItem.new(key: :app_review_attachment_file,
                                      env_name: "DELIVER_APP_REVIEW_ATTACHMENT_FILE",
                                      description: "Metadata: Path to the app review attachment file",
                                      optional: true),
+        FastlaneCore::ConfigItem.new(key: :routing_app_coverage_file,
+                                     env_name: "DELIVER_ROUTING_APP_COVERAGE_FILE",
+                                     description: "Metadata: Path to the routing app coverage file (`.geojson`) that is required for routing apps",
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("Could not find routing app coverage file at path '#{File.expand_path(value)}'") unless File.exist?(value)
+                                       UI.user_error!("Routing app coverage file must be a .geojson file") unless File.extname(value).casecmp(".geojson").zero?
+                                     end),
         # Localised
         FastlaneCore::ConfigItem.new(key: :description,
                                      description: "Metadata: The localised app description",
@@ -447,6 +522,17 @@ module Deliver
                                      optional: true,
                                      default_value: true),
 
+        # app clip default experience
+        FastlaneCore::ConfigItem.new(key: :app_clip_default_experience_subtitle,
+                                     env_name: "DELIVER_APP_CLIP_DEFAULT_EXPERIENCE_SUBTITLE",
+                                     description: "The localized subtitle for the default app clip experience",
+                                     optional: true,
+                                     type: Hash),
+        FastlaneCore::ConfigItem.new(key: :app_clip_default_experience_action,
+                                     env_name: "DELIVER_APP_CLIP_DEFAULT_EXPERIENCE_ACTION",
+                                     description: "Action for the default app clip experience (OPEN, VIEW, PLAY)",
+                                     optional: true),
+
         # internal
         FastlaneCore::ConfigItem.new(key: :app,
                                      short_option: "-p",
@@ -454,6 +540,60 @@ module Deliver
                                      description: "The (spaceship) app ID of the app you want to use/modify",
                                      optional: true,
                                      type: Integer)
+      ]
+    end
+
+    def self.initial_availability_option
+      FastlaneCore::ConfigItem.new(key: :initial_availability_territories,
+                                   env_name: "DELIVER_INITIAL_AVAILABILITY_TERRITORIES",
+                                   description: "Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability",
+                                   type: Array,
+                                   optional: true,
+                                   verify_block: proc do |values|
+                                     unless values.kind_of?(Array) && !values.empty? && values.all? { |value| value.kind_of?(String) && value.strip.match?(/\A[A-Z]{3}\z/) }
+                                       UI.user_error!("initial_availability_territories must contain three-letter storefront IDs such as USA")
+                                     end
+                                   end)
+    end
+
+    def self.pricing_options
+      [
+        FastlaneCore::ConfigItem.new(key: :price_tier,
+                                     short_option: "-r",
+                                     env_name: "DELIVER_PRICE_TIER",
+                                     description: "Set 0 for a free app. For paid apps use price or price_point_id",
+                                     type: Integer,
+                                     conflicting_options: [:price, :price_point_id],
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("Apple no longer supports numeric paid price tiers. Use price or price_point_id instead") unless value == 0
+                                     end),
+        FastlaneCore::ConfigItem.new(key: :price,
+                                     env_name: "DELIVER_PRICE",
+                                     description: "Immediate customer price as a decimal string in the base territory's currency, such as '0.99' for USA",
+                                     type: String,
+                                     conflicting_options: [:price_tier, :price_point_id],
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("price must be a decimal string such as '0.99'") unless value.match?(/\A[0-9]+(?:\.[0-9]+)?\z/)
+                                     end),
+        FastlaneCore::ConfigItem.new(key: :price_point_id,
+                                     env_name: "DELIVER_PRICE_POINT_ID",
+                                     description: "App-specific App Store Connect price point ID in the base territory",
+                                     type: String,
+                                     conflicting_options: [:price_tier, :price],
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("price_point_id must not be empty") if value.strip.empty?
+                                     end),
+        FastlaneCore::ConfigItem.new(key: :price_base_territory,
+                                     env_name: "DELIVER_PRICE_BASE_TERRITORY",
+                                     description: "Pricing base territory ID, such as USA. Uses the existing base territory, or USA for initial pricing",
+                                     type: String,
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("price_base_territory must be a three-letter territory ID, such as USA") unless value.match?(/\A[A-Z]{3}\z/)
+                                     end)
       ]
     end
   end

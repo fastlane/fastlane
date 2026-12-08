@@ -97,6 +97,14 @@ module Frameit
                                        description: "Resume frameit instead of reprocessing all screenshots",
                                        default_value: false,
                                        type: Boolean),
+        FastlaneCore::ConfigItem.new(key: :concurrent_workers,
+                                       env_name: "FRAMEIT_CONCURRENT_WORKERS",
+                                       description: "How many screenshots to frame at the same time. In a Fastfile, Etc.nprocessors uses one per CPU",
+                                       type: Integer,
+                                       default_value: 1,
+                                       verify_block: proc do |value|
+                                         UI.user_error!("concurrent_workers must be at least 1") if value < 1
+                                       end),
         FastlaneCore::ConfigItem.new(key: :use_platform,
                                        env_name: "FRAMEIT_USE_PLATFORM",
                                        description: "Choose a platform, the valid options are IOS, ANDROID and ANY (default is either general platform defined in the fastfile or IOS to ensure backward compatibility)",

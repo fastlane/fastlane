@@ -1,5 +1,5 @@
 describe Spaceship::ConnectAPI::Build do
-  before { Spaceship::Tunes.login }
+  include_examples "common spaceship login"
 
   describe '#Spaceship::ConnectAPI' do
     it '#get_builds' do
@@ -25,6 +25,35 @@ describe Spaceship::ConnectAPI::Build do
       })
       expect(model.processing_state).to eq("VALID")
       expect(model.uses_non_exempt_encryption).to eq(false)
+    end
+  end
+
+  describe '#fetch_install_count' do
+    # Shaped like Apple's answer: one data point per period, the counts in "values"
+    let(:usages) do
+      { data: [{ type: "betaBuildUsages", dataPoints: [
+        { start: "2025-12-07", end: "2026-06-07", values: { installCount: 2, sessionCount: 52, inviteCount: 5 } },
+        { start: "2026-06-07", end: "2026-12-07", values: { installCount: 3, sessionCount: 0, inviteCount: 5 } }
+      ] }], links: {}, meta: { paging: { total: 1, limit: 50 } } }.to_json
+    end
+
+    it 'sums the installs of the betaBuildUsages data points' do
+      stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/builds/123456789/metrics/betaBuildUsages").
+        to_return(status: 200, body: usages, headers: { 'Content-Type' => 'application/json' })
+
+      expect(Spaceship::ConnectAPI::Build.new("123456789", {}).fetch_install_count).to eq(5)
+    end
+
+    context 'with an App Store Connect API key' do
+      before { Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from_json_file(File.expand_path("../fixtures/asc_key.json", __dir__)) }
+      after { Spaceship::ConnectAPI.token = nil }
+
+      it 'asks the documented API' do
+        stub_request(:get, "https://api.appstoreconnect.apple.com/v1/builds/123456789/metrics/betaBuildUsages").
+          to_return(status: 200, body: usages, headers: { 'Content-Type' => 'application/json' })
+
+        expect(Spaceship::ConnectAPI::Build.new("123456789", {}).fetch_install_count).to eq(5)
+      end
     end
   end
 end
