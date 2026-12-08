@@ -69,4 +69,19 @@ describe Gym::Runner do
       end
     end
   end
+
+  describe "#build_app" do
+    it "records the seconds xcodebuild took" do
+      allow(Gym).to receive(:config).and_return({ skip_archive: true, silent: true })
+      allow(Gym::BuildCommandGenerator).to receive(:generate).and_return("xcodebuild build")
+      allow(Gym::BuildCommandGenerator).to receive(:post_build).and_return([])
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(10.0, 52.5)
+      expect(FastlaneCore::CommandExecutor).to receive(:execute).with(hash_including(command: "xcodebuild build"))
+
+      runner = Gym::Runner.new
+      runner.send(:build_app)
+
+      expect(runner.build_time).to eq(42.5)
+    end
+  end
 end
