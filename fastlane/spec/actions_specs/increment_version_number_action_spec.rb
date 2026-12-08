@@ -347,6 +347,16 @@ describe Fastlane do
           end.to raise_error("Your current version (#{version}) does not respect the format A or A.B or A.B.C")
         end
       end
+
+      ["release/1.2.3", "1.0&x", "1.0\\\\1"].each do |version|
+        it "refuses the version number #{version} before running agvtool" do
+          expect do
+            Fastlane::FastFile.new.parse("lane :test do
+              increment_version_number(version_number: '#{version}')
+            end").runner.execute(:test)
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, /cannot contain/)
+        end
+      end
     end
   end
 end
