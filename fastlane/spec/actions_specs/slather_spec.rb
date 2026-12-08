@@ -3,7 +3,7 @@ describe Fastlane do
     describe "Slather Integration" do
       let(:action) { Fastlane::Actions::SlatherAction }
       it "works with all parameters" do
-        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.4.1'))
+        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.8.0'))
         source_files = "*.swift"
         result = Fastlane::FastFile.new.parse("lane :test do
           slather({
@@ -37,7 +37,8 @@ describe Fastlane do
             workspace: 'foo.xcworkspace',
             arch: 'arm64',
             source_files: '#{source_files}',
-            decimals: '2'
+            decimals: '2',
+            ymlfile: 'foo.yml'
           })
         end").runner.execute(:test)
 
@@ -71,13 +72,15 @@ describe Fastlane do
                     --binary-basename YourFramework
                     --arch arm64
                     --source-files #{source_files.shellescape}
-                    --decimals 2 foo.xcodeproj".gsub(/\s+/, ' ')
+                    --decimals 2
+                    --ymlfile foo.yml
+                    foo.xcodeproj".gsub(/\s+/, ' ')
         expect(result).to eq(expected)
       end
 
       it "works with bundle" do
         allow(FastlaneCore::FastlaneFolder).to receive(:path).and_return(nil)
-        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.4.1'))
+        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.8.0'))
         result = Fastlane::FastFile.new.parse("lane :test do
           slather({
             use_bundle_exec: true,
@@ -105,7 +108,8 @@ describe Fastlane do
             proj: 'foo.xcodeproj',
             binary_basename: ['YourApp', 'YourFramework'],
             binary_file: 'you',
-            workspace: 'foo.xcworkspace'
+            workspace: 'foo.xcworkspace',
+            ymlfile: 'foo.yml'
           })
         end").runner.execute(:test)
 
@@ -134,16 +138,39 @@ describe Fastlane do
                     --workspace foo.xcworkspace
                     --binary-file you
                     --binary-basename YourApp
-                    --binary-basename YourFramework foo.xcodeproj'.gsub(/\s+/, ' ')
+                    --binary-basename YourFramework
+                    --ymlfile foo.yml
+                    foo.xcodeproj'.gsub(/\s+/, ' ')
         expect(result).to eq(expected)
       end
 
       it "requires project to be specified if .slather.yml is not found" do
-        expect do
-          Fastlane::FastFile.new.parse("lane :test do
-            slather
-          end").runner.execute(:test)
-        end.to raise_error(FastlaneCore::Interface::FastlaneError)
+        Dir.mktmpdir do |dir|
+          Dir.chdir(dir) do
+            expect do
+              Fastlane::FastFile.new.parse("lane :test do
+                slather
+              end").runner.execute(:test)
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, "You have to provide a project with `:proj`, use a .slather.yml or run it in a Swift package")
+          end
+        end
+      end
+
+      it "does not require project in a Swift package" do
+        allow(FastlaneCore::FastlaneFolder).to receive(:path).and_return(nil)
+        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.8.6'))
+
+        Dir.mktmpdir do |dir|
+          Dir.chdir(dir) do
+            File.write('Package.swift', '')
+
+            result = Fastlane::FastFile.new.parse("lane :test do
+              slather
+            end").runner.execute(:test)
+
+            expect(result).to eq("slather coverage")
+          end
+        end
       end
 
       it "does not require project if .slather.yml is found" do
@@ -168,12 +195,14 @@ describe Fastlane do
       end
 
       it "works with spaces in paths" do
+        allow(Fastlane::Actions::SlatherAction).to receive(:slather_version).and_return(Gem::Version.create('2.8.0'))
         build_dir = "build dir"
         source_dir = "source dir"
         output_dir = "output dir"
         ignore = "nothing to ignore"
         scheme = "Foo App"
         proj = "foo bar.xcodeproj"
+        ymlfile = "fake yml file.yml"
         result = Fastlane::FastFile.new.parse("lane :test do
           slather({
             build_directory: '#{build_dir}',
@@ -182,6 +211,7 @@ describe Fastlane do
             source_directory: '#{source_dir}',
             output_directory: '#{output_dir}',
             ignore: '#{ignore}',
+            ymlfile: '#{ymlfile}',
             proj: '#{proj}'
           })
         end").runner.execute(:test)
@@ -193,6 +223,7 @@ describe Fastlane do
                     --ignore #{ignore.shellescape}
                     --input-format bah
                     --scheme #{scheme.shellescape}
+                    --ymlfile #{ymlfile.shellescape}
                     #{proj.shellescape}".gsub(/\s+/, ' ')
         expect(result).to eq(expected)
       end
@@ -341,26 +372,105 @@ describe Fastlane do
         end
       end
 
-      describe "#validate_params!" do
-        let(:param) { { configuration: 'Debug', proj: 'test.xcodeproj' } }
+      describe "#ymlfile_available?" do
+        let(:param) { { use_bundle_exec: false } }
         let(:version) { '' }
         before do
           allow(action).to receive(:slather_version).and_return(Gem::Version.create(version))
         end
 
-        context "when slather version is 2.4.0" do
-          let(:version) { '2.4.0' }
-          it "doesnot pass the validation" do
-            expect do
-              action.validate_params!(param)
-            end.to raise_error(FastlaneCore::Interface::FastlaneError, 'configuration option is available since version 2.4.1')
+        context "when slather version is 2.7.0" do
+          let(:version) { '2.7.0' }
+          it "ymlfile option is not available" do
+            expect(action.ymlfile_available?).to be_falsey
           end
         end
 
-        context "when slather version is 2.4.1" do
-          let(:version) { '2.4.1' }
-          it "pass the validation" do
-            expect(action.validate_params!(param)).to be_truthy
+        context "when slather version is 2.8.0" do
+          let(:version) { '2.8.0' }
+          it "ymlfile option is available" do
+            expect(action.ymlfile_available?).to be_truthy
+          end
+        end
+
+        context "when slather version is 2.8.1" do
+          let(:version) { '2.8.1' }
+          it "ymlfile option is available" do
+            expect(action.ymlfile_available?).to be_truthy
+          end
+        end
+      end
+
+      describe "#validate_params!" do
+        let(:version) { '' }
+        before do
+          allow(action).to receive(:slather_version).and_return(Gem::Version.create(version))
+        end
+
+        describe "with configuration param" do
+          let(:param) { { configuration: 'Debug', proj: 'test.xcodeproj' } }
+
+          context "when slather version is 2.4.0" do
+            let(:version) { '2.4.0' }
+            it "does not pass the validation" do
+              expect do
+                action.validate_params!(param)
+              end.to raise_error(FastlaneCore::Interface::FastlaneError, 'configuration option is available since version 2.4.1')
+            end
+          end
+
+          context "when slather version is 2.4.1" do
+            let(:version) { '2.4.1' }
+            it "pass the validation" do
+              expect(action.validate_params!(param)).to be_truthy
+            end
+          end
+        end
+
+        describe "with a Swift package and no project" do
+          around do |example|
+            Dir.mktmpdir do |dir|
+              Dir.chdir(dir) do
+                File.write('Package.swift', '')
+                example.run
+              end
+            end
+          end
+
+          context "when slather version is 2.8.5" do
+            let(:version) { '2.8.5' }
+            it "does not pass the validation" do
+              expect do
+                action.validate_params!({})
+              end.to raise_error(FastlaneCore::Interface::FastlaneError, 'Swift packages are supported since slather 2.8.6, update slather or provide a project with `:proj`')
+            end
+          end
+
+          context "when slather version is 2.8.6" do
+            let(:version) { '2.8.6' }
+            it "pass the validation" do
+              expect { action.validate_params!({}) }.not_to raise_error
+            end
+          end
+        end
+
+        describe "with ymlfile param" do
+          let(:param) { { ymlfile: 'foo.yml', proj: 'test.xcodeproj' } }
+
+          context "when slather version is 2.7.0" do
+            let(:version) { '2.7.0' }
+            it "does not pass the validation" do
+              expect do
+                action.validate_params!(param)
+              end.to raise_error(FastlaneCore::Interface::FastlaneError, 'ymlfile option is available since version 2.8.0')
+            end
+          end
+
+          context "when slather version is 2.8.0" do
+            let(:version) { '2.8.0' }
+            it "pass the validation" do
+              expect(action.validate_params!(param)).to be_truthy
+            end
           end
         end
       end

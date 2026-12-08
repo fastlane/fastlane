@@ -37,7 +37,7 @@ module Fastlane
         return build_number
       rescue => ex
         return false if params[:hide_error_when_versioning_disabled]
-        UI.error('Before being able to increment and read the version number from your Xcode project, you first need to setup your project properly. Please follow the guide at https://developer.apple.com/library/content/qa/qa1827/_index.html')
+        UI.error(Helper::AgvtoolHelper::BUILD_NUMBER_SETUP_HINT)
         raise ex
       end
 
@@ -52,7 +52,7 @@ module Fastlane
       def self.details
         [
           "This action will return the current build number set on your project.",
-          "You first have to set up your Xcode project, if you haven't done it already: [https://developer.apple.com/library/ios/qa/qa1827/_index.html](https://developer.apple.com/library/ios/qa/qa1827/_index.html)."
+          Helper::AgvtoolHelper::BUILD_NUMBER_SETUP_DOCS
         ].join("\n")
       end
 

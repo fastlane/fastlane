@@ -6,7 +6,7 @@ module Fastlane
         require 'sigh'
 
         # try to resign the ipa
-        if Sigh::Resign.resign(params[:ipa], params[:signing_identity], params[:provisioning_profile], params[:entitlements], params[:version], params[:display_name], params[:short_version], params[:bundle_version], params[:bundle_id], params[:use_app_entitlements], params[:keychain_path])
+        if Sigh::Resign.resign(params[:ipa], params[:signing_identity], params[:provisioning_profile], params[:entitlements], params[:version], params[:display_name], params[:short_version], params[:bundle_version], params[:bundle_id], params[:use_app_entitlements], params[:keychain_path], params[:pagesize])
           UI.success('Successfully re-signed .ipa 🔏.')
         else
           UI.user_error!("Failed to re-sign .ipa")
@@ -35,6 +35,19 @@ module Fastlane
               "com.example.awesome-app" => "path/to/profile",
               "com.example.awesome-app.app-extension" => "path/to/app-extension/profile"
             }
+          )',
+          '# Nested applications and app extensions can also get their own entitlements
+          resign(
+            ipa: "path/to/ipa",
+            signing_identity: "iPhone Distribution: Luka Mirosevic (0123456789)",
+            provisioning_profile: {
+              "com.example.awesome-app" => "path/to/profile",
+              "com.example.awesome-app.app-extension" => "path/to/app-extension/profile"
+            },
+            entitlements: {
+              "com.example.awesome-app" => "path/to/app.entitlements",
+              "com.example.awesome-app.app-extension" => "path/to/app-extension.entitlements"
+            }
           )'
         ]
       end
@@ -58,8 +71,9 @@ module Fastlane
                                        description: "Code signing identity to use. e.g. `iPhone Distribution: Luka Mirosevic (0123456789)`"),
           FastlaneCore::ConfigItem.new(key: :entitlements,
                                        env_name: "FL_RESIGN_ENTITLEMENTS",
-                                       description: "Path to the entitlement file to use, e.g. `myApp/MyApp.entitlements`",
+                                       description: "Path to the entitlement file to use, e.g. `myApp/MyApp.entitlements`. A hash associating entitlement files to bundle identifiers gives nested applications and app extensions their own",
                                        conflicting_options: [:use_app_entitlements],
+                                       skip_type_validation: true, # allows Hash
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :provisioning_profile,
                                        env_name: "FL_RESIGN_PROVISIONING_PROFILE",
@@ -109,7 +123,18 @@ module Fastlane
           FastlaneCore::ConfigItem.new(key: :keychain_path,
                                        env_name: "FL_RESIGN_KEYCHAIN_PATH",
                                        description: "Provide a path to a keychain file that should be used by `/usr/bin/codesign`",
-                                       optional: true)
+                                       optional: true),
+          FastlaneCore::ConfigItem.new(key: :pagesize,
+                                       env_name: "FL_RESIGN_PAGESIZE",
+                                       description: "Page size in bytes passed to `/usr/bin/codesign --pagesize` (must be a power of two)",
+                                       type: Integer,
+                                       optional: true,
+                                       verify_block: proc do |value|
+                                         next if value.nil?
+                                         unless value.kind_of?(Integer) && value.positive? && (value & (value - 1)).zero?
+                                           UI.user_error!("'pagesize' must be a positive power of two. Provided value: #{value}")
+                                         end
+                                       end)
         ]
       end
 

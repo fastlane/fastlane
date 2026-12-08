@@ -4,9 +4,7 @@
 
 -------
 <p align="center">
-    <a href="#why">Why?</a> &bull;
     <a href="#usage">Usage</a> &bull;
-    <a href="#how-does-it-work">How does it work?</a> &bull;
     <a href="#tips">Tips</a>
 </p>
 
@@ -51,6 +49,16 @@ fastlane action cert
 ```
 
 Keep in mind, there is no way for _cert_ to download existing certificates + private keys from the Apple Developer Portal, as the private key never leaves your computer.
+
+## Revoke expired certificates
+
+To make room for new certificates, revoke the expired ones:
+
+```no-highlight
+fastlane cert revoke_expired
+```
+
+It revokes expired certificates of the kind _cert_ would create, for example Apple Distribution, or Apple Development with `--development`. Use `--platform` or `--type` for other kinds. Certificates that haven't expired are kept.
 
 ## Environment Variables
 

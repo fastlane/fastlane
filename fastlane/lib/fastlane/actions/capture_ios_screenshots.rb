@@ -10,7 +10,7 @@ module Fastlane
         require 'snapshot'
 
         Snapshot.config = params
-        Snapshot::DependencyChecker.check_simulators
+        Snapshot::DependencyChecker.check_simulators unless params[:report_only]
         Snapshot::Runner.new.work
 
         Actions.lane_context[SharedValues::SNAPSHOT_SCREENSHOTS_PATH] = File.expand_path(params[:output_directory]) # absolute URL

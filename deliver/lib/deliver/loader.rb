@@ -1,6 +1,7 @@
 require_relative 'module'
 require_relative 'app_screenshot'
 require_relative 'app_screenshot_validator'
+require_relative 'app_clip_header_image'
 require_relative 'upload_metadata'
 require_relative 'languages'
 
@@ -31,7 +32,7 @@ module Deliver
 
       def self.available_languages
         # 2020-08-24 - Available locales are not available as an endpoint in App Store Connect
-        # Update with Spaceship::Tunes.client.available_languages.sort (as long as endpoint is avilable)
+        # Update with Spaceship::Tunes.client.available_languages.sort (as long as endpoint is available)
         Deliver::Languages::ALL_LANGUAGES
       end
 
@@ -40,7 +41,7 @@ module Deliver
       end
 
       # @param path [String] A directory path otherwise this initializer fails
-      # @param nested [Boolan] Whether given path is nested of another special directory.
+      # @param nested [Boolean] Whether given path is nested of another special directory.
       #  This affects `expandable?` to return `false` when this set to `true`.
       def initialize(path, nested: false)
         raise(ArgumentError, "Given path must be a directory path - #{path}") unless File.directory?(path)
@@ -87,10 +88,13 @@ module Deliver
       screenshots = language_folders(root, ignore_validation, true).flat_map do |language_folder|
         paths = if language_folder.framed_file_paths.count > 0
                   UI.important("Framed screenshots are detected! 🖼 Non-framed screenshot files may be skipped. 🏃")
-                  # watchOS screenshots can be picked up even when framed ones were found since frameit doesn't support watchOS screenshots
-                  framed_or_watch, skipped = language_folder.file_paths.partition { |path| path.downcase.include?('framed') || path.downcase.include?('watch') }
+                  # Skip only the screenshots that have a framed copy: some devices have no frame, and watchOS screenshots are never framed
+                  framed_originals = language_folder.framed_file_paths.map { |path| path.sub(/_framed\.[^.]+\z/i, '').downcase }
+                  skipped, kept = language_folder.file_paths.partition do |path|
+                    framed_originals.include?(path.sub(/\.[^.]+\z/, '').downcase)
+                  end
                   skipped.each { |path| UI.important("🏃 Skipping screenshot file: #{path}") }
-                  framed_or_watch
+                  kept
                 else
                   language_folder.file_paths
                 end
@@ -100,20 +104,53 @@ module Deliver
       errors = []
       valid_screenshots = screenshots.select { |screenshot| Deliver::AppScreenshotValidator.validate(screenshot, errors) }
 
-      errors_to_skip, errors_to_crash = errors.partition(&:to_skip)
-
-      unless errors_to_skip.empty?
-        UI.important("🏃 Screenshots to be skipped are detected!")
-        errors_to_skip.each { |error| UI.message(error) }
-      end
-
-      unless errors_to_crash.empty?
+      unless errors.empty?
         UI.important("🚫 Invalid screenshots were detected! Here are the reasons:")
-        errors_to_crash.each { |error| UI.error(error) }
+        errors.each { |error| UI.error(error) }
         UI.user_error!("Canceled uploading screenshots. Please check the error messages above and fix the screenshots.")
       end
 
       valid_screenshots
+    end
+
+    # Returns the list of valid app clip header images. When detecting invalid header images, this
+    # will cause an error. There may only be a max of one image per language and each image must be
+    # exactly 1800x1200.
+    #
+    # @param root [String] A directory path
+    # @param ignore_validation [String] Set false not to raise the error when
+    # finding invalid folder name @return [Array<Deliver::AppClipHeaderImage>]
+    # The list of AppClipHeaderImage that exists under given `root` directory
+    def self.load_app_clip_header_images(root, ignore_validation)
+      language_folders_list = language_folders(root, ignore_validation, true)
+
+      # Load images from all language folders (including default)
+      app_clip_header_images = language_folders_list.flat_map do |language_folder|
+        paths = language_folder.file_paths
+        paths.map { |path| AppClipHeaderImage.new(path, language_folder.language) }
+      end
+
+      # validate the header images are 1800x1200 in size
+      app_clip_header_images.each do |header_image|
+        size = FastImage.size(header_image.path)
+        if size.nil?
+          UI.user_error!("Unable to read app clip header image file: #{header_image.path}")
+        end
+        size = size.join('x')
+        unless size.eql?("1800x1200")
+          UI.user_error!("App clip header images must be exactly 1800x1200 in size. Offending image has size #{size}: '#{header_image.path}'")
+        end
+      end
+
+      # validate there is only one header image per language
+      # Filter out nil languages (e.g., from default folder) before validation
+      app_clip_header_images.map(&:language).compact.each do |language|
+        if app_clip_header_images.find_all { |header_image| header_image.language.eql?(language) }.length > 1
+          UI.user_error!("There can only be one app clip header image per language. The language #{language} has more than one image.")
+        end
+      end
+
+      app_clip_header_images
     end
 
     # Returns the list of language folders
