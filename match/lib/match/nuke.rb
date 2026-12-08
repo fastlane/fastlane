@@ -136,6 +136,7 @@ module Match
       prov_types = [:development] if cert_type == :development
       prov_types = [:appstore, :adhoc, :developer_id] if cert_type == :distribution
       prov_types = [:enterprise] if cert_type == :enterprise
+      prov_types = [:developer_id] if cert_type == :developer_id_application
 
       # Get all iOS and macOS profile
       self.profiles = []
@@ -155,7 +156,7 @@ module Match
         certificate_type(ct).flat_map do |cert|
           Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: cert })
         end
-      end.flatten
+      end.flatten.uniq(&:id) # the G2 query also returns DEVELOPER_ID_APPLICATION certificates
 
       # Finds all the .cer and .p12 files in the file storage
       certs = []
@@ -414,6 +415,12 @@ module Match
       when :enterprise
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
+        ]
+      when :developer_id_application
+        # cert creates G2 certificates, which the API can't filter on, so ask for both (#29784)
+        return [
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_APPLICATION,
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_APPLICATION_G2
         ]
       else
         raise "Unknown type '#{type}'"

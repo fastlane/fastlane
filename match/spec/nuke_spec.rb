@@ -321,5 +321,43 @@ describe Match do
         end.to raise_error(FastlaneCore::Interface::FastlaneError, /does not allow accessing DEVELOPER_ID_INSTALLER with the API Key/)
       end
     end
+
+    describe "prepare_list with type developer_id, as the match_nuke action passes it" do
+      let(:nuke) { Match::Nuke.new }
+      let(:cert_type) { Spaceship::ConnectAPI::Certificate::CertificateType }
+
+      def portal_cert(id, type)
+        Spaceship::ConnectAPI::Certificate.new(id, { "certificateType" => type })
+      end
+
+      before do
+        nuke.type = Match.cert_type_sym("developer_id")
+        nuke.params = {}
+        nuke.storage = double("storage")
+        allow(nuke.storage).to receive(:list_files).and_return([])
+        portal = [portal_cert("1", cert_type::DEVELOPER_ID_APPLICATION), portal_cert("2", cert_type::DEVELOPER_ID_APPLICATION_G2), portal_cert("3", cert_type::DISTRIBUTION)]
+        allow(Spaceship::ConnectAPI).to receive(:get_certificates) do |filter:, **|
+          wanted = filter[:certificateType]
+          double("response", all_pages: [double("page", to_models: wanted ? portal.select { |c| c.certificate_type == wanted } : portal)])
+        end
+        @profile_types = []
+        allow(Spaceship::ConnectAPI::Profile).to receive(:all) do |filter:, **|
+          @profile_types << filter[:profileType]
+          []
+        end
+      end
+
+      it "lists each Developer ID Application certificate once, G2 included" do
+        nuke.prepare_list
+
+        expect(nuke.certs.map(&:id)).to contain_exactly("1", "2")
+      end
+
+      it "lists the Developer ID profiles" do
+        nuke.prepare_list
+
+        expect(@profile_types.join(",").split(",")).to contain_exactly("MAC_APP_DIRECT", "MAC_CATALYST_APP_DIRECT")
+      end
+    end
   end
 end
