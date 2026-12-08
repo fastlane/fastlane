@@ -46,7 +46,6 @@ module Fastlane
           UI.verbose(version_format_error(current_version)) unless current_version =~ version_regex
 
           # Specific version
-          UI.user_error!(version_number_format_error(params[:version_number])) unless params[:version_number] =~ version_regex
           next_version_number = params[:version_number]
         else
           UI.user_error!(version_format_error(current_version)) unless current_version =~ version_regex
@@ -75,6 +74,9 @@ module Fastlane
             next_version_number = specific_version_number
           end
         end
+
+        # agvtool exits 0 after emptying project.pbxproj on '/' and corrupting Info.plist on '&' or '\'.
+        UI.user_error!("The version number (#{next_version_number}) cannot contain '/', '&' or '\\': agvtool would corrupt the project") if next_version_number.to_s =~ %r{[/&\\]}
 
         command = [
           command_prefix,
@@ -106,10 +108,6 @@ module Fastlane
 
       def self.version_format_error(version)
         "Your current version (#{version}) does not respect the format A or A.B or A.B.C"
-      end
-
-      def self.version_number_format_error(version)
-        "The version_number parameter (#{version}) does not respect the format A or A.B or A.B.C"
       end
 
       def self.version_token_error
