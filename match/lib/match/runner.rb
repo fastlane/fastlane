@@ -181,8 +181,10 @@ module Match
       if renew_expired_certs && is_cert_renewable && storage_has_certs && !params[:readonly]
         cert_path = select_cert_or_key(paths: certs, certificate_id: certificate_id)
 
-        unless Utils.is_cert_valid?(cert_path)
-          UI.important("Removing invalid certificate '#{File.basename(cert_path)}'")
+        days_before_expiry = params[:renew_certs_days_before_expiry]
+        expires_soon = Utils.cert_expires_within_days?(cert_path, days_before_expiry)
+        if expires_soon || !Utils.is_cert_valid?(cert_path)
+          UI.important(expires_soon ? "Removing certificate '#{File.basename(cert_path)}', which expires within #{days_before_expiry} days" : "Removing invalid certificate '#{File.basename(cert_path)}'")
 
           # Remove expired cert.
           self.files_to_delete << cert_path

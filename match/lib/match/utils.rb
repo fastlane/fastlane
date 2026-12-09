@@ -77,6 +77,12 @@ module Match
       return (now <=> cert.not_after) == -1
     end
 
+    def self.cert_expires_within_days?(cer_certificate_path, days)
+      return false unless days.to_i > 0
+      cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
+      return cert.not_after - Time.now.utc < days.to_i * 24 * 60 * 60
+    end
+
     def self.base_environment_variable_name(app_identifier: nil, type: nil, platform: :ios)
       if platform.to_s == :ios.to_s
         ["sigh", app_identifier, type] # We keep the ios profiles without the platform for backwards compatibility
