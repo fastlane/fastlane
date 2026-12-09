@@ -254,7 +254,9 @@ module Match
           # Doing this for backwards compatibility
           keychain_name = params[:keychain_name] == "login.keychain" ? nil : params[:keychain_name]
 
-          if FastlaneCore::CertChecker.installed?(cert_path, in_keychain: keychain_name)
+          # Pass type ID certificates are not code signing identities
+          installed = cert_type == :pass_type_id ? FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: keychain_name) : FastlaneCore::CertChecker.installed?(cert_path, in_keychain: keychain_name)
+          if installed
             UI.verbose("Certificate '#{File.basename(cert_path)}' is already installed on this machine")
           else
             Utils.import(cert_path, params[:keychain_name], password: params[:keychain_password], skip_set_partition_list: params[:skip_set_partition_list])

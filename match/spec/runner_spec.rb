@@ -856,6 +856,41 @@ describe Match do
         Match::Runner.new.run(config)
       end
 
+      it "checks a stored pass type id certificate is installed as an identity, not a code signing one", requires_security: true do
+        values = {
+          app_identifier: "pass.com.example.mypass",
+          type: "pass_type_id",
+          git_url: "https://github.com/fastlane/fastlane/tree/master/certificates",
+          username: "flapple@something.com"
+        }
+        config = FastlaneCore::Configuration.create(Match::Options.available_options, values)
+        repo_dir = Dir.mktmpdir
+        cert_path = File.join(repo_dir, "certs", "pass_type_id", "VALID.cer")
+        FileUtils.mkdir_p(File.dirname(cert_path))
+        File.write(cert_path, "cert")
+        File.write(cert_path.sub(".cer", ".p12"), "key")
+
+        create_fake_cache
+        fake_storage = create_fake_storage(match_config: config, repo_dir: repo_dir)
+        create_fake_encryption(storage: fake_storage)
+        expect(fake_storage).not_to receive(:save_changes!)
+
+        allow(Match::Utils).to receive(:is_cert_valid?).with(cert_path).and_return(true)
+        expect(FastlaneCore::CertChecker).to receive(:installed_identity?).with(cert_path, in_keychain: nil).and_return(true)
+        expect(FastlaneCore::CertChecker).not_to receive(:installed?)
+        expect(Match::Utils).not_to receive(:import)
+        allow(Match::Utils).to receive(:get_cert_info).and_return([])
+        allow(Match::TablePrinter).to receive(:print_certificate_info)
+
+        spaceship = +"spaceship"
+        allow(spaceship).to receive(:team_id).and_return("")
+        expect(Match::SpaceshipEnsure).to receive(:new).and_return(spaceship)
+        allow(spaceship).to receive(:pass_type_id_exists).and_return(true)
+        allow(spaceship).to receive(:certificates_exists).and_return(true)
+
+        Match::Runner.new.run(config)
+      end
+
       it "fails when multiple pass type identifiers are given" do
         values = {
           app_identifier: ["pass.com.example.a", "pass.com.example.b"],
