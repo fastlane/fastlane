@@ -83,6 +83,9 @@
 #
 # new features October 2021
 # 1. change codesign signature to use --generate-entitlement-der to include DER encoded entitlements
+#
+# Later changes are not listed here: see the git history of this file
+# (git log -- sigh/lib/assets/resign.sh) or the fastlane release notes on GitHub.
 
 # Logging functions
 
@@ -664,16 +667,6 @@ function resign {
     done
 
     if [ "$ENTITLEMENTS" != "" ]; then
-        if [ -n "$APP_IDENTIFIER_PREFIX" ]; then
-            # sanity check the 'application-identifier' is present in the provided entitlements and matches the provisioning profile value
-            ENTITLEMENTS_APP_ID_PREFIX=$(PlistBuddy -c "Print :application-identifier" "$ENTITLEMENTS" | grep -E '^[A-Z0-9]*' -o | tr -d '\n')
-            if [ "$ENTITLEMENTS_APP_ID_PREFIX" == "" ]; then
-                error "Provided entitlements file is missing a value for the required 'application-identifier' key"
-            elif [ "$ENTITLEMENTS_APP_ID_PREFIX" != "$APP_IDENTIFIER_PREFIX" ]; then
-                error "Provided entitlements file's app identifier prefix value '$ENTITLEMENTS_APP_ID_PREFIX' does not match the provided provisioning profile's value '$APP_IDENTIFIER_PREFIX'"
-            fi
-        fi
-
         if [ -n "$TEAM_IDENTIFIER" ]; then
             # sanity check the 'com.apple.developer.team-identifier' is present in the provided entitlements and matches the provisioning profile value
             ENTITLEMENTS_TEAM_IDENTIFIER=$(PlistBuddy -c "Print :com.apple.developer.team-identifier" "$ENTITLEMENTS" | tr -d '\n')
@@ -684,9 +677,16 @@ function resign {
             fi
         fi
 
+        # One file can serve the app and its extensions: give each bundle its own application-identifier, on a copy
+        SIGNING_ENTITLEMENTS="$TEMP_DIR/signingEntitlements"
+        cp -f "$ENTITLEMENTS" "$SIGNING_ENTITLEMENTS"
+        PlistBuddy -c "Delete :application-identifier" "$SIGNING_ENTITLEMENTS" >/dev/null 2>&1
+        PlistBuddy -c "Add :application-identifier string $APP_IDENTIFIER_PREFIX.$BUNDLE_IDENTIFIER" "$SIGNING_ENTITLEMENTS"
+        checkStatus
+
         log "Resigning application using certificate: '$CERTIFICATE'"
-        log "and entitlements: $ENTITLEMENTS"
-        /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der -f -s "$CERTIFICATE" --entitlements "$ENTITLEMENTS" "$APP_PATH"
+        log "and entitlements: $ENTITLEMENTS, application-identifier '$APP_IDENTIFIER_PREFIX.$BUNDLE_IDENTIFIER'"
+        /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der -f -s "$CERTIFICATE" --entitlements "$SIGNING_ENTITLEMENTS" "$APP_PATH"
         checkStatus
     elif  [[ -n "${USE_APP_ENTITLEMENTS}" ]]; then
         # Extract entitlements from provisioning profile and from the app binary
