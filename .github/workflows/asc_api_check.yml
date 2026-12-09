@@ -76,6 +76,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge commit and its first parent: the base the pull request is merged into
+          fetch-depth: 2
 
       - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
@@ -83,12 +85,9 @@ jobs:
           bundler-cache: true
 
       # Both sides are checked against the same download of Apple's spec, so only what the change adds can fail
+      # Not pull_request.base.sha: it can be older than the master the merge commit was made with
       - name: Run the check against the base
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          ASC_API_CHECK_DIR="$RUNNER_TEMP/asc_api_check" ASC_API_CHECK_BASE="$BASE_SHA" bundle exec rake asc_api_check
+        run: ASC_API_CHECK_DIR="$RUNNER_TEMP/asc_api_check" ASC_API_CHECK_BASE="$(git rev-parse HEAD^1)" bundle exec rake asc_api_check
 
       - name: Show the report
         if: always()
