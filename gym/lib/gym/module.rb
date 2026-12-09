@@ -3,6 +3,9 @@ require 'fastlane/boolean'
 require_relative 'detect_values'
 
 module Gym
+  # Xcode 16 renamed three export methods and still accepts their old names
+  XCODE_16_EXPORT_METHODS = { "app-store" => "app-store-connect", "ad-hoc" => "release-testing", "development" => "debugging" }.freeze
+
   class << self
     attr_accessor :config
 
@@ -20,10 +23,14 @@ module Gym
       "Gymfile"
     end
 
-    # The export method under the name it had before Xcode 16, which gym compares against.
-    # Xcode 16 renamed three methods and still accepts their old names.
+    # The export method under the name it had before Xcode 16, which gym compares against
     def legacy_export_method(method = config[:export_method])
-      { "app-store-connect" => "app-store", "release-testing" => "ad-hoc", "debugging" => "development" }.fetch(method, method)
+      XCODE_16_EXPORT_METHODS.key(method) || method
+    end
+
+    # The export method for a provisioning profile type, which keeps its name from before Xcode 16
+    def export_method_for_profile_type(profile_type)
+      XCODE_16_EXPORT_METHODS.fetch(profile_type, profile_type)
     end
 
     def init_libs

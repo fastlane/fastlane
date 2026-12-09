@@ -14,7 +14,7 @@ module Fastlane
         require 'gym'
 
         unless Actions.lane_context[SharedValues::SIGH_PROFILE_TYPE].to_s == "development"
-          values[:export_method] ||= Actions.lane_context[SharedValues::SIGH_PROFILE_TYPE]
+          values[:export_method] ||= Gym.export_method_for_profile_type(Actions.lane_context[SharedValues::SIGH_PROFILE_TYPE])
         end
 
         if Actions.lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
