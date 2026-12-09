@@ -45,6 +45,7 @@ module Cert
 
       FastlaneCore::PrintTable.print_values(config: Cert.config, hide_keys: [:output_path], title: "Summary for cert #{Fastlane::VERSION}")
 
+      verify_identifier!
       login
 
       should_create = Cert.config[:force]
@@ -66,6 +67,7 @@ module Cert
     def revoke_expired_certs!
       FastlaneCore::PrintTable.print_values(config: Cert.config, hide_keys: [:output_path], title: "Summary for cert #{Fastlane::VERSION}")
 
+      verify_identifier!
       login
 
       to_revoke = expired_certs
@@ -144,7 +146,29 @@ module Cert
       filter = {
         certificateType: certificate_types.join(",")
       }
+      return identifier_resource.fetch_all_certificates(filter: filter) if identifier_type
       return Spaceship::ConnectAPI::Certificate.all(filter: filter)
+    end
+
+    # Certificate types bound to an identifier: the resource class to find it, its name and the create argument
+    IDENTIFIER_TYPES = {
+      pass_type_id: { resource: Spaceship::ConnectAPI::PassTypeId, name: "pass type ID", argument: :pass_type_id },
+      apple_pay: { resource: Spaceship::ConnectAPI::MerchantId, name: "merchant ID", argument: :merchant_id }
+    }
+
+    def identifier_type
+      IDENTIFIER_TYPES[Cert.config[:type].to_s.to_sym]
+    end
+
+    def verify_identifier!
+      return unless identifier_type
+      UI.user_error!("Type '#{Cert.config[:type]}' needs the #{identifier_type[:name]} in `identifier`") if Cert.config[:identifier].to_s.empty?
+    end
+
+    def identifier_resource
+      @identifier_resource ||= identifier_type[:resource].find(Cert.config[:identifier])
+      UI.user_error!("Couldn't find the #{identifier_type[:name]} '#{Cert.config[:identifier]}', register it on the Developer Portal first") unless @identifier_resource
+      @identifier_resource
     end
 
     # The kind of certificate we're interested in (for creating)
@@ -165,6 +189,10 @@ module Cert
           ]
         when :developer_id_kext
           return [Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_KEXT]
+        when :pass_type_id
+          return [Spaceship::ConnectAPI::Certificate::CertificateType::PASS_TYPE_ID]
+        when :apple_pay
+          return [Spaceship::ConnectAPI::Certificate::CertificateType::APPLE_PAY]
         when :developer_id_installer
           if !Spaceship::ConnectAPI.token.nil?
             raise "As of 2021-11-09, the App Store Connect API does not allow accessing DEVELOPER_ID_INSTALLER with the API Key. Please file an issue on GitHub if this has changed and needs to be updated"
@@ -199,13 +227,16 @@ module Cert
 
     def create_certificate
       # Create a new certificate signing request
-      csr, pkey = Spaceship::ConnectAPI::Certificate.create_certificate_signing_request
+      csr, pkey = Spaceship::ConnectAPI::Certificate.create_certificate_signing_request(certificate_type: certificate_type)
+
+      identifier_argument = identifier_type ? { identifier_type[:argument] => identifier_resource.id } : {}
 
       # Use the signing request to create a new (development|distribution) certificate
       begin
         certificate = Spaceship::ConnectAPI::Certificate.create(
           certificate_type: certificate_type,
-          csr_content: csr.to_pem
+          csr_content: csr.to_pem,
+          **identifier_argument
         )
       rescue => ex
         type_name = (Cert.config[:development] ? "Development" : "Distribution")
@@ -223,7 +254,7 @@ module Cert
       File.write(request_path, csr.to_pem)
 
       private_key_path = File.expand_path(File.join(Cert.config[:output_path], "#{certificate.id}.p12"))
-      FastlaneCore::Helper.open_owner_only(private_key_path) { |file| file.write(pkey) }
+      FastlaneCore::Helper.open_owner_only(private_key_path) { |file| file.write(pkey.to_pem) }
 
       cert_path = store_certificate(certificate, Cert.config[:filename])
 
