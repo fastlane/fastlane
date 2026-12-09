@@ -23,9 +23,9 @@ module Trainer
 
       # Makes a path relative to the working directory, if it is inside it
       #
-      # @param path [String] An absolute path, e.g. a source file path reported by xcresulttool
       # Symlinks are resolved first, as Xcode can record `/tmp/…` for a working directory of `/private/tmp/…`.
       #
+      # @param path [String] An absolute path, e.g. a source file path reported by xcresulttool
       # @return [String] The relative path, or the path unchanged if it is not inside the working directory
       def self.relative_to_working_directory(path)
         prefix = File.join(real_path(Dir.pwd), '')
