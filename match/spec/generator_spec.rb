@@ -97,6 +97,14 @@ describe Match::Generator do
             expect(File).not_to receive(:expand_path)
             Match::Generator.generate_certificate(params, 'development', "workspace")
           end
+
+          it 'passes the pass type ID to cert' do
+            expect(Cert).to receive(:config=) do |cert_config|
+              expect(cert_config[:type]).to eq("pass_type_id")
+              expect(cert_config[:identifier]).to eq("pass.com.example.mypass")
+            end
+            Match::Generator.generate_certificate(params.merge(type: "pass_type_id", app_identifier: ["pass.com.example.mypass"]), :pass_type_id, "workspace")
+          end
         end
       end
     end

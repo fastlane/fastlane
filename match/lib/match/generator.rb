@@ -10,8 +10,8 @@ module Match
 
       output_path = File.join(working_directory, "certs", cert_type.to_s)
 
-      # Mapping match option to cert option for "Developer ID Application"
-      if cert_type.to_sym == :developer_id_application
+      # Mapping match option to cert option for "Developer ID Application" and "Pass Type ID"
+      if [:developer_id_application, :pass_type_id].include?(cert_type.to_sym)
         specific_cert_type = cert_type.to_s
       end
 
@@ -24,6 +24,7 @@ module Match
         platform: platform,
         development: params[:type] == "development",
         type: specific_cert_type,
+        identifier: cert_type.to_sym == :pass_type_id ? Array(params[:app_identifier]).flatten.first : nil,
         generate_apple_certs: params[:generate_apple_certs],
         output_path: output_path,
         force: true, # we don't need a certificate without its private key, we only care about a new certificate
