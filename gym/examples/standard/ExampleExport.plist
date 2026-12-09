@@ -14,6 +14,6 @@
 		<string>https://www.example.com/fullSize.png</string>
 	</dict>
 	<key>method</key>
-	<string>release-testing</string>
+	<string>ad-hoc</string>
 </dict>
 </plist>

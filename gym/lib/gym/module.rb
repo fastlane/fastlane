@@ -20,6 +20,13 @@ module Gym
       "Gymfile"
     end
 
+    # The export method under the name it had before Xcode 16, which gym compares against.
+    # Xcode 16 renamed three methods and still accepts their old names.
+    def legacy_export_method
+      method = config[:export_method]
+      { "app-store-connect" => "app-store", "release-testing" => "ad-hoc", "debugging" => "development" }.fetch(method, method)
+    end
+
     def init_libs
       # Import all the fixes
       require 'gym/xcodebuild_fixes/generic_archive_fix'
