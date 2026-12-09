@@ -49,6 +49,27 @@ describe Gym do
       end
     end
 
+    describe '#warn_deprecated_export_method', requires_xcodebuild: true do
+      def create_config(options)
+        Gym.config = FastlaneCore::Configuration.create(Gym::Options.available_options, { project: "./gym/examples/multipleSchemes/Example.xcodeproj" }.merge(options))
+      end
+
+      it "warns about an old name" do
+        expect(UI).to receive(:deprecated).with("The export method 'ad-hoc' is deprecated since Xcode 16, use 'release-testing' instead")
+        create_config(export_method: "ad-hoc")
+      end
+
+      it "warns about an old name in the export options" do
+        expect(UI).to receive(:deprecated).with("The export method 'app-store' is deprecated since Xcode 16, use 'app-store-connect' instead")
+        create_config(export_options: { method: "app-store" })
+      end
+
+      it "does not warn about a new name" do
+        expect(UI).not_to receive(:deprecated)
+        create_config(export_method: "release-testing")
+      end
+    end
+
     describe '#detect_selected_provisioning_profiles', requires_xcodebuild: true do
       it "matches profile names by the old name of an Xcode 16 export method" do
         expect_any_instance_of(Gym::CodeSigningMapping).to receive(:merge_profile_mapping).with(hash_including(export_method: "ad-hoc")).at_least(:once).and_return({})

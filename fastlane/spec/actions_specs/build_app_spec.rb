@@ -27,6 +27,16 @@ describe Fastlane do
         expect(values[:export_options][:provisioningProfiles]).to eq({ "com.example.app": "match AdHoc com.example.app" })
       end
 
+      it "exports an ad-hoc profile from match as release-testing" do
+        allow(manager).to receive(:work).and_return(nil)
+        Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::SIGH_PROFILE_TYPE] = "ad-hoc"
+        values = { skip_archive: true }
+
+        Fastlane::Actions::BuildAppAction.run(values)
+
+        expect(values[:export_method]).to eq("release-testing")
+      end
+
       it "puts the build time in the lane context when gym only builds (skip_archive)" do
         expect(manager).to receive(:work).and_return(nil)
 

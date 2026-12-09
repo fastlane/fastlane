@@ -28,6 +28,7 @@ module Gym
       end
 
       ensure_export_options_is_hash
+      warn_deprecated_export_method
 
       detect_scheme
       detect_platform # we can only do that *after* we have the scheme
@@ -194,6 +195,15 @@ module Gym
       if Gym.config[:toolchain].to_s == "swift_2_3"
         Gym.config[:toolchain] = "com.apple.dt.toolchain.Swift_2_3"
       end
+    end
+
+    def self.warn_deprecated_export_method
+      export_options = Gym.config[:export_options] || {}
+      method = Gym.config[:export_method] || export_options[:method] || export_options["method"]
+      new_name = XCODE_16_EXPORT_METHODS[method]
+      return unless new_name
+
+      UI.deprecated("The export method '#{method}' is deprecated since Xcode 16, use '#{new_name}' instead")
     end
 
     def self.ensure_export_options_is_hash
