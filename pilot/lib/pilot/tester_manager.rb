@@ -13,14 +13,20 @@ module Pilot
       groups_param = config[:groups]
       UI.user_error!("You must provide 1 or more groups (with the `:groups` option)") unless groups_param
 
-      app.get_beta_groups.select do |group|
-        next unless group.matches_identifiers?(groups_param)
-        user = {
-          email: config[:email],
-          firstName: config[:first_name],
-          lastName: config[:last_name]
-        }
-        group.post_bulk_beta_tester_assignments(beta_testers: [user])
+      groups = app.get_beta_groups.select { |group| group.matches_identifiers?(groups_param) }
+
+      # As of 2026-10-22, bulkBetaTesterAssignments is only available with Apple ID auth
+      if Spaceship::ConnectAPI.token
+        add_tester_with_api_key(groups)
+      else
+        groups.each do |group|
+          user = {
+            email: config[:email],
+            firstName: config[:first_name],
+            lastName: config[:last_name]
+          }
+          group.post_bulk_beta_tester_assignments(beta_testers: [user])
+        end
       end
 
       group_names = groups_param.join(';')
@@ -80,6 +86,32 @@ module Pilot
     end
 
     private
+
+    def add_tester_with_api_key(groups)
+      return if groups.empty?
+
+      tester = Spaceship::ConnectAPI::BetaTester.find(email: config[:email])
+      if tester
+        missing_groups = groups.reject { |group| tester_in_group?(group) }
+      else
+        # As of 2026-12-08, Apple rejects creating a tester in more than one group, although its docs show an array (FB25913220)
+        tester = Spaceship::ConnectAPI.post_beta_tester_assignment(
+          beta_group_ids: [groups.first.id],
+          attributes: {
+            email: config[:email],
+            firstName: config[:first_name],
+            lastName: config[:last_name]
+          }.compact
+        ).to_models.first
+        missing_groups = groups.drop(1)
+      end
+
+      tester.add_to_beta_groups(beta_groups: missing_groups) unless missing_groups.empty?
+    end
+
+    def tester_in_group?(group)
+      Spaceship::ConnectAPI::BetaTester.all(filter: { email: config[:email], betaGroups: group.id }).any?
+    end
 
     def find_app(apple_id: nil, app_identifier: nil)
       if app_identifier

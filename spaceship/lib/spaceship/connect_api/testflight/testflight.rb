@@ -338,6 +338,19 @@ module Spaceship
           test_flight_request_client.post("#{Version::V1}/betaGroups/#{beta_group_id}/relationships/betaTesters", body)
         end
 
+        def add_beta_tester_to_beta_groups(beta_tester_id: nil, beta_group_ids: [])
+          body = {
+            data: beta_group_ids.map do |id|
+              {
+                type: "betaGroups",
+                id: id
+              }
+            end
+          }
+
+          test_flight_request_client.post("#{Version::V1}/betaTesters/#{beta_tester_id}/relationships/betaGroups", body)
+        end
+
         def delete_beta_tester_from_apps(beta_tester_id: nil, app_ids: [])
           body = {
             data: app_ids.map do |id|
