@@ -118,7 +118,7 @@ describe Gym do
       config_path = Gym::PackageCommandGeneratorXcode7.config_path
 
       expect(Plist.parse_xml(config_path)).to eq({
-        'method' => "app-store"
+        'method' => "app-store-connect"
       })
     end
 
@@ -159,7 +159,7 @@ describe Gym do
 
       content = Plist.parse_xml(config_path)
       expect(content["include_symbols"]).to eq(true)
-      expect(content["method"]).to eq('app-store')
+      expect(content["method"]).to eq('app-store-connect')
     end
 
     it "reads user export plist and override some parameters" do
