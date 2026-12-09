@@ -646,9 +646,8 @@ describe Trainer do
         failure = REXML::XPath.first(doc, "//testcase[@name='testBasicAssertions()']/failure")
 
         expect(failure.attributes['message']).to eq('XCTAssertFalse failed - False should be false')
-        expect(failure.text).to eq('trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift:53')
-        expect(failure.parent.attributes['file']).to eq('trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift')
-        expect(failure.parent.attributes['line']).to eq('53')
+        expect(failure.attributes['file']).to eq('trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift')
+        expect(failure.attributes['line']).to eq('53')
       end
 
       it 'keeps the absolute path of a failure outside the working directory' do
@@ -656,7 +655,7 @@ describe Trainer do
         doc = REXML::Document.new(Trainer::XCResult::Parser.parse_xcresult(path: xcresult_path).to_xml)
         failure = REXML::XPath.first(doc, "//testcase[@name='testBasicAssertions()']/failure")
 
-        expect(failure.text).to eq('/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift:53')
+        expect(failure.attributes['file']).to eq('/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift')
       end
     end
 
