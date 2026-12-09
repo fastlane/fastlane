@@ -1,4 +1,24 @@
 describe Fastlane::SwiftLaneManager do
+  describe '.cruise_lane' do
+    it 'measures the lane duration with the monotonic clock when the wall clock jumps' do
+      wall_time = Time.at(1000)
+      allow(Time).to receive(:now) { wall_time }
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 360.0)
+
+      socket_values = { ready: true, exit_reason: :success, exception: nil }
+      socket_thread = double('socket thread', value: nil)
+      allow(socket_thread).to receive(:[]) { |key| socket_values[key] }
+      allow(described_class).to receive(:ensure_runner_built!)
+      allow(described_class).to receive(:warn_if_runner_outdated)
+      allow(described_class).to receive(:runner_sends_token?).and_return(true)
+      allow(described_class).to receive(:start_socket_thread).and_return(socket_thread)
+      allow(described_class).to receive(:cruise_swift_lane_in_thread) { wall_time = Time.at(500) }
+      expect(described_class).to receive(:finish_fastlane).with(nil, 6, nil, skip_message: false)
+
+      described_class.cruise_lane('empty', nil, disable_runner_upgrades: true)
+    end
+  end
+
   describe '.ensure_runner_built!' do
     let(:built_at) { Time.now - 3600 }
 

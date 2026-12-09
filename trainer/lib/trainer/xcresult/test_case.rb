@@ -8,6 +8,8 @@ module Trainer
     class TestCase
       include TestCaseAttributes
 
+      FAILURE_LOCATION_REGEX = /\A(?<file>[^:\n]+):(?<line>\d+): /
+
       attr_reader :name
       attr_reader :identifier
       attr_reader :duration
@@ -18,13 +20,14 @@ module Trainer
       # This will be `nil` if the test case was not run multiple times, but will contain all repetitions if it was run more than once.
       attr_reader :retries
       attr_reader :failure_messages
+      attr_reader :failure_locations
       attr_reader :source_references
       attr_reader :attachments
       attr_reader :tags
 
       def initialize(
         name:, identifier:, duration:, result:, classname:, argument: nil, tags: [], retries: nil,
-        failure_messages: [], source_references: [], attachments: []
+        failure_messages: [], failure_locations: [], source_references: [], attachments: []
       )
         @name = name
         @identifier = identifier
@@ -35,6 +38,7 @@ module Trainer
         @tags = tags
         @retries = retries
         @failure_messages = failure_messages
+        @failure_locations = failure_locations
         @source_references = source_references
         @attachments = attachments
       end
@@ -61,6 +65,12 @@ module Trainer
                                retries.flat_map(&:failure_messages)
                              end
 
+          failure_locations = if retries.empty?
+                                extract_failure_locations(node_for_attributes)
+                              else
+                                retries.flat_map(&:failure_locations)
+                              end
+
           source_references = if retries.empty?
                                 extract_source_references(node_for_attributes)
                               else
@@ -83,6 +93,7 @@ module Trainer
             tags: node['tags'] || [],
             retries: retries,
             failure_messages: failure_messages,
+            failure_locations: failure_locations,
             source_references: source_references,
             attachments: attachments
           )
@@ -250,19 +261,36 @@ module Trainer
       #   - failed? [Boolean]: Indicates if the test failed
       #   - skipped? [Boolean]: Indicates if the test was skipped
       #   - failure_messages [Array<String>, nil]: List of failure messages (optional)
+      #   - failure_locations [Array<String, nil>, nil]: Location of each failure message (optional)
       #
       # Adds:
-      # - <failure> elements with messages for failed tests
+      # - <failure> elements with messages for failed tests.
+      #   Each has `file` and `line` attributes with the failure location, if it has one.
+      #   It comes from xcresulttool's source location, or else from a `File.swift:42: ` prefix of the message.
       # - <skipped> element for skipped tests
       # - No elements added for passed tests
       def add_xml_result_elements(testcase, test_obj)
         if test_obj.failed?
-          (test_obj.failure_messages&.any? ? test_obj.failure_messages : [nil]).each do |msg|
-            testcase.add_element(Helper.create_xml_element('failure', message: msg))
+          messages = test_obj.failure_messages&.any? ? test_obj.failure_messages : [nil]
+          messages.each_with_index do |msg, index|
+            location = test_obj.failure_locations&.[](index) || failure_location(msg)
+            file, _, line = location&.rpartition(':')
+            testcase.add_element(Helper.create_xml_element('failure', message: msg, file: file, line: line))
           end
         elsif test_obj.skipped?
           testcase.add_element(Helper.create_xml_element('skipped', message: test_obj.failure_messages&.first))
         end
+      end
+
+      # Extracts the location from a failure message like `File.swift:42: XCTAssertTrue failed`
+      #
+      # @param message [String, nil] The failure message reported by xcresulttool
+      # @return [String, nil] The location as `"File.swift:42"`, or nil if the message does not start with one
+      def failure_location(message)
+        match = message&.match(FAILURE_LOCATION_REGEX)
+        return nil if match.nil?
+
+        "#{match[:file]}:#{match[:line]}"
       end
     end
   end

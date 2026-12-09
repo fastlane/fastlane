@@ -1,3 +1,5 @@
+require_relative 'helper'
+
 module Trainer
   module XCResult
     # Mixin for shared attributes between TestCase and Repetition
@@ -44,9 +46,25 @@ module Trainer
         end
 
         def extract_failure_messages(node)
-          node['children']
-            &.select { |child| child['nodeType'] == 'Failure Message' }
-            &.map { |msg| msg['name'] } || []
+          failure_message_nodes(node).map { |msg| msg['name'] }
+        end
+
+        # Locations of the failures, in the same order as `extract_failure_messages`
+        #
+        # @return [Array<String, nil>] `"path/to/File.swift:42"` for each failure, or nil when xcresulttool gave no location.
+        #   The path is relative to the working directory when the file is inside it, absolute otherwise.
+        def extract_failure_locations(node)
+          failure_message_nodes(node).map do |msg|
+            # sourceLocation exists from xcresulttool 25 (Xcode 27); older versions put the location in the message
+            location = msg['sourceLocation']
+            next nil if location.nil? || location['filePath'].nil?
+
+            "#{Helper.relative_to_working_directory(location['filePath'])}:#{location['lineNumber']}"
+          end
+        end
+
+        def failure_message_nodes(node)
+          node['children']&.select { |child| child['nodeType'] == 'Failure Message' } || []
         end
 
         def extract_source_references(node)

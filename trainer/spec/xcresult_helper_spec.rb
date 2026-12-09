@@ -4,6 +4,46 @@ describe Trainer do
       allow(Trainer::XCResult::Helper).to receive(:`).with('xcrun xcresulttool version').and_return(output)
     end
 
+    describe "#relative_to_working_directory" do
+      around do |example|
+        Dir.mktmpdir do |dir|
+          @real_dir = File.realpath(dir)
+          FileUtils.mkdir_p(File.join(@real_dir, 'checkout', 'Tests'))
+          FileUtils.touch(File.join(@real_dir, 'checkout', 'Tests', 'File.swift'))
+          File.symlink(File.join(@real_dir, 'checkout'), File.join(@real_dir, 'link'))
+          example.run
+        end
+      end
+
+      it 'makes a path inside the working directory relative' do
+        allow(Dir).to receive(:pwd).and_return(File.join(@real_dir, 'checkout'))
+        path = File.join(@real_dir, 'checkout', 'Tests', 'File.swift')
+
+        expect(Trainer::XCResult::Helper.relative_to_working_directory(path)).to eq('Tests/File.swift')
+      end
+
+      it 'makes a path relative when it reaches the working directory through a symlink' do
+        allow(Dir).to receive(:pwd).and_return(File.join(@real_dir, 'checkout'))
+        path = File.join(@real_dir, 'link', 'Tests', 'File.swift')
+
+        expect(Trainer::XCResult::Helper.relative_to_working_directory(path)).to eq('Tests/File.swift')
+      end
+
+      it 'makes a path relative when the working directory is reached through a symlink' do
+        allow(Dir).to receive(:pwd).and_return(File.join(@real_dir, 'link'))
+        path = File.join(@real_dir, 'checkout', 'Tests', 'File.swift')
+
+        expect(Trainer::XCResult::Helper.relative_to_working_directory(path)).to eq('Tests/File.swift')
+      end
+
+      it 'keeps a path outside the working directory unchanged' do
+        allow(Dir).to receive(:pwd).and_return(File.join(@real_dir, 'checkout', 'Tests'))
+        path = File.join(@real_dir, 'link', 'Other.swift')
+
+        expect(Trainer::XCResult::Helper.relative_to_working_directory(path)).to eq(path)
+      end
+    end
+
     describe "#xcresulttool_version" do
       it 'reads the version out of what xcresulttool reports' do
         stub_version_output('xcresulttool version 23021, format version 3.53 (current)')

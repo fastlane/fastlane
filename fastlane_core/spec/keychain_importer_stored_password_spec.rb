@@ -28,6 +28,14 @@ describe FastlaneCore::KeychainImporter do
       resolve_entered_password("FASTLANE_STORE_PASSWORDS_IN_KEYCHAIN" => "1", "FASTLANE_DONT_STORE_PASSWORD" => "1")
     end
 
+    # MATCH_KEYCHAIN_PASSWORD is only read by match, and cert and import_certificate show this prompt too (#30796)
+    it "does not name the environment variable of one tool in the prompt" do
+      allow(FastlaneCore::UI).to receive(:important)
+      expect(FastlaneCore::UI).to receive(:important).with("This prompt can be avoided by specifying the 'keychain_password' option or its environment variable")
+      expect(FastlaneCore::UI).not_to receive(:important).with(/MATCH_KEYCHAIN_PASSWORD/)
+      resolve_entered_password("FASTLANE_STORE_PASSWORDS_IN_KEYCHAIN" => nil, "FASTLANE_DONT_STORE_PASSWORD" => nil)
+    end
+
     it "warns once that a stored password was read" do
       allow(Security::InternetPassword).to receive(:find).with(server: "fastlane_keychain_signing").and_return(double("item", password: "stored password"))
       allow(FastlaneCore::UI).to receive(:important)

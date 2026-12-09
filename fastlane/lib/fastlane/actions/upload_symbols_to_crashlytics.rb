@@ -123,9 +123,24 @@ module Fastlane
 
       def self.find_binary_path(params)
         params[:binary_path] ||= (Dir["/Applications/Fabric.app/**/upload-symbols"] + Dir["./Pods/Fabric/upload-symbols"] + Dir["./scripts/upload-symbols"] + Dir["./Pods/FirebaseCrashlytics/upload-symbols"]).last
-        UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols or ./Pods/**/upload-symbols. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
+        params[:binary_path] ||= find_spm_binary_paths(params).last
+        UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols, ./Pods/**/upload-symbols, ./scripts/upload-symbols or in this project's Swift Package Manager checkouts in derived data. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
 
         params[:binary_path] = File.expand_path(params[:binary_path])
+      end
+
+      SPM_BINARY_PATH = "SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
+
+      # Only this project's derived data: another project's checkout may hold another Firebase version.
+      # Xcode names a project's folder "<workspace or project name>-<hash>"; xcodebuild -derivedDataPath has no such folder.
+      def self.find_spm_binary_paths(params)
+        derived_data_path = params[:derived_data_path]
+        derived_data_path ||= ClearDerivedDataAction.xcode_preferences&.dig('IDECustomDerivedDataLocation')
+        derived_data_path = File.expand_path(derived_data_path || "~/Library/Developer/Xcode/DerivedData")
+
+        project_names = (Dir["*.xcworkspace"] + Dir["*.xcodeproj"]).map { |path| File.basename(path, ".*") }.uniq
+        patterns = [File.join(derived_data_path, SPM_BINARY_PATH)] + project_names.map { |name| File.join(derived_data_path, "#{name}-*", SPM_BINARY_PATH) }
+        Dir[*patterns].sort_by { |path| File.mtime(path) }
       end
 
       # Searched when the action runs rather than as the option's default, which is computed whenever the options are built
@@ -204,6 +219,10 @@ module Fastlane
                                          value = File.expand_path(value)
                                          UI.user_error!("Couldn't find file at path '#{value}'") unless File.exist?(value)
                                        end),
+          FastlaneCore::ConfigItem.new(key: :derived_data_path,
+                                       env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_DERIVED_DATA_PATH",
+                                       description: "The derived data folder to look for upload-symbols in when Crashlytics comes from Swift Package Manager, if not Xcode's",
+                                       optional: true),
           FastlaneCore::ConfigItem.new(key: :platform,
                                        env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_PLATFORM",
                                        description: "The platform of the app (ios, appletvos, mac)",

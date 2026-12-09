@@ -21,6 +21,26 @@ module Trainer
         element
       end
 
+      # Makes a path relative to the working directory, if it is inside it
+      #
+      # Symlinks are resolved first, as Xcode can record `/tmp/…` for a working directory of `/private/tmp/…`.
+      #
+      # @param path [String] An absolute path, e.g. a source file path reported by xcresulttool
+      # @return [String] The relative path, or the path unchanged if it is not inside the working directory
+      def self.relative_to_working_directory(path)
+        prefix = File.join(real_path(Dir.pwd), '')
+        resolved = real_path(path)
+        resolved.start_with?(prefix) ? resolved.delete_prefix(prefix) : path
+      end
+
+      # @return [String] The path with symlinks resolved, or the path unchanged if it does not exist
+      def self.real_path(path)
+        File.realpath(path)
+      rescue SystemCallError
+        path
+      end
+      private_class_method :real_path
+
       # Find children of a node by specified node types
       #
       # @param node [Hash, nil] The JSON node to search within

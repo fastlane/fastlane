@@ -280,6 +280,18 @@ describe Deliver::SyncScreenshots do
       worker.batch_enqueue([Deliver::SyncScreenshots::DeleteScreenshotJob.new(app_screenshot, 'cs')])
       worker.start
     end
+
+    it 'reports the delete duration with the monotonic clock when the wall clock jumps' do
+      app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', id: 'abc-123', file_name: 'iPhone-04.png', delete!: nil)
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+      allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(500))
+      allow(UI).to receive(:verbose)
+      expect(UI).to receive(:message).with("Deleted 'cs/iPhone-04.png' (5.0 secs)")
+
+      worker = subject.send(:create_delete_worker)
+      worker.batch_enqueue([Deliver::SyncScreenshots::DeleteScreenshotJob.new(app_screenshot, 'cs')])
+      worker.start
+    end
   end
 
   describe '#wait_for_complete' do
@@ -323,6 +335,20 @@ describe Deliver::SyncScreenshots do
       result = subject.wait_for_complete(iterator)
       expect(result.failing_screenshots).to eq([stuck])
       expect(result.processing?).to be(true)
+    end
+
+    it 'measures the processing timeout with the monotonic clock when the wall clock jumps' do
+      subject = described_class.new(processing_timeout: 30)
+      stuck = app_screenshot('UPLOAD_COMPLETE')
+      complete = app_screenshot('COMPLETE')
+      iterator = iterator_returning([stuck], [complete])
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+      allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(5000))
+      expect(subject).to receive(:sleep).once
+
+      result = subject.wait_for_complete(iterator)
+      expect(result.screenshot_count).to eq(1)
+      expect(result.failing_screenshots).to be_empty
     end
   end
 

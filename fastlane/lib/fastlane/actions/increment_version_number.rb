@@ -75,6 +75,9 @@ module Fastlane
           end
         end
 
+        # agvtool exits 0 after emptying project.pbxproj on '/' and corrupting Info.plist on '&' or '\'.
+        UI.user_error!("The version number (#{next_version_number}) cannot contain '/', '&' or '\\': agvtool would corrupt the project") if next_version_number.to_s =~ %r{[/&\\]}
+
         command = [
           command_prefix,
           "agvtool new-marketing-version #{next_version_number.to_s.strip.shellescape}"

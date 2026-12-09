@@ -43,6 +43,7 @@ module Snapshot
 
     def take_screenshots_simultaneously
       languages_finished = {}
+      batch_indexes = Hash.new(0)
       launcher_config.launch_args_set.each do |launch_args|
         launcher_config.languages.each_with_index do |language, language_index|
           locale = nil
@@ -68,7 +69,10 @@ module Snapshot
           end
 
           device_batches.each do |devices|
-            languages_finished[language] = launch_simultaneously(devices, language, locale, launch_args)
+            language_key = locale || language
+            batch_index = batch_indexes[language_key]
+            batch_indexes[language_key] += 1
+            languages_finished[language] = launch_simultaneously(devices, language, locale, launch_args, batch_index: batch_index)
           end
         end
       end
@@ -77,7 +81,7 @@ module Snapshot
       end
     end
 
-    def launch_simultaneously(devices, language, locale, launch_arguments)
+    def launch_simultaneously(devices, language, locale, launch_arguments, batch_index: 0)
       prepare_for_launch(devices, language, locale, launch_arguments)
 
       add_media(devices, :photo, launcher_config.add_photos) if launcher_config.add_photos
@@ -87,21 +91,22 @@ module Snapshot
         devices: devices,
         language: language,
         locale: locale,
-        log_path: xcodebuild_log_path(language: language, locale: locale)
+        log_path: xcodebuild_log_path(language: language, locale: locale),
+        batch_index: batch_index
       )
 
       devices.each { |device_type| override_status_bar(device_type, launcher_config.override_status_bar_arguments) } if launcher_config.override_status_bar
 
       UI.important("Running snapshot on: #{devices.join(', ')}")
 
-      execute(command: command, language: language, locale: locale, launch_args: launch_arguments, devices: devices)
+      execute(command: command, language: language, locale: locale, launch_args: launch_arguments, devices: devices, batch_index: batch_index)
 
       devices.each { |device_type| clear_status_bar(device_type) } if launcher_config.override_status_bar
 
-      return copy_screenshots(language: language, locale: locale, launch_args: launch_arguments)
+      return copy_screenshots(language: language, locale: locale, launch_args: launch_arguments, batch_index: batch_index)
     end
 
-    def execute(retries = 0, command: nil, language: nil, locale: nil, launch_args: nil, devices: nil)
+    def execute(retries = 0, command: nil, language: nil, locale: nil, launch_args: nil, devices: nil, batch_index: 0)
       prefix_hash = [
         {
           prefix: "Running Tests: ",
@@ -111,12 +116,12 @@ module Snapshot
         }
       ]
       error_proc = proc do |output, return_code|
-        failures_by_device = failed_devices(language: language, locale: locale)
+        failures_by_device = failed_devices(language: language, locale: locale, batch_index: batch_index)
         self.collected_errors.concat(failures_by_device.select { |_device, messages| messages.any? }.map do |device, messages|
           "#{device}: #{messages.join(', ')}"
         end)
 
-        cleanup_after_failure(devices, language, locale, launch_args, return_code)
+        cleanup_after_failure(devices, language, locale, launch_args, return_code, batch_index: batch_index)
 
         # no exception raised... that means we need to retry
         UI.error("Caught error... #{return_code}")
@@ -124,10 +129,10 @@ module Snapshot
         self.current_number_of_retries_due_to_failing_simulator += 1
         if self.current_number_of_retries_due_to_failing_simulator < 20 && return_code != 65
           # If the return code is not 65, we should assume its a simulator failure and retry
-          launch_simultaneously(devices, language, locale, launch_args)
+          launch_simultaneously(devices, language, locale, launch_args, batch_index: batch_index)
         elsif retries < launcher_config.number_of_retries
           # If there are retries remaining, run the tests again
-          retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device)
+          retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device, batch_index: batch_index)
         else
           # It's important to raise an error, as we don't want to collect the screenshots
           UI.crash!("Too many errors... no more retries...") if launcher_config.stop_after_first_error
@@ -141,8 +146,8 @@ module Snapshot
                                               error: error_proc)
     end
 
-    def cleanup_after_failure(devices, language, locale, launch_args, return_code)
-      copy_screenshots(language: language, locale: locale, launch_args: launch_args)
+    def cleanup_after_failure(devices, language, locale, launch_args, return_code, batch_index: 0)
+      copy_screenshots(language: language, locale: locale, launch_args: launch_args, batch_index: batch_index)
 
       UI.important("Tests failed while running on: #{devices.join(', ')}")
       UI.important("For more detail about the test failures, check the logs here:")
@@ -156,8 +161,8 @@ module Snapshot
       UI.important(launcher_config.output_directory)
     end
 
-    def retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device = nil)
-      failures_by_device ||= failed_devices(language: language, locale: locale)
+    def retry_tests(retries, command, language, locale, launch_args, devices, failures_by_device = nil, batch_index: 0)
+      failures_by_device ||= failed_devices(language: language, locale: locale, batch_index: batch_index)
       retry_devices = devices.select do |device|
         failures = failures_by_device[device]
         failures.nil? || failures.any?
@@ -180,18 +185,19 @@ module Snapshot
           devices: retry_devices,
           language: language,
           locale: locale,
-          log_path: xcodebuild_log_path(language: language, locale: locale)
+          log_path: xcodebuild_log_path(language: language, locale: locale),
+          batch_index: batch_index
         )
       end
 
-      execute(retries + 1, command: command, language: language, locale: locale, launch_args: launch_args, devices: retry_devices)
+      execute(retries + 1, command: command, language: language, locale: locale, launch_args: launch_args, devices: retry_devices, batch_index: batch_index)
     end
 
-    def copy_screenshots(language: nil, locale: nil, launch_args: nil)
+    def copy_screenshots(language: nil, locale: nil, launch_args: nil, batch_index: 0)
       raw_output = File.read(xcodebuild_log_path(language: language, locale: locale))
       dir_name = locale || language
       if TestCommandGenerator.macos?
-        result_bundle = TestCommandGenerator.result_bundle_path(language, locale)
+        result_bundle = TestCommandGenerator.result_bundle_path(language, locale, batch_index: batch_index)
         Collector.import_screenshots_from_result_bundle(result_bundle) if File.directory?(result_bundle)
       end
       return Collector.fetch_screenshots(raw_output, dir_name, '', launch_args.first)
@@ -208,15 +214,15 @@ module Snapshot
     #   'iPhone 7 Plus': ["No tests were executed"],
     #   'iPad Air': ["Launch session expired", "Array out of bounds"]
     # }
-    def failed_devices(language: nil, locale: nil)
-      xcresult_devices = failed_devices_from_xcresult(language: language, locale: locale)
+    def failed_devices(language: nil, locale: nil, batch_index: 0)
+      xcresult_devices = failed_devices_from_xcresult(language: language, locale: locale, batch_index: batch_index)
       return xcresult_devices if xcresult_devices
 
       failed_devices_from_test_summaries
     end
 
-    def failed_devices_from_xcresult(language: nil, locale: nil)
-      result_bundle = xcresult_path(language: language, locale: locale)
+    def failed_devices_from_xcresult(language: nil, locale: nil, batch_index: 0)
+      result_bundle = xcresult_path(language: language, locale: locale, batch_index: batch_index)
       return unless result_bundle
 
       stdout, _stderr, status = Open3.capture3('xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', result_bundle)
@@ -257,9 +263,9 @@ module Snapshot
       "#{test_count} failed"
     end
 
-    def xcresult_path(language: nil, locale: nil)
+    def xcresult_path(language: nil, locale: nil, batch_index: 0)
       if Snapshot.config && (Snapshot.config[:result_bundle] || TestCommandGenerator.macos?)
-        configured_path = TestCommandGenerator.result_bundle_path(language, locale)
+        configured_path = TestCommandGenerator.result_bundle_path(language, locale, batch_index: batch_index)
         return configured_path if File.directory?(configured_path)
       end
 

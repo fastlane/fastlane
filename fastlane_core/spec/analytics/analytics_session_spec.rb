@@ -48,6 +48,22 @@ describe FastlaneCore::AnalyticsSession do
       session.finalize_session
     end
 
+    it "measures engagement time with the monotonic clock when the wall clock jumps" do
+      wall_time = Time.at(1000)
+      allow(Time).to receive(:now) { wall_time }
+      allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+      expect(ingester_client).to receive(:post_event) do |event|
+        expect(event[:engagement_time_msec]).to eq(5000)
+        nil
+      end
+
+      timed_session = described_class.new(analytics_ingester_client: ingester_client)
+      allow(timed_session).to receive(:should_show_message?).and_return(false)
+      timed_session.action_launched(launch_context: launch_context)
+      wall_time = Time.at(500)
+      timed_session.finalize_session
+    end
+
     it "only sends the launch event once per session" do
       expect(ingester_client).to receive(:post_event).once.and_return(nil)
 

@@ -95,7 +95,7 @@ describe Gym do
         project: "./gym/examples/standard/Example.xcodeproj",
         scheme: "Example",
         configuration: "Release",
-        export_method: "ad-hoc",
+        export_method: "release-testing",
         output_name: "App",
         destination: "generic/platform=iOS",
         disallow_xcodebuild_settings_lookup: true
@@ -146,7 +146,7 @@ describe Gym do
     it "doesn't look for an installer certificate, which only signs macOS exports" do
       expect(Security::Certificate).not_to receive(:find)
 
-      configure(options.merge(export_method: "app-store"))
+      configure(options.merge(export_method: "app-store-connect"))
 
       expect(Gym.config[:installer_cert_name]).to be_nil
     end
@@ -239,13 +239,13 @@ describe Gym do
     end
 
     it "is left out of an IPA export, without reading build settings" do
-      expect(export_options(destination: "generic/platform=iOS", export_method: "app-store")).not_to have_key("installerSigningCertificate")
+      expect(export_options(destination: "generic/platform=iOS", export_method: "app-store-connect")).not_to have_key("installerSigningCertificate")
     end
 
     it "is kept for a macOS package export" do
       allow(project).to receive_messages(supports_mac_catalyst?: false, multiplatform?: false, mac?: true)
 
-      result = export_options(destination: "generic/platform=macOS", export_method: "app-store")
+      result = export_options(destination: "generic/platform=macOS", export_method: "app-store-connect")
       expect(result["installerSigningCertificate"]).to eq("3rd Party Mac Developer Installer: Team (ABCDE12345)")
     end
   end
@@ -274,7 +274,7 @@ describe Gym do
         project: "./gym/examples/standard/Example.xcodeproj",
         scheme: "Example",
         configuration: "Release",
-        export_method: "ad-hoc",
+        export_method: "release-testing",
         output_name: "App",
         export_team_id: "ABCDE12345",
         destination: "generic/platform=iOS",

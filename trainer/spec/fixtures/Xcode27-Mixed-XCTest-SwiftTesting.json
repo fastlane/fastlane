@@ -1,0 +1,2471 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "8FC3C2C0-71CF-4610-8E39-2722EAF66413",
+      "deviceName" : "iPhone 17 Pro",
+      "modelName" : "iPhone 17 Pro",
+      "osBuildNumber" : "23F77",
+      "osVersion" : "26.5",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "children" : [
+                                {
+                                  "duration" : "0.00069s",
+                                  "durationInSeconds" : 0.0006856918334960938,
+                                  "name" : "\"normal post\"",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/ModerationTests/testContentFiltering(_:)?args=0e8fa147494c59714bf9435b16582b73476397b054bfd3ac3d9306054a79855c&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                },
+                                {
+                                  "duration" : "0.00064s",
+                                  "durationInSeconds" : 0.0006368160247802734,
+                                  "name" : "\"post with @mention\"",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/ModerationTests/testContentFiltering(_:)?args=51071b020a446c6273f5991fb91f1a7692e85195504335300e16e09f1e1a0302&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                },
+                                {
+                                  "duration" : "0.00069s",
+                                  "durationInSeconds" : 0.0006871223449707031,
+                                  "name" : "\"post with #hashtag\"",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/ModerationTests/testContentFiltering(_:)?args=1148b9b10112f8830ec54851583122f1e304c52cc453f9d4389a4da5193206fa&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                }
+                              ],
+                              "duration" : "0.00067s",
+                              "durationInSeconds" : 0.0006698767344156901,
+                              "name" : "Content filtering",
+                              "nodeIdentifier" : "FastlaneTrainerTests/ContentTests/PostTests/ModerationTests/testContentFiltering(_:)",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/ModerationTests/testContentFiltering(_:)",
+                              "nodeType" : "Test Case",
+                              "result" : "Passed"
+                            }
+                          ],
+                          "name" : "Moderation",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/ModerationTests",
+                          "nodeType" : "Test Suite",
+                          "result" : "Passed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "children" : [
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Expectation failed: longPost.count <= 500\nlongPost.count → 1000",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 232
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.0093s",
+                                  "durationInSeconds" : 0.00931406021118164,
+                                  "name" : "First Run",
+                                  "nodeIdentifier" : "1",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/CreationTests/testPostLength()?i=1",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                },
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Expectation failed: longPost.count <= 500\nlongPost.count → 1000",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 232
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.00017s",
+                                  "durationInSeconds" : 0.0001659393310546875,
+                                  "name" : "Retry 1",
+                                  "nodeIdentifier" : "2",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/CreationTests/testPostLength()?i=2",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                }
+                              ],
+                              "details" : "Failed after 2 retries",
+                              "duration" : "0.0047s",
+                              "durationInSeconds" : 0.004739999771118164,
+                              "name" : "Post length validation",
+                              "nodeIdentifier" : "FastlaneTrainerTests/ContentTests/PostTests/CreationTests/testPostLength()",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/CreationTests/testPostLength()",
+                              "nodeType" : "Test Case",
+                              "result" : "Failed"
+                            }
+                          ],
+                          "name" : "Creation",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests/CreationTests",
+                          "nodeType" : "Test Suite",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "name" : "Posts",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests/PostTests",
+                      "nodeType" : "Test Suite",
+                      "result" : "Failed"
+                    }
+                  ],
+                  "name" : "Content Management",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/ContentTests",
+                  "nodeType" : "Test Suite",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "duration" : "0.0011s",
+                              "durationInSeconds" : 0.0010747909545898438,
+                              "name" : "Password complexity",
+                              "nodeIdentifier" : "FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests/testPasswordComplexity()",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests/testPasswordComplexity()",
+                              "nodeType" : "Test Case",
+                              "result" : "Passed"
+                            },
+                            {
+                              "children" : [
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Expectation failed: password.count < 8\npassword.count → 11: Password 'justbarely8' is too short",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 162
+                                      }
+                                    },
+                                    {
+                                      "name" : "Expectation failed: password.count < 8\npassword.count → 16: Password 'thisislongenough' is too short",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 162
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.0089s",
+                                  "durationInSeconds" : 0.008935928344726562,
+                                  "name" : "First Run",
+                                  "nodeIdentifier" : "1",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests/testPasswordLength()?i=1",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                },
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Expectation failed: password.count < 8\npassword.count → 11: Password 'justbarely8' is too short",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 162
+                                      }
+                                    },
+                                    {
+                                      "name" : "Expectation failed: password.count < 8\npassword.count → 16: Password 'thisislongenough' is too short",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 162
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.002s",
+                                  "durationInSeconds" : 0.002000093460083008,
+                                  "name" : "Retry 1",
+                                  "nodeIdentifier" : "2",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests/testPasswordLength()?i=2",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                }
+                              ],
+                              "details" : "Failed after 2 retries",
+                              "duration" : "0.0046s",
+                              "durationInSeconds" : 0.004609465599060059,
+                              "name" : "Password length requirements",
+                              "nodeIdentifier" : "FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests/testPasswordLength()",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests/testPasswordLength()",
+                              "nodeType" : "Test Case",
+                              "result" : "Failed"
+                            }
+                          ],
+                          "name" : "Password Validation",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/PasswordTests",
+                          "nodeType" : "Test Suite",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "duration" : "0.00088s",
+                              "durationInSeconds" : 0.0008783340454101562,
+                              "name" : "Valid email formats",
+                              "nodeIdentifier" : "FastlaneTrainerTests/UserTests/RegistrationTests/EmailTests/testValidEmails()",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/EmailTests/testValidEmails()",
+                              "nodeType" : "Test Case",
+                              "result" : "Passed"
+                            }
+                          ],
+                          "name" : "Email Validation",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/EmailTests",
+                          "nodeType" : "Test Suite",
+                          "result" : "Passed"
+                        },
+                        {
+                          "duration" : "0.00052s",
+                          "durationInSeconds" : 0.0005159378051757812,
+                          "name" : "Basic registration",
+                          "nodeIdentifier" : "FastlaneTrainerTests/UserTests/RegistrationTests/testBasicRegistration()",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests/testBasicRegistration()",
+                          "nodeType" : "Test Case",
+                          "result" : "Passed"
+                        }
+                      ],
+                      "name" : "Registration",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/RegistrationTests",
+                      "nodeType" : "Test Suite",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "children" : [
+                                {
+                                  "duration" : "0.00091s",
+                                  "durationInSeconds" : 0.0009140968322753906,
+                                  "name" : "(setting: \"email\", isPrivate: true)",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/SettingsTests/testPrivacySettings(_:)?args=2873657474696e673a2022656d61696c222c206973507269766174653a207472756529&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                },
+                                {
+                                  "duration" : "0.00067s",
+                                  "durationInSeconds" : 0.0006659030914306641,
+                                  "name" : "(setting: \"name\", isPrivate: false)",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/SettingsTests/testPrivacySettings(_:)?args=2873657474696e673a20226e616d65222c206973507269766174653a2066616c736529&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                },
+                                {
+                                  "duration" : "0.00057s",
+                                  "durationInSeconds" : 0.0005743503570556641,
+                                  "name" : "(setting: \"profile\", isPrivate: true)",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/SettingsTests/testPrivacySettings(_:)?args=2873657474696e673a202270726f66696c65222c206973507269766174653a207472756529&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                }
+                              ],
+                              "duration" : "0.00072s",
+                              "durationInSeconds" : 0.0007181167602539062,
+                              "name" : "Privacy settings",
+                              "nodeIdentifier" : "FastlaneTrainerTests/UserTests/ProfileTests/SettingsTests/testPrivacySettings(_:)",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/SettingsTests/testPrivacySettings(_:)",
+                              "nodeType" : "Test Case",
+                              "result" : "Passed"
+                            }
+                          ],
+                          "name" : "Settings",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/SettingsTests",
+                          "nodeType" : "Test Suite",
+                          "result" : "Passed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "duration" : "0.00076s",
+                              "durationInSeconds" : 0.000762939453125,
+                              "name" : "Avatar dimensions",
+                              "nodeIdentifier" : "FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarDimensions()",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarDimensions()",
+                              "nodeType" : "Test Case",
+                              "result" : "Passed"
+                            },
+                            {
+                              "children" : [
+                                {
+                                  "duration" : "0.0082s",
+                                  "durationInSeconds" : 0.008182048797607422,
+                                  "name" : "\"gif\"",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarFileTypes(_:)?args=2b2da2b0c0e652dce443d4790672cdde0b946a23c9543708ed8b8b04509c272e&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                },
+                                {
+                                  "duration" : "0.00075s",
+                                  "durationInSeconds" : 0.0007519721984863281,
+                                  "name" : "\"jpg\"",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarFileTypes(_:)?args=48b6d2bd2ee1f92e2e63a9395c216d981d40c9ea9a9c0a0ecf26aa831cc6c91c&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                },
+                                {
+                                  "duration" : "0.00062s",
+                                  "durationInSeconds" : 0.0006210803985595703,
+                                  "name" : "\"png\"",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarFileTypes(_:)?args=6e8a45b4224910a4ff6d68a52d1d3fd54320b19fd8b2e75af83a57587bcbfdb5&i=1",
+                                  "nodeType" : "Arguments",
+                                  "result" : "Passed"
+                                }
+                              ],
+                              "duration" : "0.0032s",
+                              "durationInSeconds" : 0.0031850337982177734,
+                              "name" : "Avatar file types",
+                              "nodeIdentifier" : "FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarFileTypes(_:)",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests/testAvatarFileTypes(_:)",
+                              "nodeType" : "Test Case",
+                              "result" : "Passed"
+                            }
+                          ],
+                          "name" : "Avatar",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests/AvatarTests",
+                          "nodeType" : "Test Suite",
+                          "result" : "Passed"
+                        }
+                      ],
+                      "name" : "Profile Management",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests/ProfileTests",
+                      "nodeType" : "Test Suite",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "name" : "User Management",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/UserTests",
+                  "nodeType" : "Test Suite",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "duration" : "0.00077s",
+                      "durationInSeconds" : 0.0007679462432861328,
+                      "name" : "String transformations",
+                      "nodeIdentifier" : "FastlaneTrainerTests/StringTests/testTransformations()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/StringTests/testTransformations()",
+                      "nodeType" : "Test Case",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.0011s",
+                      "durationInSeconds" : 0.001094818115234375,
+                      "name" : "String concatenation",
+                      "nodeIdentifier" : "FastlaneTrainerTests/StringTests/testConcatenation()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/StringTests/testConcatenation()",
+                      "nodeType" : "Test Case",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "name" : "String Operations",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/StringTests",
+                  "nodeType" : "Test Suite",
+                  "result" : "Passed"
+                },
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "children" : [
+                                {
+                                  "name" : "Caught error: TestError(message: \"Test requires network access\")",
+                                  "nodeType" : "Failure Message",
+                                  "sourceLocation" : {
+                                    "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                    "lineNumber" : 297
+                                  }
+                                }
+                              ],
+                              "duration" : "0.0097s",
+                              "durationInSeconds" : 0.00966787338256836,
+                              "name" : "First Run",
+                              "nodeIdentifier" : "1",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests/testWithNetworkRequirement()?i=1",
+                              "nodeType" : "Repetition",
+                              "result" : "Failed"
+                            },
+                            {
+                              "children" : [
+                                {
+                                  "name" : "Caught error: TestError(message: \"Test requires network access\")",
+                                  "nodeType" : "Failure Message",
+                                  "sourceLocation" : {
+                                    "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                    "lineNumber" : 297
+                                  }
+                                }
+                              ],
+                              "duration" : "0.00013s",
+                              "durationInSeconds" : 0.00012826919555664062,
+                              "name" : "Retry 1",
+                              "nodeIdentifier" : "2",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests/testWithNetworkRequirement()?i=2",
+                              "nodeType" : "Repetition",
+                              "result" : "Failed"
+                            }
+                          ],
+                          "details" : "Failed after 2 retries",
+                          "duration" : "0.0049s",
+                          "durationInSeconds" : 0.0048980712890625,
+                          "name" : "Network-dependent test",
+                          "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/ResourceTests/testWithNetworkRequirement()",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests/testWithNetworkRequirement()",
+                          "nodeType" : "Test Case",
+                          "result" : "Failed",
+                          "tags" : [
+                            "network"
+                          ]
+                        },
+                        {
+                          "children" : [
+                            {
+                              "children" : [
+                                {
+                                  "name" : "Caught error: TestError(message: \"Database not available\")",
+                                  "nodeType" : "Failure Message",
+                                  "sourceLocation" : {
+                                    "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                    "lineNumber" : 307
+                                  }
+                                }
+                              ],
+                              "duration" : "0.0096s",
+                              "durationInSeconds" : 0.009589910507202148,
+                              "name" : "First Run",
+                              "nodeIdentifier" : "1",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests/testWithDatabaseCleanup()?i=1",
+                              "nodeType" : "Repetition",
+                              "result" : "Failed"
+                            },
+                            {
+                              "children" : [
+                                {
+                                  "name" : "Caught error: TestError(message: \"Database not available\")",
+                                  "nodeType" : "Failure Message",
+                                  "sourceLocation" : {
+                                    "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                    "lineNumber" : 307
+                                  }
+                                }
+                              ],
+                              "duration" : "0.00017s",
+                              "durationInSeconds" : 0.00017189979553222656,
+                              "name" : "Retry 1",
+                              "nodeIdentifier" : "2",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests/testWithDatabaseCleanup()?i=2",
+                              "nodeType" : "Repetition",
+                              "result" : "Failed"
+                            }
+                          ],
+                          "details" : "Failed after 2 retries",
+                          "duration" : "0.0049s",
+                          "durationInSeconds" : 0.0048809051513671875,
+                          "name" : "Database test with cleanup",
+                          "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/ResourceTests/testWithDatabaseCleanup()",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests/testWithDatabaseCleanup()",
+                          "nodeType" : "Test Case",
+                          "result" : "Failed",
+                          "tags" : [
+                            "database"
+                          ]
+                        }
+                      ],
+                      "name" : "Resource-Dependent Tests",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/ResourceTests",
+                      "nodeType" : "Test Suite",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Test skipped: Test only runs in production",
+                              "nodeType" : "Skip Message"
+                            }
+                          ],
+                          "name" : "Production config test",
+                          "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/EnvironmentTests/testProductionConfig()",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/EnvironmentTests/testProductionConfig()",
+                          "nodeType" : "Test Case",
+                          "result" : "Skipped"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Test skipped: Test only runs in CI environment",
+                              "nodeType" : "Skip Message"
+                            }
+                          ],
+                          "name" : "CI environment test",
+                          "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/EnvironmentTests/testCIOnly()",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/EnvironmentTests/testCIOnly()",
+                          "nodeType" : "Test Case",
+                          "result" : "Skipped"
+                        }
+                      ],
+                      "name" : "Environment-Dependent Tests",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/EnvironmentTests",
+                      "nodeType" : "Test Suite",
+                      "result" : "Skipped"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "duration" : "0.00059s",
+                              "durationInSeconds" : 0.0005936622619628906,
+                              "name" : "\"basic_feature\"",
+                              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)?args=420f0b9090b79ea609f631cd3a12ca3bf0610185417ad5cabda0c7140f2f8cbd&i=1",
+                              "nodeType" : "Arguments",
+                              "result" : "Passed"
+                            },
+                            {
+                              "children" : [
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Caught error: TestError(message: \"Feature \\'experimental_feature\\' is not enabled\")",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 340
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.0092s",
+                                  "durationInSeconds" : 0.009247064590454102,
+                                  "name" : "First Run",
+                                  "nodeIdentifier" : "1",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)?args=078c28b691caaf84f55f41a4cf321b5fdbfa7cb697546a353f5a54fa66115d5a&i=1",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                },
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Caught error: TestError(message: \"Feature \\'experimental_feature\\' is not enabled\")",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 340
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.00029s",
+                                  "durationInSeconds" : 0.0002949237823486328,
+                                  "name" : "Retry 1",
+                                  "nodeIdentifier" : "2",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)?args=078c28b691caaf84f55f41a4cf321b5fdbfa7cb697546a353f5a54fa66115d5a&i=2",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                }
+                              ],
+                              "details" : "Failed after 2 retries",
+                              "name" : "\"experimental_feature\"",
+                              "nodeType" : "Arguments",
+                              "result" : "Failed"
+                            },
+                            {
+                              "children" : [
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Caught error: TestError(message: \"Feature \\'premium_feature\\' is not enabled\")",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 340
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.0095s",
+                                  "durationInSeconds" : 0.009494781494140625,
+                                  "name" : "First Run",
+                                  "nodeIdentifier" : "1",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)?args=1abbce728b1ffb5a0d4d188cec94329d4d85804e2477f12e65cf9708a22d63ed&i=1",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                },
+                                {
+                                  "children" : [
+                                    {
+                                      "name" : "Caught error: TestError(message: \"Feature \\'premium_feature\\' is not enabled\")",
+                                      "nodeType" : "Failure Message",
+                                      "sourceLocation" : {
+                                        "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                        "lineNumber" : 340
+                                      }
+                                    }
+                                  ],
+                                  "duration" : "0.00034s",
+                                  "durationInSeconds" : 0.0003421306610107422,
+                                  "name" : "Retry 1",
+                                  "nodeIdentifier" : "2",
+                                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)?args=1abbce728b1ffb5a0d4d188cec94329d4d85804e2477f12e65cf9708a22d63ed&i=2",
+                                  "nodeType" : "Repetition",
+                                  "result" : "Failed"
+                                }
+                              ],
+                              "details" : "Failed after 2 retries",
+                              "name" : "\"premium_feature\"",
+                              "nodeType" : "Arguments",
+                              "result" : "Failed"
+                            }
+                          ],
+                          "duration" : "0.004s",
+                          "durationInSeconds" : 0.003994512557983399,
+                          "name" : "Feature flag dependent tests",
+                          "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testFeatureFlag(_:)",
+                          "nodeType" : "Test Case",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Test skipped: Premium features not available",
+                              "nodeType" : "Skip Message"
+                            }
+                          ],
+                          "name" : "Premium feature test",
+                          "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/FeatureFlagTests/testPremiumFeature()",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests/testPremiumFeature()",
+                          "nodeType" : "Test Case",
+                          "result" : "Skipped",
+                          "tags" : [
+                            "validation"
+                          ]
+                        }
+                      ],
+                      "name" : "Feature Flag Tests",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/FeatureFlagTests",
+                      "nodeType" : "Test Suite",
+                      "result" : "Failed"
+                    },
+                    {
+                      "duration" : "0.00058s",
+                      "durationInSeconds" : 0.0005829334259033203,
+                      "name" : "Version-dependent test",
+                      "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/testNewOSFeature()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/testNewOSFeature()",
+                      "nodeType" : "Test Case",
+                      "result" : "Passed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "name" : "Test skipped: Feature pending implementation",
+                          "nodeType" : "Skip Message"
+                        }
+                      ],
+                      "name" : "Unconditionally skipped test",
+                      "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/testSkippedFeature()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/testSkippedFeature()",
+                      "nodeType" : "Test Case",
+                      "result" : "Skipped"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "name" : "Test skipped: Test only runs in Catalyst",
+                          "nodeType" : "Skip Message"
+                        }
+                      ],
+                      "name" : "Platform-specific test",
+                      "nodeIdentifier" : "FastlaneTrainerTests/SkipTests/testCatalystOnly()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests/testCatalystOnly()",
+                      "nodeType" : "Test Case",
+                      "result" : "Skipped"
+                    }
+                  ],
+                  "name" : "Test Skipping Demonstrations",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/SkipTests",
+                  "nodeType" : "Test Suite",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "duration" : "0.00048s",
+                      "durationInSeconds" : 0.0004839897155761719,
+                      "name" : "Basic arithmetic",
+                      "nodeIdentifier" : "FastlaneTrainerTests/MathTests/testArithmetic()",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/MathTests/testArithmetic()",
+                      "nodeType" : "Test Case",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "name" : "Math Operations",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/MathTests",
+                  "nodeType" : "Test Suite",
+                  "result" : "Passed"
+                },
+                {
+                  "children" : [
+                    {
+                      "duration" : "1s",
+                      "durationInSeconds" : 1.0774729251861572,
+                      "name" : "1",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleAsyncOperations(_:)?args=6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "2s",
+                      "durationInSeconds" : 2.106980085372925,
+                      "name" : "2",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleAsyncOperations(_:)?args=d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "3s",
+                      "durationInSeconds" : 3.052610158920288,
+                      "name" : "3",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleAsyncOperations(_:)?args=4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "duration" : "2s",
+                  "durationInSeconds" : 2.0790210564931235,
+                  "name" : "Multiple async operations",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testMultipleAsyncOperations(_:)",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleAsyncOperations(_:)",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed",
+                  "tags" : [
+                    "async",
+                    "performance"
+                  ]
+                },
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 0: Character ",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.023s",
+                          "durationInSeconds" : 0.022698163986206055,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=00&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 0: Character ",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.00033s",
+                          "durationInSeconds" : 0.00033092498779296875,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=00&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 1: Character \u0001 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000086s",
+                          "durationInSeconds" : 8.606910705566406e-05,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=01&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 1: Character \u0001 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000088s",
+                          "durationInSeconds" : 8.797645568847656e-05,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=01&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\u0001",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 2: Character \u0002 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000072s",
+                          "durationInSeconds" : 7.200241088867188e-05,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=02&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 2: Character \u0002 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000069s",
+                          "durationInSeconds" : 6.890296936035156e-05,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=02&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\u0002",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 3: Character \u0003 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000074s",
+                          "durationInSeconds" : 7.390975952148438e-05,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=03&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 3: Character \u0003 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000063s",
+                          "durationInSeconds" : 6.29425048828125e-05,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=03&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\u0003",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 4: Character \u0004 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000061s",
+                          "durationInSeconds" : 6.103515625e-05,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=04&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 4: Character \u0004 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.00006s",
+                          "durationInSeconds" : 6.031990051269531e-05,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=04&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\u0004",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 5: Character \u0005 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000065s",
+                          "durationInSeconds" : 6.508827209472656e-05,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=05&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 5: Character \u0005 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000067s",
+                          "durationInSeconds" : 6.67572021484375e-05,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=05&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\u0005",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 6: Character \u0006 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000058s",
+                          "durationInSeconds" : 5.793571472167969e-05,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=06&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: asciiCharacter.asciiValue ?? 0 > 6\nasciiCharacter.asciiValue ?? 0 → 6: Character \u0006 has ASCII value <= 6",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 67
+                              }
+                            }
+                          ],
+                          "duration" : "0.000061s",
+                          "durationInSeconds" : 6.103515625e-05,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=06&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\u0006",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "\u0007",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=07&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 3.0040740966796875e-05,
+                      "name" : "\b",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=08&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "\u000e",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=0e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "\u000f",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=0f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.9087066650390625e-05,
+                      "name" : "\u0010",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=10&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.170967102050781e-05,
+                      "name" : "\u0011",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=11&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.7894973754882812e-05,
+                      "name" : "\u0012",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=12&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000027s",
+                      "durationInSeconds" : 2.7179718017578125e-05,
+                      "name" : "\u0013",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=13&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "\u0014",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=14&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "\u0015",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=15&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.5987625122070312e-05,
+                      "name" : "\u0016",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=16&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.7894973754882812e-05,
+                      "name" : "\u0017",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=17&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "\u0018",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=18&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.5987625122070312e-05,
+                      "name" : "\u0019",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=19&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000025s",
+                      "durationInSeconds" : 2.5033950805664062e-05,
+                      "name" : "\u001a",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=1a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 3.0040740966796875e-05,
+                      "name" : "\u001b",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=1b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.012s",
+                      "durationInSeconds" : 0.011559009552001953,
+                      "name" : "\u001c",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=1c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000074s",
+                      "durationInSeconds" : 7.414817810058594e-05,
+                      "name" : "\u001d",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=1d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000039s",
+                      "durationInSeconds" : 3.886222839355469e-05,
+                      "name" : "\u001e",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=1e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000038s",
+                      "durationInSeconds" : 3.814697265625e-05,
+                      "name" : "\u001f",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=1f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.5987625122070312e-05,
+                      "name" : "",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=7f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.9087066650390625e-05,
+                      "name" : "\t",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=09&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000035s",
+                      "durationInSeconds" : 3.4809112548828125e-05,
+                      "name" : "\u000b",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=0b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000038s",
+                      "durationInSeconds" : 3.790855407714844e-05,
+                      "name" : "\f",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=0c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 2.9802322387695312e-05,
+                      "name" : "\r",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=0d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.218650817871094e-05,
+                      "name" : " ",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=0a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000037s",
+                      "durationInSeconds" : 3.695487976074219e-05,
+                      "name" : " ",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=20&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000033s",
+                      "durationInSeconds" : 3.2901763916015625e-05,
+                      "name" : "_",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=5f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000044s",
+                      "durationInSeconds" : 4.38690185546875e-05,
+                      "name" : "-",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=2d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.9325485229492188e-05,
+                      "name" : ",",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=2c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000035s",
+                      "durationInSeconds" : 3.504753112792969e-05,
+                      "name" : ";",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=3b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000035s",
+                      "durationInSeconds" : 3.504753112792969e-05,
+                      "name" : ":",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=3a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.011s",
+                      "durationInSeconds" : 0.010786056518554688,
+                      "name" : "!",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=21&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000034s",
+                      "durationInSeconds" : 3.409385681152344e-05,
+                      "name" : "?",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=3f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000034s",
+                      "durationInSeconds" : 3.3855438232421875e-05,
+                      "name" : ".",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=2e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000038s",
+                      "durationInSeconds" : 3.790855407714844e-05,
+                      "name" : "'",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=27&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000061s",
+                      "durationInSeconds" : 6.079673767089844e-05,
+                      "name" : "\"",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=22&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000036s",
+                      "durationInSeconds" : 3.62396240234375e-05,
+                      "name" : "(",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=28&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000038s",
+                      "durationInSeconds" : 3.790855407714844e-05,
+                      "name" : ")",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=29&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000037s",
+                      "durationInSeconds" : 3.719329833984375e-05,
+                      "name" : "[",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=5b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.9087066650390625e-05,
+                      "name" : "]",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=5d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.0994415283203125e-05,
+                      "name" : "{",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=7b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "}",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=7d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000037s",
+                      "durationInSeconds" : 3.695487976074219e-05,
+                      "name" : "@",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=40&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000039s",
+                      "durationInSeconds" : 3.886222839355469e-05,
+                      "name" : "*",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=2a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000036s",
+                      "durationInSeconds" : 3.600120544433594e-05,
+                      "name" : "/",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=2f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000034s",
+                      "durationInSeconds" : 3.3855438232421875e-05,
+                      "name" : "\\",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=5c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000036s",
+                      "durationInSeconds" : 3.600120544433594e-05,
+                      "name" : "&",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=26&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000046s",
+                      "durationInSeconds" : 4.601478576660156e-05,
+                      "name" : "#",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=23&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000043s",
+                      "durationInSeconds" : 4.291534423828125e-05,
+                      "name" : "%",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=25&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000041s",
+                      "durationInSeconds" : 4.100799560546875e-05,
+                      "name" : "`",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=60&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.0994415283203125e-05,
+                      "name" : "^",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=5e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 2.9802322387695312e-05,
+                      "name" : "+",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=2b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "<",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=3c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 3.0040740966796875e-05,
+                      "name" : "=",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=3d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.218650817871094e-05,
+                      "name" : ">",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=3e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.218650817871094e-05,
+                      "name" : "|",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=7c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000027s",
+                      "durationInSeconds" : 2.6941299438476562e-05,
+                      "name" : "~",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=7e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "$",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=24&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00005s",
+                      "durationInSeconds" : 5.0067901611328125e-05,
+                      "name" : "0",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=30&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000036s",
+                      "durationInSeconds" : 3.600120544433594e-05,
+                      "name" : "1",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=31&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000038s",
+                      "durationInSeconds" : 3.814697265625e-05,
+                      "name" : "2",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=32&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.123283386230469e-05,
+                      "name" : "3",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=33&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000039s",
+                      "durationInSeconds" : 3.8623809814453125e-05,
+                      "name" : "4",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=34&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.075599670410156e-05,
+                      "name" : "5",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=35&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.0994415283203125e-05,
+                      "name" : "6",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=36&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "7",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=37&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000033s",
+                      "durationInSeconds" : 3.314018249511719e-05,
+                      "name" : "8",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=38&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00004s",
+                      "durationInSeconds" : 3.981590270996094e-05,
+                      "name" : "9",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=39&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.123283386230469e-05,
+                      "name" : "a",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=61&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.123283386230469e-05,
+                      "name" : "A",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=41&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "b",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=62&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "B",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=42&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000024s",
+                      "durationInSeconds" : 2.384185791015625e-05,
+                      "name" : "c",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=63&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "C",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=43&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000025s",
+                      "durationInSeconds" : 2.5033950805664062e-05,
+                      "name" : "d",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=64&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "D",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=44&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000024s",
+                      "durationInSeconds" : 2.384185791015625e-05,
+                      "name" : "e",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=65&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.123283386230469e-05,
+                      "name" : "E",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=45&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.574920654296875e-05,
+                      "name" : "f",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=66&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000034s",
+                      "durationInSeconds" : 3.3855438232421875e-05,
+                      "name" : "F",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=46&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "g",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=67&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "G",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=47&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "h",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=68&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "H",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=48&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 3.0040740966796875e-05,
+                      "name" : "i",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=69&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "I",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=49&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.5987625122070312e-05,
+                      "name" : "j",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=6a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.218650817871094e-05,
+                      "name" : "J",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=4a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 3.0040740966796875e-05,
+                      "name" : "k",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=6b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.0994415283203125e-05,
+                      "name" : "K",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=4b&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.0994415283203125e-05,
+                      "name" : "l",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=6c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.5987625122070312e-05,
+                      "name" : "L",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=4c&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 3.0040740966796875e-05,
+                      "name" : "m",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=6d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00003s",
+                      "durationInSeconds" : 2.9802322387695312e-05,
+                      "name" : "M",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=4d&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000033s",
+                      "durationInSeconds" : 3.314018249511719e-05,
+                      "name" : "n",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=6e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000037s",
+                      "durationInSeconds" : 3.6716461181640625e-05,
+                      "name" : "N",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=4e&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.765655517578125e-05,
+                      "name" : "o",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=6f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "O",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=4f&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000037s",
+                      "durationInSeconds" : 3.719329833984375e-05,
+                      "name" : "p",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=70&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "P",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=50&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "q",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=71&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000035s",
+                      "durationInSeconds" : 3.504753112792969e-05,
+                      "name" : "Q",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=51&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.0994415283203125e-05,
+                      "name" : "r",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=72&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.075599670410156e-05,
+                      "name" : "R",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=52&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.9087066650390625e-05,
+                      "name" : "s",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=73&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000026s",
+                      "durationInSeconds" : 2.5987625122070312e-05,
+                      "name" : "S",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=53&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000034s",
+                      "durationInSeconds" : 3.409385681152344e-05,
+                      "name" : "t",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=74&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.218650817871094e-05,
+                      "name" : "T",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=54&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.218650817871094e-05,
+                      "name" : "u",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=75&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000028s",
+                      "durationInSeconds" : 2.8133392333984375e-05,
+                      "name" : "U",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=55&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000032s",
+                      "durationInSeconds" : 3.1948089599609375e-05,
+                      "name" : "v",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=76&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000027s",
+                      "durationInSeconds" : 2.6941299438476562e-05,
+                      "name" : "V",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=56&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "w",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=77&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000031s",
+                      "durationInSeconds" : 3.123283386230469e-05,
+                      "name" : "W",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=57&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "x",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=78&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000029s",
+                      "durationInSeconds" : 2.8848648071289062e-05,
+                      "name" : "X",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=58&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000027s",
+                      "durationInSeconds" : 2.7179718017578125e-05,
+                      "name" : "y",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=79&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000025s",
+                      "durationInSeconds" : 2.5033950805664062e-05,
+                      "name" : "Y",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=59&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000027s",
+                      "durationInSeconds" : 2.7179718017578125e-05,
+                      "name" : "z",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=7a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.000034s",
+                      "durationInSeconds" : 3.3855438232421875e-05,
+                      "name" : "Z",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)?args=5a&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "duration" : "0.00037s",
+                  "durationInSeconds" : 0.0003706349266899957,
+                  "name" : "testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testName🏷️And📋ParamsUsingSome😱Unusual🤪Characters(asciiCharacter:)",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testName%F0%9F%8F%B7%EF%B8%8FAnd%F0%9F%93%8BParamsUsingSome%F0%9F%98%B1Unusual%F0%9F%A4%AACharacters(asciiCharacter:)",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "duration" : "1s",
+                  "durationInSeconds" : 1.0637459754943848,
+                  "name" : "Async operation test",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testAsyncOperation()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testAsyncOperation()",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed",
+                  "tags" : [
+                    "async"
+                  ]
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "Test skipped: Feature not yet implemented",
+                      "nodeType" : "Skip Message"
+                    }
+                  ],
+                  "name" : "Skipped test with condition",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testSkippedFeature()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testSkippedFeature()",
+                  "nodeType" : "Test Case",
+                  "result" : "Skipped"
+                },
+                {
+                  "children" : [
+                    {
+                      "duration" : "0.0012s",
+                      "durationInSeconds" : 0.0011911392211914062,
+                      "name" : "(min: 0, max: 10)",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testNumberRanges(range:)?args=286d696e3a20302c206d61783a20313029&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.0012s",
+                      "durationInSeconds" : 0.0011982917785644531,
+                      "name" : "(min: 10, max: 20)",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testNumberRanges(range:)?args=286d696e3a2031302c206d61783a20323029&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.0012s",
+                      "durationInSeconds" : 0.0012197494506835938,
+                      "name" : "(min: 20, max: 30)",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testNumberRanges(range:)?args=286d696e3a2032302c206d61783a20333029&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "duration" : "0.0012s",
+                  "durationInSeconds" : 0.0012030601501464844,
+                  "name" : "Test number ranges",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testNumberRanges(range:)",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testNumberRanges(range:)",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.00046s",
+                  "durationInSeconds" : 0.0004611015319824219,
+                  "name" : "Simple string validation",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testBasicString()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testBasicString()",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed",
+                  "tags" : [
+                    "string",
+                    "validation",
+                    "basic"
+                  ]
+                },
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "name" : "Caught error: TestError(message: \"Experimental features not enabled\")",
+                          "nodeType" : "Failure Message",
+                          "sourceLocation" : {
+                            "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                            "lineNumber" : 122
+                          }
+                        }
+                      ],
+                      "duration" : "0.01s",
+                      "durationInSeconds" : 0.010403871536254883,
+                      "name" : "First Run",
+                      "nodeIdentifier" : "1",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testConditionalSkip()?i=1",
+                      "nodeType" : "Repetition",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "name" : "Caught error: TestError(message: \"Experimental features not enabled\")",
+                          "nodeType" : "Failure Message",
+                          "sourceLocation" : {
+                            "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                            "lineNumber" : 122
+                          }
+                        }
+                      ],
+                      "duration" : "0.0002s",
+                      "durationInSeconds" : 0.0002009868621826172,
+                      "name" : "Retry 1",
+                      "nodeIdentifier" : "2",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testConditionalSkip()?i=2",
+                      "nodeType" : "Repetition",
+                      "result" : "Failed"
+                    }
+                  ],
+                  "details" : "Failed after 2 retries",
+                  "duration" : "0.0053s",
+                  "durationInSeconds" : 0.00530242919921875,
+                  "name" : "Conditionally skipped test",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testConditionalSkip()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testConditionalSkip()",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: input.count < 8\ninput.count → 15",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 50
+                              }
+                            }
+                          ],
+                          "duration" : "0.0099s",
+                          "durationInSeconds" : 0.009883880615234375,
+                          "name" : "First Run",
+                          "nodeIdentifier" : "1",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleStrings(_:)?args=0622d8bec50276f5ecacf9ebcbdb581831c71d81acac6ef10a39efa4789ff1eb&i=1",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        },
+                        {
+                          "children" : [
+                            {
+                              "name" : "Expectation failed: input.count < 8\ninput.count → 15",
+                              "nodeType" : "Failure Message",
+                              "sourceLocation" : {
+                                "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleTests/FastlaneTrainerExampleTests.swift",
+                                "lineNumber" : 50
+                              }
+                            }
+                          ],
+                          "duration" : "0.00034s",
+                          "durationInSeconds" : 0.0003390312194824219,
+                          "name" : "Retry 1",
+                          "nodeIdentifier" : "2",
+                          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleStrings(_:)?args=0622d8bec50276f5ecacf9ebcbdb581831c71d81acac6ef10a39efa4789ff1eb&i=2",
+                          "nodeType" : "Repetition",
+                          "result" : "Failed"
+                        }
+                      ],
+                      "details" : "Failed after 2 retries",
+                      "name" : "\"FastlaneTrainer\"",
+                      "nodeType" : "Arguments",
+                      "result" : "Failed"
+                    },
+                    {
+                      "duration" : "0.00093s",
+                      "durationInSeconds" : 0.0009329319000244141,
+                      "name" : "\"Hello\"",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleStrings(_:)?args=c25bf945aaff8fe16826d3c1ef117044d6cc1af8e0e9f0b4162308460a8207a7&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    },
+                    {
+                      "duration" : "0.00093s",
+                      "durationInSeconds" : 0.0009319782257080078,
+                      "name" : "\"World\"",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleStrings(_:)?args=c102685369c5e29182d7457bd5af52486928280f000dfe641db598b82c5753e0&i=1",
+                      "nodeType" : "Arguments",
+                      "result" : "Passed"
+                    }
+                  ],
+                  "duration" : "0.003s",
+                  "durationInSeconds" : 0.0030219554901123047,
+                  "name" : "Validate multiple strings",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testMultipleStrings(_:)",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testMultipleStrings(_:)",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "duration" : "0.0008s",
+                  "durationInSeconds" : 0.0007967948913574219,
+                  "name" : "Simple number validation",
+                  "nodeIdentifier" : "FastlaneTrainerTests/testBasicNumber()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests/testBasicNumber()",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed",
+                  "tags" : [
+                    "basic",
+                    "validation",
+                    "number"
+                  ]
+                }
+              ],
+              "name" : "FastlaneTrainer Tests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests/FastlaneTrainerTests",
+              "nodeType" : "Test Suite",
+              "result" : "Failed"
+            }
+          ],
+          "name" : "FastlaneTrainerExampleTests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleTests",
+          "nodeType" : "Unit test bundle",
+          "result" : "Failed"
+        },
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "duration" : "0.00073s",
+                  "durationInSeconds" : 0.0007289648056030273,
+                  "name" : "testA_FirstTest()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testA_FirstTest()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testA_FirstTest",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.1s",
+                  "durationInSeconds" : 0.10216593742370605,
+                  "name" : "testAsyncOperation()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testAsyncOperation()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testAsyncOperation",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.1s",
+                  "durationInSeconds" : 0.10355794429779053,
+                  "name" : "testAsyncOperationWithExpectation()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testAsyncOperationWithExpectation()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testAsyncOperationWithExpectation",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.0005s",
+                  "durationInSeconds" : 0.0004979372024536133,
+                  "name" : "testB_SecondTest()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testB_SecondTest()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testB_SecondTest",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "children" : [
+                    {
+                      "children" : [
+                        {
+                          "name" : "XCTAssertFalse failed - False should be false",
+                          "nodeType" : "Failure Message",
+                          "sourceLocation" : {
+                            "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift",
+                            "lineNumber" : 53
+                          }
+                        }
+                      ],
+                      "duration" : "0.033s",
+                      "durationInSeconds" : 0.03338205814361572,
+                      "name" : "First Run",
+                      "nodeIdentifier" : "1",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testBasicAssertions?i=1",
+                      "nodeType" : "Repetition",
+                      "result" : "Failed"
+                    },
+                    {
+                      "children" : [
+                        {
+                          "name" : "XCTAssertFalse failed - False should be false",
+                          "nodeType" : "Failure Message",
+                          "sourceLocation" : {
+                            "filePath" : "/Users/runner/work/fastlane/fastlane/trainer/spec/fixtures/Xcode16-Mixed-XCTest-SwiftTesting-Project/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests.swift",
+                            "lineNumber" : 53
+                          }
+                        }
+                      ],
+                      "duration" : "0.00095s",
+                      "durationInSeconds" : 0.0009520053863525391,
+                      "name" : "Retry 1",
+                      "nodeIdentifier" : "2",
+                      "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testBasicAssertions?i=2",
+                      "nodeType" : "Repetition",
+                      "result" : "Failed"
+                    }
+                  ],
+                  "details" : "Failed after 2 retries",
+                  "duration" : "0.017s",
+                  "durationInSeconds" : 0.01716703176498413,
+                  "name" : "testBasicAssertions()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testBasicAssertions()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testBasicAssertions",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "Test skipped - Skipping slow tests",
+                      "nodeType" : "Skip Message"
+                    }
+                  ],
+                  "duration" : "0.0041s",
+                  "durationInSeconds" : 0.004066944122314453,
+                  "name" : "testConditionalExecution()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testConditionalExecution()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testConditionalExecution",
+                  "nodeType" : "Test Case",
+                  "result" : "Skipped"
+                },
+                {
+                  "duration" : "0.21s",
+                  "durationInSeconds" : 0.20631706714630127,
+                  "name" : "testMultipleExpectations()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testMultipleExpectations()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testMultipleExpectations",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.26s",
+                  "durationInSeconds" : 0.2567288875579834,
+                  "name" : "testPerformance()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testPerformance()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testPerformance",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.011s",
+                  "durationInSeconds" : 0.010857939720153809,
+                  "name" : "testPerformanceWithMetrics()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testPerformanceWithMetrics()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testPerformanceWithMetrics",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.00039s",
+                  "durationInSeconds" : 0.00038993358612060547,
+                  "name" : "testPlatformSpecific()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testPlatformSpecific()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testPlatformSpecific",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "0.00098s",
+                  "durationInSeconds" : 0.0009829998016357422,
+                  "name" : "testThrowingOperation()",
+                  "nodeIdentifier" : "FastlaneTrainerExampleXCTests/testThrowingOperation()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests/testThrowingOperation",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "FastlaneTrainerExampleXCTests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests/FastlaneTrainerExampleXCTests",
+              "nodeType" : "Test Suite",
+              "result" : "Failed"
+            }
+          ],
+          "name" : "FastlaneTrainerExampleXCTests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/FastlaneTrainerExample/FastlaneTrainerExampleXCTests",
+          "nodeType" : "Unit test bundle",
+          "result" : "Failed"
+        }
+      ],
+      "name" : "TestPlan",
+      "nodeType" : "Test Plan",
+      "result" : "Failed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "MyTestPlanConfig"
+    }
+  ]
+}

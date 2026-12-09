@@ -162,24 +162,31 @@ module Match
         # No existing working directory, creating a new one now
         self.working_directory = Dir.mktmpdir
 
-        bucket.files.each do |current_file|
-          file_path = current_file.name # e.g. "N8X438SEU2/certs/distribution/XD9G7QCACF.cer"
-          download_path = Storage.download_path(self.working_directory, file_path)
-
+        worker = FastlaneCore::QueueWorker.new do |(current_file, download_path)|
           FileUtils.mkdir_p(File.expand_path("..", download_path))
-          UI.verbose("Downloading file from Google Cloud Storage '#{file_path}' on bucket #{self.bucket_name}")
+          UI.verbose("Downloading file from Google Cloud Storage '#{current_file.name}' on bucket #{self.bucket_name}")
           current_file.download(download_path)
         end
+        # Every path is checked before the first download starts
+        worker.batch_enqueue(bucket.files.all.map do |current_file|
+          file_path = current_file.name # e.g. "N8X438SEU2/certs/distribution/XD9G7QCACF.cer"
+          [current_file, Storage.download_path(self.working_directory, file_path)]
+        end)
+        worker.start
         UI.verbose("Successfully downloaded files from GCS to #{self.working_directory}")
       end
 
       def delete_files(files_to_delete: [], custom_message: nil)
-        files_to_delete.each do |current_file|
+        # Looked up before the threads start: the bucket and its API client are created on first use
+        gcs_bucket = bucket
+        worker = FastlaneCore::QueueWorker.new do |current_file|
           target_path = current_file.gsub(self.working_directory + "/", "")
-          file = bucket.file(target_path)
+          file = gcs_bucket.file(target_path)
           UI.message("Deleting '#{target_path}' from Google Cloud Storage bucket '#{self.bucket_name}'...")
           file.delete
         end
+        worker.batch_enqueue(files_to_delete)
+        worker.start
       end
 
       def human_readable_description
@@ -191,7 +198,9 @@ module Match
         # Those doesn't mean they're new, it might just be they're changed
         # Either way, we'll upload them using the same technique
 
-        files_to_upload.each do |current_file|
+        # Looked up before the threads start: the bucket and its API client are created on first use
+        gcs_bucket = bucket
+        worker = FastlaneCore::QueueWorker.new do |current_file|
           # Go from
           #   "/var/folders/px/bz2kts9n69g8crgv4jpjh6b40000gn/T/d20181026-96528-1av4gge/profiles/development/Development_me.mobileprovision"
           # to
@@ -201,8 +210,10 @@ module Match
           # We also have to remove the trailing `/` as Google Cloud doesn't handle it nicely
           target_path = current_file.gsub(self.working_directory + "/", "")
           UI.verbose("Uploading '#{target_path}' to Google Cloud Storage...")
-          bucket.create_file(current_file, target_path)
+          gcs_bucket.create_file(current_file, target_path)
         end
+        worker.batch_enqueue(files_to_upload)
+        worker.start
       end
 
       def skip_docs
