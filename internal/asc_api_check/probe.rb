@@ -17,10 +17,14 @@ describe 'App Store Connect API requests' do
     return { 'USA' => true } if n == 'territories'
     return [{ locale: 'en-US', title: PLACEHOLDER }] if n == 'localized_titles'
     return [{ email: 'a@example.com', firstName: PLACEHOLDER, lastName: PLACEHOLDER }] if n == 'beta_testers'
-    return {} if %w(attributes filter category_id_map).include?(n)
+    return {} if %w(attributes filter).include?(n)
+    # patch_app_info_categories only sends the categories whose key is in the map
+    return %i(primary_category_id primary_subcategory_one_id primary_subcategory_two_id secondary_category_id secondary_subcategory_one_id secondary_subcategory_two_id).to_h { |k| [k, PLACEHOLDER] } if n == 'category_id_map'
+    # patch_user and post_user_invitation drop the visible apps when all apps are visible
+    return false if n == 'all_apps_visible'
     return ["#{PLACEHOLDER}1"] if n.end_with?('_ids') || n == 'ids'
     return [] if %w(settings roles certificates devices emails).include?(n)
-    return true if %w(enabled all_apps_visible provisioning_allowed).include?(n) || n.start_with?('is_')
+    return true if %w(enabled provisioning_allowed).include?(n) || n.start_with?('is_')
     PLACEHOLDER
   end
 
@@ -49,6 +53,8 @@ describe 'App Store Connect API requests' do
       current = nil
       recorded = 0
       WebMock.after_request do |req, _res|
+        # A later attempt that left an id out sends nil in the URL (/v1/apps/): not a request spaceship makes
+        next if current['attempt'] > 0 && (req.uri.path.end_with?('/') || req.uri.path.include?('//'))
         recorded += 1 if req.uri.host == ASC_HOST
         out.puts(JSON.generate(current.merge('verb' => req.method.to_s.upcase, 'uri' => req.uri.to_s, 'body' => req.body)))
       end
@@ -61,12 +67,15 @@ describe 'App Store Connect API requests' do
           current = { 'method' => m.to_s, 'location' => "#{file.sub(%r{\A.*?(?=spaceship/lib/)}, '')}:#{line}" }
           positional = names_of(method.parameters, :req).map { |n| value_for(n) }
           before = recorded
-          attempts_for(m, method.parameters).uniq.each do |names|
+          # Reads run every attempt, so a method that picks its URL from the ids it gets has each URL checked
+          read = m.to_s.start_with?('get_', 'fetch_')
+          attempts_for(m, method.parameters).uniq.each_with_index do |names, i|
+            current['attempt'] = i
             client.public_send(m, *positional, **names.to_h { |n| [n, value_for(n)] })
-            break
+            break unless read
           rescue StandardError
             # an error after the request (the stub's empty answer) still counts as sent
-            break if recorded > before
+            break if !read && recorded > before
           end
           not_called << "#{current['location']} #{m}" if recorded == before
         end

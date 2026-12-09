@@ -63,6 +63,8 @@
   reason: betaFeedbackScreenshotSubmissions, betaFeedbackCrashSubmissions
 - finding: unknown_path GET /v1/sandboxTesters
   reason: v2/sandboxTesters
+- finding: unknown_path GET /v1/appPricePoints
+  reason: get_app_price_points without app_id; apps/{id}/appPricePoints
 
 # No tool caller, no documented replacement (#30801)
 - finding: unknown_path POST /v1/sandboxTesters

@@ -164,15 +164,28 @@ module AscApiCheck
       gone.sort.each { |f| report << "- `#{f}`" }
       report << ''
     end
-    not_called = "#{requests_path}.not_called"
-    if File.exist?(not_called) && !File.read(not_called).strip.empty?
+    not_called = not_called_in(requests_path)
+    # By file and method, without the line: a change that only moves a method is not a new miss
+    base_not_called = base_requests ? not_called_in(base_requests).map { |l| l.sub(/:\d+ /, ' ') } : nil
+    new_not_called = base_requests ? not_called.reject { |l| base_not_called.include?(l.sub(/:\d+ /, ' ')) } : []
+    unless new_not_called.empty?
+      report << '## Not checked, new in this change: the probe could not call these methods' << ''
+      new_not_called.each { |l| report << "- #{l}" }
+      report << '' << 'Give the probe an argument shape it can call them with (`value_for` in probe.rb).' << ''
+    end
+    unless (not_called - new_not_called).empty?
       report << '## Not checked: the probe could not call these methods' << ''
-      File.readlines(not_called, chomp: true).each { |l| report << "- #{l}" }
+      (not_called - new_not_called).each { |l| report << "- #{l}" }
       report << ''
     end
     File.write(report_path, report.join("\n"))
     puts(report)
-    new_findings.empty? && !obsolete_fails
+    new_findings.empty? && !obsolete_fails && new_not_called.empty?
+  end
+
+  def self.not_called_in(requests_path)
+    path = "#{requests_path}.not_called"
+    File.exist?(path) ? File.readlines(path, chomp: true).reject(&:empty?) : []
   end
 end
 

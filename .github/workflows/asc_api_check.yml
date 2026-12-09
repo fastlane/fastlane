@@ -47,14 +47,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          report="$RUNNER_TEMP/asc_api_check/report.md"
+          if [ ! -s "$report" ]; then
+            echo "No report. The download or the probe broke. The failed run is enough; not opening an issue."
+            exit 0
+          fi
           title="[spaceship] App Store Connect API check found new requests outside Apple's spec"
           body="$RUNNER_TEMP/issue.md"
-          report="$RUNNER_TEMP/asc_api_check/report.md"
-          if [ -s "$report" ]; then
-            cat "$report" > "$body"
-          else
-            echo "The check failed before writing a report." > "$body"
-          fi
+          cat "$report" > "$body"
           printf '\nRun: %s\n' "$RUN_URL" >> "$body"
           number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number,title \
             --jq "map(select(.title == \"$title\")) | first | .number // empty")
