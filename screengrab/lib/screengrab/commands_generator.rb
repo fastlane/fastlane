@@ -46,7 +46,7 @@ module Screengrab
           Screengrab.android_environment = Screengrab::AndroidEnvironment.new(Screengrab.config[:android_home],
                                                                               Screengrab.config[:build_tools_version])
 
-          Screengrab::DependencyChecker.check(Screengrab.android_environment)
+          Screengrab::DependencyChecker.check(Screengrab.android_environment) unless Screengrab.config[:report_only]
           Screengrab::Runner.new.run
         end
       end

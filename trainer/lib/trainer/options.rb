@@ -50,6 +50,11 @@ module Trainer
                                      description: "Produces class name and test name identical to xcpretty naming in junit file",
                                      is_string: false,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :force_legacy_xcresulttool,
+                                     env_name: "TRAINER_FORCE_LEGACY_XCRESULTTOOL",
+                                     description: "Force the use of the '--legacy' flag for xcresulttool instead of using the new commands",
+                                     type: Boolean,
+                                     default_value: false),
         FastlaneCore::ConfigItem.new(key: :silent,
                                      env_name: "TRAINER_SILENT",
                                      description: "Silences all output",
@@ -59,6 +64,11 @@ module Trainer
                                      env_name: "TRAINER_OUTPUT_REMOVE_RETRY_ATTEMPTS",
                                      description: "Doesn't include retry attempts in the output",
                                      is_string: false,
+                                     default_value: false),
+        FastlaneCore::ConfigItem.new(key: :flatten_nested_testsuites,
+                                     env_name: "TRAINER_FLATTEN_NESTED_TESTSUITES",
+                                     description: "Write each test target as one <testsuite> instead of nesting a <testsuite> per test suite; the nesting stays in each test case's classname, as the path of Swift type names (e.g. UserTests.RegistrationTests.EmailTests). No effect with force_legacy_xcresulttool, whose report is already flat",
+                                     type: Boolean,
                                      default_value: false)
       ]
     end

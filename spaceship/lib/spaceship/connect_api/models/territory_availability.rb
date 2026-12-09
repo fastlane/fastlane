@@ -4,6 +4,7 @@ module Spaceship
     class TerritoryAvailability
       include Spaceship::ConnectAPI::Model
 
+      attr_accessor :territory
       attr_accessor :available
       attr_accessor :content_statuses
       attr_accessor :pre_order_enabled

@@ -28,7 +28,9 @@ module Match
 
     def run(params, type: nil)
       self.params = params
-      self.type = type
+      # The match_nuke action passes a symbol, the CLI a string
+      self.type = type.to_s
+      self.safe_remove_certs = params[:safe_remove_certs] || false
 
       update_optional_values_depending_on_storage_type(params)
 
@@ -42,7 +44,8 @@ module Match
         git_url: params[:git_url],
         s3_bucket: params[:s3_bucket],
         s3_skip_encryption: params[:s3_skip_encryption],
-        working_directory: storage.working_directory
+        working_directory: storage.working_directory,
+        force_legacy_encryption: params[:force_legacy_encryption]
       })
       self.encryption.decrypt_files if self.encryption
 
@@ -51,8 +54,6 @@ module Match
       FastlaneCore::PrintTable.print_values(config: params,
                                          hide_keys: [:app_identifier],
                                              title: "Summary for match nuke #{Fastlane::VERSION}")
-
-      self.safe_remove_certs = params[:safe_remove_certs] || false
 
       prepare_list
       filter_by_cert
@@ -65,10 +66,18 @@ module Match
       if (self.certs + self.profiles + self.files).count > 0
         unless params[:skip_confirmation]
           UI.error("---")
+          UI.error("Warning: This is a destructive action")
+          if self.safe_remove_certs
+            UI.error("The provisioning profiles listed above will be deleted from the Apple Developer Portal and from match storage;")
+            UI.error("the certificates will be removed from match storage without being revoked.")
+          else
+            UI.error("The certificates listed above will be revoked and the provisioning profiles deleted on the Apple Developer Portal,")
+            UI.error("and both will be deleted from match storage.")
+          end
           remove_or_revoke_message = self.safe_remove_certs ? "remove" : "revoke"
           UI.error("Are you sure you want to completely delete and #{remove_or_revoke_message} all the")
           UI.error("certificates and delete provisioning profiles listed above? (y/n)")
-          UI.error("Warning: By nuking distribution, both App Store and Ad Hoc profiles will be deleted") if type == "distribution"
+          UI.error("Warning: By nuking distribution, both App Store and Ad Hoc profiles will be deleted") if self.type == "distribution"
           UI.error("Warning: The :app_identifier value will be ignored - this will delete all profiles for all your apps!") if had_app_identifier
           UI.error("---")
           print_safe_remove_certs_hint
@@ -113,7 +122,7 @@ module Match
         end
         UI.error("---")
         print_safe_remove_certs_hint
-        UI.user_error!("Enterprise account nuke cancelled") unless UI.confirm("Do you really want to nuke your Enterprise account?")
+        UI.user_error!("Enterprise account nuke cancelled") unless params[:skip_confirmation] || UI.confirm("Do you really want to nuke your Enterprise account?")
       end
     end
 
@@ -127,6 +136,7 @@ module Match
       prov_types = [:development] if cert_type == :development
       prov_types = [:appstore, :adhoc, :developer_id] if cert_type == :distribution
       prov_types = [:enterprise] if cert_type == :enterprise
+      prov_types = [:developer_id] if cert_type == :developer_id_application
 
       # Get all iOS and macOS profile
       self.profiles = []
@@ -146,7 +156,7 @@ module Match
         certificate_type(ct).flat_map do |cert|
           Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: cert })
         end
-      end.flatten
+      end.flatten.uniq(&:id) # the G2 query also returns DEVELOPER_ID_APPLICATION certificates
 
       # Finds all the .cer and .p12 files in the file storage
       certs = []
@@ -167,6 +177,12 @@ module Match
     end
 
     def filter_by_cert
+      certificate_id = self.params[:certificate_id].to_s.strip
+      unless certificate_id.empty?
+        filter_by_certificate_ids([certificate_id], missing_error_message: "No certificate found for certificate_id '#{certificate_id}'")
+        return
+      end
+
       # Force will continue to revoke and delete all certificates and profiles
       return if self.params[:force] || !UI.interactive?
       return if self.certs.count < 2
@@ -185,7 +201,7 @@ module Match
       puts("")
 
       UI.important("By default, all listed certificates and profiles will be nuked")
-      if UI.confirm("Do you want to only nuke specific certificates and their associated profiles?")
+      if !params[:skip_confirmation] && UI.confirm("Do you want to only nuke specific certificates and their associated profiles?")
         input_indexes = UI.input("Enter the \"Option\" number(s) from the table above? (comma-separated)").split(',')
 
         # Get certificates from option indexes
@@ -197,44 +213,7 @@ module Match
           UI.user_error!("No certificates were selected based on option number(s) entered")
         end
 
-        # Do profile selection logic
-        cert_ids = self.certs.map(&:id)
-        self.profiles = self.profiles.select do |profile|
-          profile_cert_ids = profile.certificates.map(&:id)
-          (cert_ids & profile_cert_ids).any?
-        end
-
-        # Do file selection logic
-        self.files = self.files.select do |f|
-          found = false
-
-          ext = File.extname(f)
-          filename = File.basename(f, ".*")
-
-          # Attempt to find cert based on filename
-          if ext == ".cer" || ext == ".p12"
-            found ||= self.certs.any? do |cert|
-              filename == cert.id.to_s
-            end
-          end
-
-          # Attempt to find profile matched on UUIDs in profile
-          if ext == ".mobileprovision" || ext == ".provisionprofile"
-            storage_uuid = FastlaneCore::ProvisioningProfile.uuid(f)
-
-            found ||= self.profiles.any? do |profile|
-              tmp_file = Tempfile.new
-              tmp_file.write(Base64.decode64(profile.profile_content))
-              tmp_file.close
-
-              # Compare profile uuid in storage to profile uuid on developer portal
-              portal_uuid = FastlaneCore::ProvisioningProfile.uuid(tmp_file.path)
-              storage_uuid == portal_uuid
-            end
-          end
-
-          found
-        end
+        filter_profiles_and_files_by_selected_certificates
       end
     end
 
@@ -357,12 +336,69 @@ module Match
       end
     end
 
+    def filter_by_certificate_ids(certificate_ids, missing_error_message: nil)
+      certificate_ids = certificate_ids.map { |id| id.to_s.strip }.reject(&:empty?)
+      self.certs = self.certs.select do |cert|
+        certificate_ids.include?(cert.id.to_s)
+      end
+
+      UI.user_error!(missing_error_message || "No certificates were selected") if self.certs.empty?
+
+      filter_profiles_and_files_by_selected_certificates
+    end
+
+    def filter_profiles_and_files_by_selected_certificates
+      # Do profile selection logic
+      cert_ids = self.certs.map { |cert| cert.id.to_s }
+      self.profiles = self.profiles.select do |profile|
+        profile_cert_ids = profile.certificates.map { |cert| cert.id.to_s }
+        cert_ids.intersect?(profile_cert_ids)
+      end
+
+      profile_uuids = self.profiles.map do |profile|
+        Tempfile.create("profile") do |tmp_file|
+          tmp_file.binmode
+          tmp_file.write(Base64.decode64(profile.profile_content))
+          tmp_file.flush
+
+          FastlaneCore::ProvisioningProfile.uuid(tmp_file.path)
+        end
+      end
+
+      # Do file selection logic
+      self.files = self.files.select do |f|
+        found = false
+
+        ext = File.extname(f)
+        filename = File.basename(f, ".*")
+
+        # Attempt to find cert based on filename
+        if ext == ".cer" || ext == ".p12"
+          found ||= cert_ids.include?(filename)
+        end
+
+        # Attempt to find profile matched on UUIDs in profile
+        if ext == ".mobileprovision" || ext == ".provisionprofile"
+          storage_uuid = FastlaneCore::ProvisioningProfile.uuid(f)
+          found ||= profile_uuids.include?(storage_uuid)
+        end
+
+        found
+      end
+    end
+
     # The kind of certificate we're interested in
     def certificate_type(type)
       case type.to_sym
       when :mac_installer_distribution
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_INSTALLER_DISTRIBUTION
+        ]
+      when :developer_id_installer
+        # Same limit as cert, which can't create these with an API key
+        UI.user_error!("As of 2021-11-09, the App Store Connect API does not allow accessing DEVELOPER_ID_INSTALLER with the API Key. Log in with your Apple ID to nuke developer_id_installer certificates.") unless Spaceship::ConnectAPI.token.nil?
+        return [
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER
         ]
       when :distribution
         return [
@@ -379,6 +415,12 @@ module Match
       when :enterprise
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
+        ]
+      when :developer_id_application
+        # cert creates G2 certificates, which the API can't filter on, so ask for both (#29784)
+        return [
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_APPLICATION,
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_APPLICATION_G2
         ]
       else
         raise "Unknown type '#{type}'"

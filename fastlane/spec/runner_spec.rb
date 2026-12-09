@@ -34,6 +34,53 @@ describe Fastlane do
       end
     end
 
+    describe "an action called with a block" do
+      let(:action) do
+        stub_const("Fastlane::Actions::YielderAction", Class.new(Fastlane::Action) do
+          def self.run(params)
+            yield(Dir.pwd)
+          end
+
+          def self.available_options
+            []
+          end
+        end)
+      end
+      let(:runner) { Fastlane::FastFile.new('./fastlane/spec/fixtures/fastfiles/FastfileGrouped').runner }
+
+      it "runs the block in the caller's directory and returns the action's result" do
+        Dir.mktmpdir do |dir|
+          caller_dir = Dir.pwd
+          seen = nil
+          result = runner.execute_action(:yielder, action, [], custom_dir: dir) do |action_dir|
+            seen = [action_dir, Dir.pwd]
+            :from_block
+          end
+
+          expect(seen).to eq([File.realpath(dir), caller_dir])
+          expect(result).to eq(:from_block)
+        end
+      end
+
+      it "is passed on from a Fastfile" do
+        ff = Fastlane::FastFile.new.parse("lane :test do
+          yielder { |dir| :from_block }
+        end")
+        allow(ff.runner).to receive(:class_reference_from_action_name).and_call_original
+        allow(ff.runner).to receive(:class_reference_from_action_name).with(:yielder).and_return(action)
+
+        expect(ff.runner.execute(:test)).to eq(:from_block)
+      end
+
+      it "is passed on by other_action" do
+        allow(runner).to receive(:class_reference_from_action_name).with(:yielder).and_return(action)
+        seen = nil
+        Fastlane::OtherAction.new(runner).yielder { |dir| seen = dir }
+
+        expect(seen).to eq(Dir.pwd)
+      end
+    end
+
     describe "#execute" do
       before do
         @ff = Fastlane::FastFile.new('./fastlane/spec/fixtures/fastfiles/FastfileLaneKeywordParams')
@@ -70,8 +117,7 @@ describe Fastlane do
 
       context 'when a lane expects its parameters as keywords' do
         def keywords_error_message(error, *kwlist)
-          # Depending on Ruby versions, the keyword names appear with or without a `:` in error messages, hence the `:?` Regexp
-          list = kwlist.map { |kw| ":?#{kw}" }.join(', ')
+          list = kwlist.map { |kw| ":#{kw}" }.join(', ')
           /#{Regexp.escape(error)}: #{list}/
         end
 

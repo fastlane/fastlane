@@ -5,6 +5,7 @@
   * [Applications](#applications)
   * [AppVersions](#appversions)
   * [Select a build for review](#select-a-build-for-review)
+  * [Regulated medical device declaration](#regulated-medical-device-declaration)
   * [Submit app for App Store Review](#submit-app-for-app-store-review)
   * [Release reviewed build](#release-reviewed-build)
   * [Build Trains (TestFlight)](#build-trains-testflight)
@@ -15,6 +16,7 @@
   * [App Analytics](#app-analytics)
   * [Bundle Id](#bundle-id-auth-key)
   * [Bundle Id Capability](#bundle-id-capability-auth-key)
+  * [Webhooks](#webhooks-auth-key)
 - [License](#license)
 
 ## Usage
@@ -67,7 +69,7 @@ end
 app = Spaceship::ConnectAPI::App.create(name: "App Name",
                                         version_string: "1.0", # initial version
                                         sku: "123",
-                                        primary_locale: "English",
+                                        primary_locale: "en-us",
                                         bundle_id: "com.krausefx.app",
                                         platforms: ["IOS"],
                                         company_name: "krause inc")
@@ -217,6 +219,22 @@ version = app.get_edit_app_store_version
 build = Spaceship::ConnectAPI::Build.all(app_id: app.id, platform: platform).first
 version.select_build(build_id: build.id)
 ```
+
+### Regulated medical device declaration
+
+App Store Connect refuses to submit a Health & Fitness or Medical app that is distributed in the EEA, the UK or the US until the app declares whether it is a regulated medical device (`STATE_ERROR.CANNOT_SUBMIT_MISSING_REGULATED_MEDICAL_DEVICE_APP_DECLARATION`). The declaration is not part of the App Store Connect API, so this only works with Apple ID login (not API Key).
+
+```ruby
+app = Spaceship::ConnectAPI::App.find("com.krausefx.app")
+
+# "no", "yes", or nil (Apple does not ask this app, or nobody has answered yet)
+app.fetch_regulated_medical_device_declaration
+
+# Answers "no" (Apple stores the answer lowercase) for the EEA, the UK and the US, like the web UI does.
+# Returns false when there is nothing to answer; never changes an existing answer.
+app.declare_not_regulated_medical_device
+```
+
 ### Submit app for App Store Review
 
 ```ruby
@@ -450,6 +468,30 @@ capabilities.each do |capability|
     capability.delete!
   end
 end
+```
+
+### Webhooks (Auth Key)
+
+```ruby
+app = Spaceship::ConnectAPI::App.find("com.krausefx.app")
+
+# Fetch all webhooks
+webhooks = Spaceship::ConnectAPI::Webhook.all(app_id: app.id)
+
+# Create a new webhook
+new_webhook = Spaceship::ConnectAPI::Webhook.create(
+  app_id:      app.id,
+  event_types: [
+    Spaceship::ConnectAPI::Webhook::EventType::APP_STORE_VERSION_APP_VERSION_STATE_UPDATED,
+  ],
+  name:         'Webhook Name',
+  secret:       'secret1234',
+  url:          'https://webhook.example.com'
+)
+
+# Delete a webhook
+webhooks.first.delete!
+new_webhook.delete!
 ```
 
 ## License

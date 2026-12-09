@@ -28,7 +28,9 @@ module Fastlane
         # Get App
         app = Spaceship::ConnectAPI::App.find(params[:app_identifier])
         unless app
-          UI.user_error!("Could not find app with bundle identifier '#{params[:app_identifier]}' on account #{params[:username]}")
+          # None when logged in with an API key; do not ask for one
+          account = params.fetch(:username, ask: false)
+          UI.user_error!("Could not find app with bundle identifier '#{params[:app_identifier]}'#{" on account #{account}" if account}")
         end
 
         # Process options
@@ -120,7 +122,7 @@ module Fastlane
       end
 
       def self.download_dsym(build: nil, app: nil, wait_for_dsym_processing: nil, wait_timeout: nil, output_directory: nil)
-        start = Time.now
+        start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         dsym_urls = []
 
         loop do
@@ -129,7 +131,7 @@ module Fastlane
 
           break if build_bundles.count == dsym_urls.count
 
-          if !wait_for_dsym_processing || (Time.now - start) > wait_timeout
+          if !wait_for_dsym_processing || (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) > wait_timeout
             # In some cases, AppStoreConnect does not process the dSYMs, thus no error should be thrown.
             UI.message("Could not find any dSYM for #{build.version} (#{build.app_version})")
             break

@@ -9,13 +9,15 @@ module Fastlane
       end.freeze
     end
 
-    def self.git_log_between(pretty_format, from, to, merge_commit_filtering, date_format = nil, ancestry_path)
+    def self.git_log_between(pretty_format, from, to, matching_pattern, merge_commit_filtering, date_format = nil, ancestry_path, app_path)
       command = %w(git log)
       command << "--pretty=#{pretty_format}"
+      command << "--grep=#{matching_pattern}" if matching_pattern
       command << "--date=#{date_format}" if date_format
       command << '--ancestry-path' if ancestry_path
       command << "#{from}...#{to}"
       command << git_log_merge_commit_filtering_option(merge_commit_filtering)
+      command << app_path if app_path
       # "*command" syntax expands "command" array into variable arguments, which
       # will then be individually shell-escaped by Actions.sh.
       Actions.sh(*command.compact, log: false).chomp
@@ -23,13 +25,15 @@ module Fastlane
       nil
     end
 
-    def self.git_log_last_commits(pretty_format, commit_count, merge_commit_filtering, date_format = nil, ancestry_path)
+    def self.git_log_last_commits(pretty_format, commit_count, matching_pattern, merge_commit_filtering, date_format = nil, ancestry_path, app_path)
       command = %w(git log)
       command << "--pretty=#{pretty_format}"
+      command << "--grep=#{matching_pattern}" if matching_pattern
       command << "--date=#{date_format}" if date_format
       command << '--ancestry-path' if ancestry_path
       command << '-n' << commit_count.to_s
       command << git_log_merge_commit_filtering_option(merge_commit_filtering)
+      command << app_path if app_path
       Actions.sh(*command.compact, log: false).chomp
     rescue
       nil
@@ -142,13 +146,28 @@ module Fastlane
 
     # Returns the default git remote branch name
     def self.git_remote_branch_name(remote_name)
-      # Rescues if not a git repo or no remote repo
-      if remote_name
-        Actions.sh("git remote show #{remote_name} | grep 'HEAD branch' | sed 's/.*: //'", log: false).chomp
-      else
-        # Query git for the current remote head
-        Actions.sh("variable=$(git remote) && git remote show $variable | grep 'HEAD branch' | sed 's/.*: //'", log: false).chomp
+      git_output = lambda do |*command|
+        FastlaneCore::CommandExecutor.run(*command, print_command: false, separate_stderr: true, error: proc { nil })
       end
+
+      unless remote_name
+        current_branch = git_output.call("git", "branch", "--show-current").to_s.chomp
+        remote_name = git_output.call("git", "config", "branch.#{current_branch}.remote").to_s.chomp unless current_branch.empty?
+        remote_name = nil if remote_name.to_s.empty? || remote_name == "."
+        if remote_name.nil?
+          remotes = git_output.call("git", "remote").to_s.split("\n")
+          remote_name = "origin" if remotes.include?("origin")
+          remote_name = remotes.first if remote_name.nil? && remotes.length == 1
+        end
+      end
+
+      unless remote_name
+        UI.verbose("Could not determine which git remote to use. Pass remote_name to git_remote_branch.")
+        return nil
+      end
+
+      output = FastlaneCore::CommandExecutor.run("git", "ls-remote", "--symref", remote_name, "HEAD", print_command: false, separate_stderr: true)
+      output[%r{^ref: refs/heads/(.+)\tHEAD$}, 1]
     rescue => err
       UI.verbose("Error getting git default remote branch: #{err.message}")
       nil

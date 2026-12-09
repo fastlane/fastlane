@@ -1,27 +1,38 @@
-describe Snapshot do
-  describe Snapshot::Collector do
-    describe '#attachments_in_file for Xcode 7.2.1 plist output' do
-      it 'finds attachments and returns filenames' do
-        expected_files = [
-          "Screenshot_658CD3E2-96C5-4598-86EF-18164AEDE71D.png",
-          "Screenshot_31FC792E-A9E9-4C04-A31D-9901EC425CD9.png",
-          "Screenshot_AE21B4B1-6C45-44A2-BDF6-A30A33735688.png",
-          "Screenshot_0B17C04E-5ED1-4667-AF31-EFDDCAC71EDB.png"
-        ]
-        expect(Snapshot::Collector.attachments_in_file('snapshot/spec/fixtures/Xcode-7_2_1-TestSummaries.plist')).to contain_exactly(*expected_files)
+describe Snapshot::Collector do
+  describe ".import_screenshots_from_result_bundle" do
+    let(:screenshots_dir) { Dir.mktmpdir("snapshot_screenshots") }
+
+    before { stub_const("Snapshot::SCREENSHOTS_DIR", screenshots_dir) }
+    after { FileUtils.rm_rf(screenshots_dir) }
+
+    # Stands in for `xcresulttool export attachments`, which writes the files and a manifest.json
+    def stub_export(attachments)
+      allow(FastlaneCore::CommandExecutor).to receive(:execute) do |command:|
+        expect(command.first(4)).to eq(["xcrun", "xcresulttool", "export", "attachments"])
+        output_dir = command[command.index("--output-path") + 1]
+        attachments.each { |a| File.write(File.join(output_dir, a["exportedFileName"]), "png #{a['exportedFileName']}") }
+        File.write(File.join(output_dir, "manifest.json"), [{ "testIdentifier" => "UITests/testExample()", "attachments" => attachments }].to_json)
       end
     end
 
-    describe '#attachments_in_file for Xcode 7.3 plist output' do
-      it 'finds attachments and returns filenames' do
-        expected_files = [
-          "Screenshot_75B3F0C3-BF0E-44D5-B26E-222B63B1D815.png",
-          "Screenshot_AE111D6A-15D7-4B35-A802-0E4481F6143F.png",
-          "Screenshot_75352671-22A3-4DAF-BCFA-D0DFF5EBFE2C.png",
-          "Screenshot_8752EB61-7EAB-4908-AD6D-A4973E40E9CB.png"
-        ]
-        expect(Snapshot::Collector.attachments_in_file('snapshot/spec/fixtures/Xcode-7_3-TestSummaries.plist')).to contain_exactly(*expected_files)
-      end
+    it "copies each screenshot under its attachment name" do
+      stub_export([
+                    { "exportedFileName" => "AAA.png", "suggestedHumanReadableName" => "MacBook-0Launch_0_DC34DDC5-05F3-4580-A5D6-454560C3B4DA.png" },
+                    { "exportedFileName" => "BBB.png", "suggestedHumanReadableName" => "MacBook-1_Settings_screen_1_6590CEEE-E19C-48D7-82AA-8E2B73AC6A3B.png" }
+                  ])
+
+      Snapshot::Collector.import_screenshots_from_result_bundle("/path/to/Example.xcresult")
+
+      expect(Dir.children(Snapshot::SCREENSHOTS_DIR).sort).to eq(["MacBook-0Launch.png", "MacBook-1_Settings_screen.png"])
+      expect(File.read(File.join(Snapshot::SCREENSHOTS_DIR, "MacBook-0Launch.png"))).to eq("png AAA.png")
+    end
+
+    it "ignores attachments that are not named by SnapshotHelper" do
+      stub_export([{ "exportedFileName" => "CCC.txt", "suggestedHumanReadableName" => "Debug log_0_DC34DDC5-05F3-4580-A5D6-454560C3B4DA.txt" }])
+
+      Snapshot::Collector.import_screenshots_from_result_bundle("/path/to/Example.xcresult")
+
+      expect(Dir.children(Snapshot::SCREENSHOTS_DIR)).to be_empty
     end
   end
 end

@@ -32,7 +32,7 @@ describe Fastlane do
         end
 
         it "Supports running a lane without a platform even when there is a default_platform" do
-          path = "/tmp/fastlane/tests.txt"
+          path = "#{FASTLANE_SPEC_SCRATCH}/tests.txt"
           File.delete(path) if File.exist?(path)
           expect(File.exist?(path)).to eq(false)
 
@@ -51,6 +51,22 @@ describe Fastlane do
           expect(lanes[nil][:test].description).to eq(["test description for cruise lanes"])
           expect(lanes[:ios][:apple].description).to eq([])
           expect(lanes[:android][:robot].description).to eq([])
+        end
+
+        it "measures the lane duration with the monotonic clock when the wall clock jumps" do
+          wall_time = Time.at(1000)
+          fastfile = double('fastfile')
+          runner = double('runner', available_lanes: ['empty'])
+          allow(Fastlane::FastFile).to receive(:new).and_return(fastfile)
+          allow(fastfile).to receive(:is_platform_block?).and_return(false)
+          allow(fastfile).to receive(:runner).and_return(runner)
+          allow(runner).to receive(:execute) { wall_time = Time.at(500) }
+          allow(Time).to receive(:now) { wall_time }
+          allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 360.0)
+          allow(described_class).to receive(:skip_docs?).and_return(true)
+          expect(described_class).to receive(:finish_fastlane).with(anything, 6, nil)
+
+          described_class.cruise_lane(nil, 'empty')
         end
 
         it "Does output a summary table when FASTLANE_SKIP_ACTION_SUMMARY ENV variable is not set" do
