@@ -51,6 +51,31 @@ describe FastlaneCore do
       end
     end
 
+    describe '#installed_identity?' do
+      let(:cert_path) { "./fastlane_core/spec/fixtures/certificates/AppleWWDRCAG6.pem" }
+      let(:sha1) { FastlaneCore::CertChecker.sha1_fingerprint(cert_path) }
+
+      it 'finds the certificate among the identities of any policy' do
+        allow(FastlaneCore::Helper).to receive(:keychain_path).with("test.keychain").and_return("/a b.keychain-db")
+        expect(Security::Identity).to receive(:find).with(policy: nil, keychain: "/a b.keychain-db").and_return([Security::Identity.send(:new, sha1, "Apple Pay Payment Processing:merchant.com.example")])
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: "test.keychain")).to be(true)
+      end
+
+      it 'is false when the certificate is not an identity' do
+        allow(Security::Identity).to receive(:find).and_return([Security::Identity.send(:new, "AAAA", "Apple Development: someone (TEAM)")])
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path)).to be(false)
+      end
+
+      it 'is false when the keychain cannot be searched' do
+        allow(Security::Identity).to receive(:find).and_raise(Security::Error.new(50, "security: not allowed\n"))
+        expect(FastlaneCore::UI).to receive(:error).with("Could not list the identities: security: not allowed (status 50)")
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path)).to be(false)
+      end
+    end
+
     describe '#installed_wwdr_certificates' do
       let(:cert) do
         cert = OpenSSL::X509::Certificate.new

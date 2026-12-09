@@ -14,7 +14,7 @@ module Cert
 
       if Helper.mac?
         UI.message("Verifying the certificate is properly installed locally...")
-        installed = FastlaneCore::CertChecker.installed?(ENV["CER_FILE_PATH"], in_keychain: ENV["CER_KEYCHAIN_PATH"])
+        installed = installed?(ENV["CER_FILE_PATH"], in_keychain: ENV["CER_KEYCHAIN_PATH"])
         UI.user_error!("Could not find the newly generated certificate installed", show_github_issues: true) unless installed
         UI.success("Successfully installed certificate #{ENV['CER_CERTIFICATE_ID']}")
       else
@@ -109,7 +109,7 @@ module Cert
         # As keychain is specific to macOS, this will likely fail on non macOS systems.
         # See also: https://github.com/fastlane/fastlane/pull/14462
         keychain = File.expand_path(Cert.config[:keychain_path]) unless Cert.config[:keychain_path].nil?
-        if FastlaneCore::CertChecker.installed?(path, in_keychain: keychain)
+        if installed?(path, in_keychain: keychain)
           # This certificate is installed on the local machine
           ENV["CER_CERTIFICATE_ID"] = certificate.id
           ENV["CER_FILE_PATH"] = path
@@ -158,6 +158,12 @@ module Cert
 
     def identifier_type
       IDENTIFIER_TYPES[Cert.config[:type].to_s.to_sym]
+    end
+
+    # Pass type ID and Apple Pay certificates are not code signing identities
+    def installed?(path, in_keychain: nil)
+      return FastlaneCore::CertChecker.installed_identity?(path, in_keychain: in_keychain) if identifier_type
+      return FastlaneCore::CertChecker.installed?(path, in_keychain: in_keychain)
     end
 
     def verify_identifier!

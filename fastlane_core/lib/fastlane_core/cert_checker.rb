@@ -74,6 +74,19 @@ module FastlaneCore
       return ids.include?(finger_print)
     end
 
+    # For certificates that are not for code signing, such as pass type ID and Apple Pay ones:
+    # looks for a valid identity under the basic policy instead of the code signing one
+    def self.installed_identity?(path, in_keychain: nil)
+      UI.user_error!("Could not find file '#{path}'") unless File.exist?(path)
+
+      in_keychain &&= FastlaneCore::Helper.keychain_path(in_keychain)
+      identities = Security::Identity.find(policy: nil, keychain: in_keychain)
+      return identities.map(&:sha1).include?(sha1_fingerprint(path))
+    rescue Security::Error => e
+      UI.error("Could not list the identities: #{e.message}")
+      false
+    end
+
     # Legacy Method, use `installed?` instead
     def self.is_installed?(path)
       installed?(path)

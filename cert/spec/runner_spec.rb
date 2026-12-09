@@ -118,6 +118,21 @@ describe Cert do
         Cert::Runner.new.create_certificate
       end
 
+      it "checks an Apple Pay certificate is installed as an identity, not a code signing one" do
+        configure(type: "apple_pay", identifier: "merchant.com.example")
+        allow(FastlaneCore::Helper).to receive(:mac?).and_return(true)
+        ENV["CER_FILE_PATH"] = "cert.cer"
+        ENV["CER_KEYCHAIN_PATH"] = "test.keychain"
+        runner = Cert::Runner.new
+        allow(runner).to receive(:run)
+        expect(FastlaneCore::CertChecker).to receive(:installed_identity?).with("cert.cer", in_keychain: "test.keychain").and_return(true)
+        expect(FastlaneCore::CertChecker).not_to receive(:installed?)
+
+        expect(runner.launch).to eq("cert.cer")
+      ensure
+        ENV.delete("CER_KEYCHAIN_PATH")
+      end
+
       it "needs an identifier" do
         configure(type: "pass_type_id")
 
