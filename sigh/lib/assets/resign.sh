@@ -84,8 +84,8 @@
 # new features October 2021
 # 1. change codesign signature to use --generate-entitlement-der to include DER encoded entitlements
 #
-# new features January 2026
-# 1. fix application-identifier mismatch in app entitlements vs. provisioning profile
+# Later changes are not listed here: see the git history of this file
+# (git log -- sigh/lib/assets/resign.sh) or the fastlane release notes on GitHub.
 
 # Logging functions
 
