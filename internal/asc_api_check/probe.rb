@@ -1,7 +1,7 @@
 # Run by `rake asc_api_check`, not by the spec suite (not named *_spec.rb).
 # Calls every method of spaceship's App Store Connect API modules as an API-key client, against a
 # catch-all stub, and writes each request to ASC_API_CHECK_REQUESTS as one JSON line.
-# Reads get only their path arguments; writes get every keyword, with placeholders.
+# Reads are called once with each set of path arguments; writes get every keyword, with placeholders.
 require 'json'
 require 'spaceship'
 require 'webmock'

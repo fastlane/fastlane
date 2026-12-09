@@ -10,10 +10,10 @@ It downloads Apple's spec (or uses `ASC_API_CHECK_SPEC=path/to/openapi.oas.json`
 
 It fails on findings not listed in `known_findings.yml`. For a new one, fix the request, or add it there with a reason. Findings listed there but no longer found are reported, to be removed.
 
-With `ASC_API_CHECK_BASE=<git ref>`, it also runs the probe on that ref's `spaceship/lib` and only fails on findings this checkout adds, so a change at Apple cannot fail an unrelated pull request. It also fails when the change makes an entry of `known_findings.yml` obsolete: remove the entry with the fix.
+With `ASC_API_CHECK_BASE=<git ref>`, it also runs the probe on that ref's `spaceship/lib` and only fails on findings this checkout adds, so a change at Apple cannot fail an unrelated pull request. It also fails when the change makes an entry of `known_findings.yml` obsolete (remove the entry with the fix), and when the probe can no longer call a method it could call on the base.
 
 `.github/workflows/asc_api_check.yml` runs it:
-- every Monday, against Apple's latest spec, and opens or updates an issue when it fails;
+- every Monday, against Apple's latest spec, and opens or updates an issue when it fails, under its own title when the check could not run;
 - on pull requests that touch `spaceship/lib/spaceship/connect_api`, comparing with the base. A pull request that adds a request outside the spec on purpose adds its finding to `known_findings.yml` with a reason.
 
 Limits:
