@@ -247,9 +247,9 @@ module Gym
       end
 
       def print_environment_information
-        if Gym.config[:export_method].to_s == "development"
+        if Gym.legacy_export_method.to_s == "development"
           UI.message("")
-          UI.error("Your `export_method` in gym is defined as `development`")
+          UI.error("Your `export_method` in gym is defined as `#{Gym.config[:export_method]}`")
           UI.error("which might cause problems when signing your application")
           UI.error("Are you sure want to build and export for development?")
           UI.error("Please make sure to define the correct export methods when calling")
@@ -298,7 +298,7 @@ module Gym
               # As seen above, there is obviously a mismatch, the user selected an App Store
               # profile, but the export method that's being passed to Xcode is "enterprise"
 
-              break if matching_type.to_s == selected_export_method
+              break if matching_type.to_s == Gym.legacy_export_method.to_s
               UI.message("")
               UI.error("There seems to be a mismatch between your provided `export_method` in gym")
               UI.error("and the selected provisioning profiles. You passed the following options:")

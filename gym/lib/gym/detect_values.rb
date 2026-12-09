@@ -87,7 +87,7 @@ module Gym
       unless Gym.config[:skip_profile_detection]
         mapping_object = CodeSigningMapping.new(project: Gym.project)
         hash_to_use = mapping_object.merge_profile_mapping(primary_mapping: hash_to_use,
-                                                           export_method: Gym.config[:export_method])
+                                                           export_method: Gym.legacy_export_method)
       end
 
       return if hash_to_use.count == 0 # We don't want to set a mapping if we don't have one
@@ -111,7 +111,7 @@ module Gym
       team_id = Gym.config[:export_team_id] || Gym.project.build_settings(key: "DEVELOPMENT_TEAM")
       return if team_id.nil?
 
-      case Gym.config[:export_method]
+      case Gym.legacy_export_method
       when "app-store"
         prefix = "3rd Party Mac Developer Installer: "
       when "developer-id"

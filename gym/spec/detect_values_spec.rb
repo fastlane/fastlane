@@ -49,6 +49,15 @@ describe Gym do
       end
     end
 
+    describe '#detect_selected_provisioning_profiles', requires_xcodebuild: true do
+      it "matches profile names by the old name of an Xcode 16 export method" do
+        expect_any_instance_of(Gym::CodeSigningMapping).to receive(:merge_profile_mapping).with(hash_including(export_method: "ad-hoc")).at_least(:once).and_return({})
+
+        options = { project: "./gym/examples/multipleSchemes/Example.xcodeproj", export_method: "release-testing" }
+        Gym.config = FastlaneCore::Configuration.create(Gym::Options.available_options, options)
+      end
+    end
+
     describe '#detect_third_party_installer', :stuff, requires_xcodebuild: true do
       let(:team_name) { "Some Team Name" }
       let(:team_id) { "123456789" }
@@ -74,6 +83,13 @@ describe Gym do
 
       describe "using export_team_id" do
         let(:options) { { project: "./gym/examples/multipleSchemes/Example.xcodeproj", export_team_id: team_id, export_method: "app-store" } }
+
+        it "finds the installer cert for the Xcode 16 name app-store-connect" do
+          expect(Security::Certificate).to receive(:find).with(name: "3rd Party Mac Developer Installer: ").and_return(output_2_matching_1_nonmatching)
+          Gym.config = FastlaneCore::Configuration.create(Gym::Options.available_options, options.merge(export_method: "app-store-connect"))
+
+          expect(Gym.config[:installer_cert_name]).to eq("3rd Party Mac Developer Installer: #{team_name} (#{team_id})")
+        end
 
         it "finds installer cert from list with 2 matching and 1 non-matching" do
           expect(Security::Certificate).to receive(:find).with(name: "3rd Party Mac Developer Installer: ").and_return(output_2_matching_1_nonmatching)

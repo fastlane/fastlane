@@ -229,6 +229,16 @@ describe Gym do
       })
     end
 
+    it "stores bitcode/symbols information for the Xcode 16 name app-store-connect" do
+      options = { project: "./gym/examples/standard/Example.xcodeproj", export_method: 'app-store-connect', include_symbols: true }
+      Gym.config = FastlaneCore::Configuration.create(Gym::Options.available_options, options)
+
+      Gym::PackageCommandGeneratorXcode7.generate
+      config_path = Gym::PackageCommandGeneratorXcode7.config_path
+
+      expect(Plist.parse_xml(config_path)).to include('method' => 'app-store-connect', 'uploadSymbols' => true)
+    end
+
     it "doesn't store bitcode/symbols information for non app-store builds" do
       options = { project: "./gym/examples/standard/Example.xcodeproj", export_method: 'ad-hoc' }
       Gym.config = FastlaneCore::Configuration.create(Gym::Options.available_options, options)

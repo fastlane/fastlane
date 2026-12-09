@@ -70,6 +70,17 @@ describe Gym::Runner do
     end
   end
 
+  describe "#generate_appstore_info" do
+    it "generates it for the Xcode 16 name app-store-connect" do
+      allow(Gym).to receive(:config).and_return({ generate_appstore_info: true, export_method: "app-store-connect", output_directory: Dir.tmpdir })
+      allow(Gym).to receive(:building_for_ios?).and_return(true)
+      allow(UI).to receive(:error)
+      expect(FastlaneCore::CommandExecutor).to receive(:execute).with(hash_including(command: /swinfo/))
+
+      Gym::Runner.new.send(:generate_appstore_info, "App.ipa")
+    end
+  end
+
   describe "#build_app" do
     it "records the seconds xcodebuild took" do
       allow(Gym).to receive(:config).and_return({ skip_archive: true, silent: true })
