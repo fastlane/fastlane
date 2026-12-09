@@ -1,4 +1,5 @@
 require 'mini_magick'
+require_relative 'convert'
 require_relative 'image'
 
 module Frameit
@@ -25,7 +26,7 @@ module Frameit
 
     # Takes the options of MiniMagick::Image#composite, e.g. `{ |c| c.compose("Over") }`
     def composite(other, _output_extension = nil)
-      options = MiniMagick::Tool::Convert.new
+      options = Frameit::Convert.new
       yield(options) if block_given?
       @layers << [other, options.args] # the image, not its path: a temporary file goes when its image is collected
       self
@@ -33,8 +34,8 @@ module Frameit
 
     # Returns the composed image as a PNG written without date and time chunks
     def render
-      MiniMagick::Image.create(".png", false) do |tempfile|
-        MiniMagick::Tool::Convert.new do |c|
+      MiniMagick::Image.create(".png") do |tempfile|
+        Frameit::Convert.new do |c|
           c << @image.path
           @operations.each { |arg| c << arg }
           @layers.each do |layer_image, options|

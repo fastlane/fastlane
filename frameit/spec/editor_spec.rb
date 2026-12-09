@@ -5,7 +5,6 @@ describe Frameit do
     describe "frame!" do
       before do
         Frameit::Editor.clear_reusable_images
-        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) { '' }
         allow(MiniMagick::Image).to receive(:open) { |path| MiniMagick::Image.new(path) }
         allow_any_instance_of(MiniMagick::Image).to receive(:height) { 1334 }
         allow_any_instance_of(MiniMagick::Image).to receive(:width) { 750 }
@@ -13,7 +12,7 @@ describe Frameit do
         allow_any_instance_of(MiniMagick::Image).to receive(:format) {}
         allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
         # The text command prints the canvas size, then the trimmed text's size and offset on it
-        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { "3750x1334 300x60+10+20" }
+        stub_imagemagick(convert: ->(_tool) { "3750x1334 300x60+10+20" })
         allow_any_instance_of(MiniMagick::Image).to receive(:[]).with("%[colorspace]").and_return("sRGB")
 
         expect(Frameit::Offsets).to receive(:image_offset).and_return({
@@ -25,7 +24,7 @@ describe Frameit do
       end
 
       it "properly frame screenshots with captions that include apostrophes" do
-        expect_any_instance_of(MiniMagick::Tool::Convert).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
+        expect_any_instance_of(MiniMagick::Tool).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
         screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
         config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
         screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
@@ -33,7 +32,7 @@ describe Frameit do
       end
 
       it "does not double escape apostrophes" do
-        expect_any_instance_of(MiniMagick::Tool::Convert).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
+        expect_any_instance_of(MiniMagick::Tool).to receive(:draw).with("text 0,0 'Don\\'t forget the apostrophes'")
         screenshot_path = './frameit/spec/fixtures/editor/escaped-apostrophes.png'
         config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
         screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
@@ -42,7 +41,7 @@ describe Frameit do
 
       it "writes the framed screenshot without date and time chunks" do
         commands = []
-        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| commands << tool.args.dup && "3750x1334 300x60+10+20" }
+        stub_imagemagick(convert: ->(tool) { commands << tool.args.dup && "3750x1334 300x60+10+20" })
         expect_any_instance_of(MiniMagick::Image).not_to receive(:format) # the command that composes it writes the PNG
         screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
         config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
@@ -61,7 +60,7 @@ describe Frameit do
         screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
         Frameit::Editor.new(screenshot, config).frame!
 
-        convert = MiniMagick::Tool::Convert.new
+        convert = Frameit::Convert.new
         format_block.call(convert)
         expect(convert.args).to eq(["+set", "date:create", "+set", "date:modify", "+set", "date:timestamp", "-define", "png:exclude-chunks=date,time"])
       end
@@ -76,11 +75,11 @@ describe Frameit do
         let(:frame_boxes) { ["752x1334+0+0 1334"] }
 
         before do
-          allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) do |tool|
+          mogrify = lambda do |tool|
             mogrify_args << tool.args.dup
             ''
           end
-          allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) do |tool|
+          convert = lambda do |tool|
             convert_args << tool.args.dup
             next frame_boxes.last if tool.args.include?("extract")
             # Prints the size of the canvas it was asked for, then the trimmed text's size and offset on it
@@ -90,6 +89,7 @@ describe Frameit do
             trimmed = trimmed.call(canvas) if trimmed.respond_to?(:call)
             "#{canvas&.join('x')} #{trimmed}"
           end
+          stub_imagemagick(mogrify: mogrify, convert: convert)
           allow_any_instance_of(MiniMagick::Image).to receive(:composite) do |instance, *_args, &block|
             block&.call(double('composite command').as_null_object)
             instance
@@ -308,14 +308,13 @@ describe Frameit do
 
     describe "text that can't be drawn" do
       before do
-        allow_any_instance_of(MiniMagick::Tool::Mogrify).to receive(:call) { '' }
         allow(MiniMagick::Image).to receive(:open) { |path| MiniMagick::Image.new(path) }
         allow_any_instance_of(MiniMagick::Image).to receive(:height) { 1334 }
         allow_any_instance_of(MiniMagick::Image).to receive(:width) { 750 }
         allow_any_instance_of(MiniMagick::Image).to receive(:composite) { |instance| instance }
         allow_any_instance_of(MiniMagick::Image).to receive(:format) {}
         allow_any_instance_of(MiniMagick::Image).to receive(:write) {}
-        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { "3750x1334 300x60+10+20" }
+        stub_imagemagick(convert: ->(_tool) { "3750x1334 300x60+10+20" })
         allow(Frameit::Offsets).to receive(:image_offset).and_return({ "offset" => "+60+225", "width" => 752 })
         Frameit.config = {}
       end
@@ -329,21 +328,19 @@ describe Frameit do
 
       it "says the font may lack the characters when the text comes out empty" do
         # What -trim leaves of a canvas with nothing drawn on it
-        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| tool.args.include?("-trim") ? "3750x1334 1x1-1-1" : "" }
+        stub_imagemagick(convert: ->(tool) { tool.args.include?("-trim") ? "3750x1334 1x1-1-1" : "" })
 
         expect { frame_screenshot }.to raise_error(FastlaneCore::Interface::FastlaneError, /The title 'Don't forget the apostrophes' came out empty.*ImageMagick's default, may not have these characters/)
       end
 
       it "asks for a font when ImageMagick has no default one" do
-        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call)
-          .and_raise(MiniMagick::Error, "`magick convert -draw text 0,0 'Hi'` failed with status: 1 and error:\nconvert: unable to read font `' @ error/annotate.c/RenderFreetype/1704.")
+        stub_imagemagick(convert: ->(_tool) { raise MiniMagick::Error, "`magick convert -draw text 0,0 'Hi'` failed with status: 1 and error:\nconvert: unable to read font `' @ error/annotate.c/RenderFreetype/1704." })
 
         expect { frame_screenshot }.to raise_error(FastlaneCore::Interface::FastlaneError, /ImageMagick has no default font.*Set `font`/)
       end
 
       it "keeps other ImageMagick errors as they are" do
-        allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call)
-          .and_raise(MiniMagick::Error, "convert: unable to open image")
+        stub_imagemagick(convert: ->(_tool) { raise MiniMagick::Error, "convert: unable to open image" })
 
         expect { frame_screenshot }.to raise_error(MiniMagick::Error, "convert: unable to open image")
       end

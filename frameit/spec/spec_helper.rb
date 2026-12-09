@@ -7,3 +7,11 @@ def before_each_frameit
   # their own, since example group hooks run after this one.
   Frameit.config = {}
 end
+
+# Stands in for ImageMagick. MiniMagick runs every command through MiniMagick::Tool,
+# so the tool's name tells `mogrify` (the changes to a MiniMagick::Image) from `convert`.
+def stub_imagemagick(mogrify: ->(_tool) { '' }, convert: ->(_tool) { '' })
+  allow_any_instance_of(MiniMagick::Tool).to receive(:call) do |tool|
+    (tool.name == "mogrify" ? mogrify : convert).call(tool)
+  end
+end
