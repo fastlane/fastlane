@@ -122,6 +122,39 @@ describe Match do
       end
     end
 
+    describe "cert_expires_within_days?" do
+      let(:dir) { Dir.mktmpdir }
+      let(:cert_path) { File.join(dir, "cert.cer") }
+
+      before do
+        key = OpenSSL::PKey::RSA.new(2048)
+        cert = OpenSSL::X509::Certificate.new
+        cert.version = 2
+        cert.serial = 1
+        cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/CN=test")
+        cert.public_key = key.public_key
+        cert.not_before = Time.now - 60
+        cert.not_after = Time.now + 10 * 24 * 60 * 60
+        cert.sign(key, OpenSSL::Digest::SHA256.new)
+        File.binwrite(cert_path, cert.to_der)
+      end
+
+      after { FileUtils.rm_rf(dir) }
+
+      it "is true when the certificate expires within the days" do
+        expect(Match::Utils.cert_expires_within_days?(cert_path, 30)).to be(true)
+      end
+
+      it "is false when the certificate expires after the days" do
+        expect(Match::Utils.cert_expires_within_days?(cert_path, 5)).to be(false)
+      end
+
+      it "is false without days, without reading the certificate" do
+        expect(File).not_to receive(:binread)
+        expect(Match::Utils.cert_expires_within_days?(cert_path, 0)).to be(false)
+      end
+    end
+
     describe "fill_environment" do
       it "#environment_variable_name uses the correct env variable" do
         result = Match::Utils.environment_variable_name(app_identifier: "tools.fastlane.app", type: "appstore")
