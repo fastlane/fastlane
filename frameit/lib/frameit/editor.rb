@@ -94,8 +94,7 @@ module Frameit
 
     def store_result
       output_path = screenshot.output_path
-      # Without the date and time chunks, framing the same screenshot again writes the same file
-      image.format("png") { |convert| convert.define("png:exclude-chunks=date,time") } unless @rendered
+      image.format("png") { |convert| Frameit::Image::PNG_WITHOUT_DATES.each { |arg| convert << arg } } unless @rendered
       image.write(output_path)
       Helper.hide_loading_indicator
       UI.success("Added frame: '#{File.expand_path(output_path)}'")
