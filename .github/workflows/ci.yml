@@ -38,12 +38,12 @@ jobs:
           - { xcode: '16.4.0', ruby: '3.3', rubyopt: '', os: 'macos-15' }
           - { xcode: '16.4.0', ruby: '3.4', rubyopt: '', os: 'macos-15' }
           - { xcode: '26.5', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
-          - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
+          - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26', imagemagick: true }
           - { xcode: '26.6', ruby: '4.0', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '27.0', ruby: '4.0', rubyopt: '-W0', os: 'xcode-27' }
           - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true, bundler: '4' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'windows-2022' }
-          - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04' }
+          - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04', imagemagick: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -71,6 +71,18 @@ jobs:
         shell: bash
         run: ruby -v
 
+      # For frameit's specs that run ImageMagick: 6 from apt, 7 from Homebrew
+      - name: Install ImageMagick
+        if: matrix.imagemagick
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+          else
+            brew install imagemagick
+          fi
+          if command -v magick >/dev/null; then magick -version; else convert -version; fi | head -1
+
       - name: Increase Open File Limit
         if: runner.os != 'Windows'
         shell: bash
@@ -79,6 +91,8 @@ jobs:
       - name: Run tests
         env:
           RUBYOPT: ${{ matrix.rubyopt }}
+          # Fails the specs that need ImageMagick instead of skipping them; empty on the legs without it
+          FRAMEIT_REQUIRE_IMAGEMAGICK: ${{ matrix.imagemagick && '1' || '' }}
           # Four measured best on both runner shapes. The task would otherwise
           # take min(cores, 8), which is three on the macOS runners, and each
           # worker spends much of its time waiting on an xcodebuild child rather

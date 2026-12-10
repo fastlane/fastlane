@@ -1,4 +1,5 @@
 require 'mini_magick'
+require_relative 'image'
 
 module Frameit
   # The background with the images composited onto it, drawn in one ImageMagick command by render.
@@ -41,8 +42,7 @@ module Frameit
             options.each { |arg| c << arg }
             c.composite
           end
-          # Without the date and time chunks, framing the same screenshot again writes the same file
-          c.define("png:exclude-chunks=date,time")
+          Frameit::Image::PNG_WITHOUT_DATES.each { |arg| c << arg }
           c << tempfile.path
         end
       end

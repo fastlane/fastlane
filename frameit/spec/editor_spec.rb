@@ -63,7 +63,7 @@ describe Frameit do
 
         convert = MiniMagick::Tool::Convert.new
         format_block.call(convert)
-        expect(convert.args).to eq(["-define", "png:exclude-chunks=date,time"])
+        expect(convert.args).to eq(["+set", "date:create", "+set", "date:modify", "+set", "date:timestamp", "-define", "png:exclude-chunks=date,time"])
       end
 
       # Every ImageMagick call reads and writes the whole image, so framing

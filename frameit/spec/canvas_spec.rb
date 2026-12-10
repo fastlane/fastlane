@@ -21,6 +21,7 @@ describe Frameit::Canvas do
                                    "background.jpg", "-resize", "1170x2532^",
                                    "(", "title.png", ")", "-compose", "Over", "-geometry", "+85+107", "-composite",
                                    "(", "device.png", ")", "-colorspace", "sRGB", "-compose", "Over", "-geometry", "+85+287", "-composite",
+                                   "+set", "date:create", "+set", "date:modify", "+set", "date:timestamp",
                                    "-define", "png:exclude-chunks=date,time", image.path
                                  ])
   end
