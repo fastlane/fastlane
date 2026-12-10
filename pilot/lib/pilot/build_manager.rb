@@ -322,14 +322,16 @@ module Pilot
     end
 
     def self.emoji_regex
-      # EmojiRegex::RGIEmoji is now preferred over EmojiRegex::Regex which is deprecated as of 3.2.0
-      # https://github.com/ticky/ruby-emoji-regex/releases/tag/v3.2.0
+      # 3.x: EmojiRegex::RGIEmoji; 14.0 removed it, and EmojiRegex::Regex took its place
+      # https://github.com/ticky/ruby-emoji-regex/releases/tag/v14.0.0
       return defined?(EmojiRegex::RGIEmoji) ? EmojiRegex::RGIEmoji : EmojiRegex::Regex
     end
 
     def self.strip_emoji(changelog)
-      if changelog && changelog =~ emoji_regex
-        changelog = changelog.gsub(emoji_regex, "")
+      # Since 14.0, EmojiRegex::Regex also matches characters shown as text, such as © or ™: keep them, as 3.x did
+      stripped = changelog&.gsub(emoji_regex) { |match| match.length > 1 || match.match?(/\p{Emoji_Presentation}/) ? "" : match }
+      if stripped != changelog
+        changelog = stripped
         UI.important("Emoji symbols have been removed from the changelog, since they're not allowed by Apple.")
       end
       changelog

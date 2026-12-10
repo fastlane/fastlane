@@ -30,6 +30,14 @@ describe "Build Manager" do
       changelog = Pilot::BuildManager.sanitize_changelog(changelog)
       expect(changelog).to eq("I'm Ban!")
     end
+    it "removes emoji added in Unicode 14 and 15" do
+      changelog = Pilot::BuildManager.sanitize_changelog("🫠 Fixed 🫨🩷")
+      expect(changelog).to eq(" Fixed ")
+    end
+    it "keeps symbols shown as text, such as © and ™" do
+      changelog = "© 2026 ACME™ ® ✔ ❤ ✈"
+      expect(Pilot::BuildManager.sanitize_changelog(changelog)).to eq(changelog)
+    end
     it "removes less than symbols" do
       changelog = "I'm <script>man<<!"
       changelog = Pilot::BuildManager.sanitize_changelog(changelog)
