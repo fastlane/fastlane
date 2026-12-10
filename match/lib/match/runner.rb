@@ -89,7 +89,7 @@ module Match
         distribution_type: params[:type]
       )
 
-      unless params[:skip_certificates]
+      if !params[:skip_certificates]
         # Certificate
         cert_id = fetch_certificate(params: params, renew_expired_certs: false)
 
