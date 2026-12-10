@@ -70,7 +70,8 @@ describe "resign.sh" do
     yield(app)
     original = app
     if input == "ipa"
-      expect(system("zip", "-qry", "../test.ipa", "Payload", chdir: File.join(dir, "content"))).to be(true)
+      content = File.join(dir, "content")
+      expect(system("zip", "-qry", "../test.ipa", *Dir.children(content), chdir: content)).to be(true)
       original = File.join(dir, "test.ipa")
     end
 
@@ -636,6 +637,43 @@ describe "resign.sh" do
         signed_application_identifiers(dir, entitlements, "ABCDE12345")
         entries, = Open3.capture2("zipinfo", "-1", File.join(dir, "resigned.ipa"))
         expect(entries.lines.map(&:chomp).reject { |entry| entry.start_with?("Payload/") }).to eq([])
+      end
+    end
+  end
+
+  # ─── Group G: what the ipa holds next to Payload/ ─────────────────────
+  describe "entries next to Payload/" do
+    before(:each) do
+      skip("PlistBuddy and codesign required (macOS only)") unless RUBY_PLATFORM.include?("darwin")
+    end
+
+    # Two are named like files resign.sh works with
+    let(:files) { { "profile.plist" => "input", "oldInfo.plist" => "input", "SwiftSupport/iphoneos/libswiftCore.dylib" => "input" } }
+
+    def entries_next_to_payload(ipa)
+      entries, = Open3.capture2("zipinfo", "-1", ipa)
+      entries.lines.map(&:chomp).reject { |entry| entry.start_with?("Payload/") }.sort
+    end
+
+    { "the profile's entitlements" => [], "--use-app-entitlements" => ["--use-app-entitlements"], "-e" => ["-e"] }.each do |name, args|
+      it "keeps the input's, unchanged, and adds none, with #{name}" do
+        Dir.mktmpdir do |dir|
+          entitlements = File.join(dir, "app.entitlements")
+          File.write(entitlements, '<plist version="1.0"><dict><key>application-identifier</key><string>ABCDE12345.com.example.test</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></plist>')
+          _, stderr, status = resign_ipa(dir, args: args == ["-e"] ? ["-e", entitlements] : args) do |app|
+            File.binwrite(File.join(app, "embedded.mobileprovision"), signed_profile('<plist version="1.0"><dict><key>TeamIdentifier</key><array><string>ABCDE12345</string></array></dict></plist>'))
+            files.each do |path, content|
+              path = File.join(app, "..", "..", path)
+              FileUtils.mkdir_p(File.dirname(path))
+              File.write(path, content)
+            end
+          end
+
+          expect(status.success?).to be(true), stderr
+          resigned = File.join(dir, "resigned.ipa")
+          expect(entries_next_to_payload(resigned)).to eq(entries_next_to_payload(File.join(dir, "test.ipa")))
+          expect(files.keys.to_h { |path| [path, Open3.capture2("unzip", "-p", resigned, path).first] }).to eq(files)
+        end
       end
     end
   end
