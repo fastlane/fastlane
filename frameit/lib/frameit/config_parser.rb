@@ -14,6 +14,13 @@ module Frameit
       offset: %w(offset width titleHeight mask)
     }.freeze
 
+    # A background ImageMagick draws, a color (xc:) or a gradient, instead of an image file
+    GENERATED_BACKGROUND = /\A(xc|gradient|radial-gradient):/i
+
+    def self.generated_background?(value)
+      GENERATED_BACKGROUND.match?(value.to_s)
+    end
+
     @warned_paths = []
     class << self
       attr_reader :warned_paths
@@ -99,7 +106,7 @@ module Frameit
             change_paths_to_absolutes!(current) if current.kind_of?(Hash) # recursive call
           end
         else
-          if ['font', 'background'].include?(key)
+          if ['font', 'background'].include?(key) && !ConfigParser.generated_background?(value)
             # Change the paths to relative ones
             # `replace`: to change the content of the string, so it's actually stored
             if @path # where is the config file. We don't have a config file in tests
@@ -129,7 +136,7 @@ module Frameit
       when 'fonts'
         check_fonts(value)
       when 'background'
-        UI.user_error!("Could not find background image at path '#{File.expand_path(value)}'") unless File.exist?(value)
+        UI.user_error!("Could not find background image at path '#{File.expand_path(value)}'") unless File.exist?(value) || ConfigParser.generated_background?(value)
       when 'color'
         UI.user_error!("Invalid color '#{value}'. Must be valid Hex #123123") unless value.include?("#")
       when 'padding'
