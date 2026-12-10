@@ -153,6 +153,28 @@ module Deliver
       app_clip_header_images
     end
 
+    CREATIVE_IMAGE_PLACEMENTS = {
+      'header' => 'PRODUCT_PAGE_HEADER_ASSET',
+      'search_results' => 'APP_STORE_SEARCH_RESULTS_ASSET'
+    }.freeze
+
+    def self.load_creative_assets(root, ignore_validation)
+      language_folders(root, ignore_validation).select(&:language).flat_map do |folder|
+        directory = File.join(folder.path, 'creative_assets')
+        next [] unless File.directory?(directory)
+
+        Dir.children(directory).sort.filter_map do |name|
+          extension = File.extname(name)
+          next unless %w[.png .jpg .jpeg].include?(extension.downcase)
+          type = CREATIVE_IMAGE_PLACEMENTS[File.basename(name, extension)]
+          path = File.join(directory, name)
+          next unless type && File.file?(path)
+
+          { locale: folder.language, path: path, placement_type: type, placement_group: 'DEFAULT_PROFILE' }
+        end
+      end
+    end
+
     # Returns the list of language folders
     #
     # @param roort [String] A directory path to get the list of language folders

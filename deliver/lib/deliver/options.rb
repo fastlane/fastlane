@@ -153,8 +153,13 @@ module Deliver
                                      verify_block: proc do |value|
                                        UploadCreativeAssets.validate(value)
                                      end),
+        FastlaneCore::ConfigItem.new(key: :discover_creative_assets,
+                                     env_name: "DELIVER_DISCOVER_CREATIVE_ASSETS",
+                                     description: "Read header and search result images from each metadata locale's creative_assets folder when creative_assets is omitted",
+                                     type: Boolean,
+                                     default_value: false),
         FastlaneCore::ConfigItem.new(key: :overwrite_creative_assets,
-                                     description: "Replace existing creative asset placements for the explicitly configured targets",
+                                     description: "Replace existing creative asset placements for the configured targets",
                                      type: Boolean,
                                      default_value: false),
 

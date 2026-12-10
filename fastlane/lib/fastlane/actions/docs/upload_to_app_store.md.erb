@@ -939,6 +939,17 @@ different, [Apple explains this here](https://developer.apple.com/documentation/
 
 Use `creative_assets` to upload PNG or JPEG images to Apple's App Asset Library and place them on an editable App Store version. Each entry specifies a locale, a file, a placement type, and a placement group. Supported types are `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` (organic search results).
 
+For localized images, set `discover_creative_assets: true` in `upload_to_app_store` or `deliver`. Under `metadata_path`, use the same filenames for each locale:
+
+```text
+metadata/
+  en-US/creative_assets/header.png
+  en-US/creative_assets/search_results.jpg
+  ja/creative_assets/header.png
+```
+
+Each file is optional. Use one PNG or JPEG per locale and placement, named `header` or `search_results` with a `.png`, `.jpg`, or `.jpeg` extension. Discovered images use the `DEFAULT_PROFILE` placement group and go through the catalog and overwrite checks below. Omitting a file leaves its placement alone. An explicit `creative_assets` array takes precedence over discovery, including an empty array.
+
 Placement groups and image requirements come from Apple's current reference data, not from screenshot display types. Authenticate with an App Store Connect API key, then inspect the catalog:
 
 ```ruby
@@ -973,7 +984,7 @@ deliver(
 )
 ```
 
-- `skip_screenshots` and `overwrite_screenshots` do not affect creative assets. No creative assets are uploaded unless `creative_assets` is provided.
+- `skip_screenshots` and `overwrite_screenshots` do not affect creative assets. No creative assets are uploaded unless `creative_assets` is provided or discovery is enabled.
 - Before uploading metadata or screenshots, _deliver_ checks each target against Apple's catalog and checks existing localizations for occupied placements. Set `overwrite_creative_assets: true` to replace an occupied placement for the configured locale, type, and group. Source assets in Asset Library are retained.
 - The uploader checks all targets against the current catalog, uploads and processes every unique image (waiting up to 300 seconds per image), and checks every target's returned `specId` before deleting or creating any placements. If preparation fails, existing placements are preserved; already uploaded source images remain in Asset Library.
 - Apple requires delete/create to replace a placement; replacement and multi-target runs are not atomic. A later placement failure can leave earlier targets updated or a target without its old placement. On deletion or creation failure, the uploader reads back that target once and stops with its locale/type/group, old placement IDs, new image ID, and observed state. Readback can be stale or fail, so it does not establish whether the failed request took effect. After the API client reports a placement failure, the uploader stops. The API client handles HTTP 429 backoff and can retry a POST if the connection failed before the request was sent. Check the current placements and exact image IDs in App Store Connect before deciding whether to retry or restore a placement. Rerunning uploads new source images and can replace placements again.
