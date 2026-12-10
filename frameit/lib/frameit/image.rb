@@ -8,6 +8,13 @@ module Frameit
     # ImageMagick 6 writes the dates despite the define, unless their properties are removed first.
     PNG_WITHOUT_DATES = ["+set", "date:create", "+set", "date:modify", "+set", "date:timestamp", "-define", "png:exclude-chunks=date,time"].freeze
 
+    # The image the block writes to a temporary file. mini_magick 4 would check it, which has ImageMagick read it all
+    def self.create(ext = nil, &block)
+      return super(ext, false, &block) if MiniMagick.version < Gem::Version.new("5")
+
+      super
+    end
+
     def width(*args)
       return super if args.any?
 

@@ -1,6 +1,14 @@
 require 'frameit/image'
 
 describe Frameit::Image do
+  it "creates an image from what the block writes, without running ImageMagick to check it" do
+    expect_any_instance_of(MiniMagick::Shell).not_to receive(:run)
+
+    image = described_class.create(".png") { |file| file.write("pixels") }
+    expect(image).to be_a(described_class)
+    expect(File.read(image.path)).to eq("pixels")
+  end
+
   it "reads a PNG's size from its header, without running ImageMagick" do
     path = './frameit/spec/fixtures/editor/apostrophes.png'
     expect_any_instance_of(MiniMagick::Shell).not_to receive(:run)

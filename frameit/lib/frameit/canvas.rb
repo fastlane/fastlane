@@ -34,7 +34,7 @@ module Frameit
 
     # Returns the composed image as a PNG written without date and time chunks
     def render
-      MiniMagick::Image.create(".png") do |tempfile|
+      Frameit::Image.create(".png") do |tempfile|
         Frameit::Convert.new do |c|
           c << @image.path
           @operations.each { |arg| c << arg }

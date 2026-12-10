@@ -82,6 +82,9 @@ IPAD_RENAMING_SCHEME = {
 }
 
 task(:generate_device_frames) do
+  # mini_magick 4 checks each image it opens, mini_magick 5 doesn't have the check
+  MiniMagick.validate_on_create = false if MiniMagick.respond_to?(:validate_on_create=)
+
   puts("Download and extract the latest devices from Facebook")
   puts("")
   puts("  https://design.facebook.com/toolsandresources/devices/")
