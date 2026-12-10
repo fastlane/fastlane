@@ -123,6 +123,20 @@ class ConnectAPIStubbing
         stub_request(:post, "https://developer.apple.com/services-account/v1/profiles").
           to_return(status: 200, body: read_fixture_file('profiles.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
       end
+
+      def stub_pass_type_ids
+        stub_request(:post, "https://developer.apple.com/services-account/v1/passTypeIds").
+          to_return(status: 200, body: read_fixture_file('pass_type_ids.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
+        stub_request(:post, "https://developer.apple.com/services-account/v1/passTypeIds/4B77K434AB/certificates").
+          to_return(status: 200, body: read_fixture_file('pass_type_id_certificates.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
+      end
+
+      def stub_merchant_ids
+        stub_request(:post, "https://developer.apple.com/services-account/v1/merchantIds").
+          to_return(status: 200, body: read_fixture_file('merchant_ids.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
+        stub_request(:post, "https://developer.apple.com/services-account/v1/merchantIds/6C88L545BC/certificates").
+          to_return(status: 200, body: read_fixture_file('merchant_id_certificates.json'), headers: { 'Content-Type' => 'application/vnd.api+json' })
+      end
     end
   end
 end

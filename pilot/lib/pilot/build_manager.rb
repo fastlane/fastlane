@@ -1,6 +1,5 @@
 require 'tmpdir'
 require 'terminal-table'
-require 'emoji_regex'
 
 require 'fastlane_core/itunes_transporter'
 require 'fastlane_core/build_watcher'
@@ -321,10 +320,18 @@ module Pilot
       changelog
     end
 
+    # An emoji, its skin tone and the emoji joined to it, or a flag or keycap, as Unicode lists them in emoji-test.txt.
+    # It knows the emoji of the Unicode version of the running Ruby. Characters shown as text, such as © or ™, stay.
+    EMOJI_ELEMENT = /(?:\p{Emoji_Modifier_Base}\p{Emoji_Modifier}|\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\uFE0F?\p{Emoji_Modifier}?/
+    EMOJI = /
+      \p{Regional_Indicator}{2}
+      | [0-9#*]\uFE0F?\u20E3
+      | \u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}
+      | #{EMOJI_ELEMENT}(?:\u200D(?:#{EMOJI_ELEMENT}|\p{Emoji}))*
+    /x
+
     def self.emoji_regex
-      # EmojiRegex::RGIEmoji is now preferred over EmojiRegex::Regex which is deprecated as of 3.2.0
-      # https://github.com/ticky/ruby-emoji-regex/releases/tag/v3.2.0
-      return defined?(EmojiRegex::RGIEmoji) ? EmojiRegex::RGIEmoji : EmojiRegex::Regex
+      EMOJI
     end
 
     def self.strip_emoji(changelog)

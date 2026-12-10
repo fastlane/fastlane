@@ -98,13 +98,14 @@ describe Frameit do
           allow_any_instance_of(MiniMagick::Image).to receive(:data).and_return({ "colorspace" => "sRGB" })
         end
 
-        def frame_screenshot(keyword: nil, padding: nil, show_complete_frame: nil, title_below_image: nil)
+        def frame_screenshot(keyword: nil, padding: nil, show_complete_frame: nil, title_below_image: nil, background: nil)
           screenshot_path = './frameit/spec/fixtures/editor/apostrophes.png'
           config = Frameit::ConfigParser.new.load('./frameit/spec/fixtures/editor/Framefile.json').fetch_value(screenshot_path)
           config['keyword'] = { 'text' => keyword.dup, 'color' => '#000000' } if keyword
           config['padding'] = padding if padding
           config['show_complete_frame'] = show_complete_frame unless show_complete_frame.nil?
           config['title_below_image'] = title_below_image unless title_below_image.nil?
+          config['background'] = background if background
           screenshot = Frameit::Screenshot.new(screenshot_path, Frameit::Color::BLACK, config, nil)
           Frameit::Editor.new(screenshot, config).frame!
         end
@@ -149,6 +150,18 @@ describe Frameit do
 
           finals = convert_args.select { |args| args.include?("png:exclude-chunks=date,time") }
           expect(finals.map(&:first)).to eq([background_commands.first.last] * 2)
+        end
+
+        it "draws a gradient background at the screenshot's size" do
+          expect(MiniMagick::Image).not_to receive(:open).with(start_with("gradient:"))
+          frame_screenshot(background: "gradient:#03A9F4-#0277BD")
+
+          width, height = FastImage.size('./frameit/spec/fixtures/editor/apostrophes.png')
+          background_commands = convert_args.select { |args| args.include?("gradient:#03A9F4-#0277BD") }
+          expect(background_commands).to match([["-size", "#{width}x#{height}", "gradient:#03A9F4-#0277BD", end_with(".miff")]])
+
+          final = convert_args.select { |args| args.include?("png:exclude-chunks=date,time") }
+          expect(final.first.first).to eq(background_commands.first.last)
         end
 
         # The background is 750 wide with a padding of 50 on each side

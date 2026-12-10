@@ -74,6 +74,24 @@ module FastlaneCore
       return ids.include?(finger_print)
     end
 
+    # For certificates that are not for code signing, such as pass type ID and Apple Pay ones:
+    # looks for a valid identity under the basic policy instead of the code signing one
+    def self.installed_identity?(path, in_keychain: nil)
+      UI.user_error!("Could not find file '#{path}'") unless File.exist?(path)
+
+      in_keychain &&= FastlaneCore::Helper.keychain_path(in_keychain)
+      install_missing_wwdr_certificates(in_keychain: in_keychain)
+      finger_print = sha1_fingerprint(path)
+      return true if Security::Identity.find(policy: nil, keychain: in_keychain).map(&:sha1).include?(finger_print)
+
+      invalid = Security::Identity.find(policy: nil, valid_only: false, keychain: in_keychain).find { |identity| identity.sha1 == finger_print && identity.status }
+      UI.error("The certificate '#{path}' is in the keychain, but macOS does not accept it: #{invalid.status}") if invalid
+      false
+    rescue Security::Error => e
+      UI.error("Could not list the identities: #{e.message}")
+      false
+    end
+
     # Legacy Method, use `installed?` instead
     def self.is_installed?(path)
       installed?(path)

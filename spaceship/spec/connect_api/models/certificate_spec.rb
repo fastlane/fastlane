@@ -71,6 +71,85 @@ describe Spaceship::ConnectAPI::Certificate do
     end
   end
 
+  describe '#create' do
+    it 'creates a certificate without relationships by default' do
+      expect(Spaceship::ConnectAPI).to receive(:post_certificate).with(
+        attributes: {
+          certificateType: Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION,
+          csrContent: "csr content"
+        },
+        relationships: nil
+      ).and_return(double(to_models: []))
+
+      Spaceship::ConnectAPI::Certificate.create(
+        certificate_type: Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION,
+        csr_content: "csr content"
+      )
+    end
+
+    it 'creates a Pass Type ID certificate with a passTypeId relationship' do
+      expect(Spaceship::ConnectAPI).to receive(:post_certificate).with(
+        attributes: {
+          certificateType: Spaceship::ConnectAPI::Certificate::CertificateType::PASS_TYPE_ID,
+          csrContent: "csr content"
+        },
+        relationships: {
+          passTypeId: {
+            data: {
+              type: "passTypeIds",
+              id: "4B77K434AB"
+            }
+          }
+        }
+      ).and_return(double(to_models: []))
+
+      Spaceship::ConnectAPI::Certificate.create(
+        certificate_type: Spaceship::ConnectAPI::Certificate::CertificateType::PASS_TYPE_ID,
+        csr_content: "csr content",
+        pass_type_id: "4B77K434AB"
+      )
+    end
+
+    it 'creates an Apple Pay certificate with a merchantId relationship' do
+      expect(Spaceship::ConnectAPI).to receive(:post_certificate).with(
+        attributes: {
+          certificateType: Spaceship::ConnectAPI::Certificate::CertificateType::APPLE_PAY,
+          csrContent: "csr content"
+        },
+        relationships: {
+          merchantId: {
+            data: {
+              type: "merchantIds",
+              id: "6C88L545BC"
+            }
+          }
+        }
+      ).and_return(double(to_models: []))
+
+      Spaceship::ConnectAPI::Certificate.create(
+        certificate_type: Spaceship::ConnectAPI::Certificate::CertificateType::APPLE_PAY,
+        csr_content: "csr content",
+        merchant_id: "6C88L545BC"
+      )
+    end
+  end
+
+  describe '#create_certificate_signing_request' do
+    it 'uses an RSA 2048 key by default' do
+      csr, key = Spaceship::ConnectAPI::Certificate.create_certificate_signing_request
+      expect(key).to be_an_instance_of(OpenSSL::PKey::RSA)
+      expect(key.n.num_bits).to eq(2048)
+      expect(csr.verify(csr.public_key)).to be(true)
+    end
+
+    it 'uses an EC P-256 key for an Apple Pay payment processing certificate' do
+      csr, key = Spaceship::ConnectAPI::Certificate.create_certificate_signing_request(certificate_type: Spaceship::ConnectAPI::Certificate::CertificateType::APPLE_PAY)
+      expect(key).to be_an_instance_of(OpenSSL::PKey::EC)
+      expect(key.group.curve_name).to eq("prime256v1")
+      expect(csr.verify(csr.public_key)).to be(true)
+    end
+  end
+
   describe '#valid?' do
     let!(:certificate) do
       certificates_response = JSON.parse(File.read(File.join('spaceship', 'spec', 'connect_api', 'fixtures', 'provisioning', 'certificates.json')))
