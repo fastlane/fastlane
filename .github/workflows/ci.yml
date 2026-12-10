@@ -38,7 +38,7 @@ jobs:
           - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '26.6', ruby: '4.0', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '27.0', ruby: '4.0', rubyopt: '-W0', os: 'xcode-27' }
-          - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true }
+          - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true, bundler: 'latest' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'windows-2022' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04' }
     steps:
@@ -60,6 +60,8 @@ jobs:
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby }}
+          # Bundler 2.7.2, from Gemfile.lock, fails on Ruby 4.1; fixed in Bundler 4.0.12 (ruby/rubygems#9529)
+          bundler: ${{ matrix.bundler || 'Gemfile.lock' }}
           bundler-cache: true
 
       - name: Debug | Ruby version

@@ -34,8 +34,8 @@ jobs:
         ruby: ['3.3', '3.4', '4.0']
         # No Windows build of the preview in ruby/setup-ruby
         include:
-          - { os: ubuntu-latest, ruby: '4.1.0-preview2', preview: true }
-          - { os: macos-latest, ruby: '4.1.0-preview2', preview: true }
+          - { os: ubuntu-latest, ruby: '4.1.0-preview2', preview: true, bundler: 'latest' }
+          - { os: macos-latest, ruby: '4.1.0-preview2', preview: true, bundler: 'latest' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +43,8 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby }}
+          # Bundler 2.7.2, from Gemfile.lock, fails on Ruby 4.1; fixed in Bundler 4.0.12 (ruby/rubygems#9529)
+          bundler: ${{ matrix.bundler || 'Gemfile.lock' }}
           bundler-cache: true
 
       - name: Build gem
