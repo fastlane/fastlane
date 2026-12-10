@@ -25,4 +25,11 @@ describe Frameit::MacEditor do
 
     Frameit::MacEditor.new(screenshot, config).frame!
   end
+
+  it "asks for an image file instead of a color or gradient background" do
+    config["background"] = "gradient:#03A9F4-#0277BD"
+    screenshot = Frameit::Screenshot.new(screenshot_path, nil, config, Frameit::Platform::IOS)
+
+    expect { Frameit::MacEditor.new(screenshot, config).frame! }.to raise_error(FastlaneCore::Interface::FastlaneError, /not supported for Mac screenshots.*use an image file/)
+  end
 end
