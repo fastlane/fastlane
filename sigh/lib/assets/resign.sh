@@ -953,6 +953,7 @@ function resign {
 
     # Remove the temporary files if they were created before generating ipa
     rm -f "$TEMP_DIR/newEntitlements"
+    rm -f "$SIGNING_ENTITLEMENTS"
     rm -f "$PROFILE_ENTITLEMENTS"
     rm -f "$APP_ENTITLEMENTS"
     rm -f "$PATCHED_ENTITLEMENTS"
