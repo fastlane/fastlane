@@ -50,5 +50,33 @@ describe Fastlane::Helper::DotenvHelper do
       expect(Dotenv).to receive(:overload).with('/base/path/.env.two')
       subject.class.load_dot_envs_from('one,two', '/base/path')
     end
+
+    describe "\\n in a double-quoted value" do
+      around do |example|
+        Dir.mktmpdir do |dir|
+          File.write(File.join(dir, ".env"), %(DOTENV_HELPER_SPEC_DEFAULT="a\\nb"\n))
+          File.write(File.join(dir, ".env.one"), %(DOTENV_HELPER_SPEC_ONE="a\\nb"\n))
+          @dir = dir
+          example.run
+        ensure
+          %w(DOTENV_HELPER_SPEC_DEFAULT DOTENV_HELPER_SPEC_ONE DOTENV_LINEBREAK_MODE).each { |key| ENV.delete(key) }
+        end
+      end
+
+      it "becomes a line break, as with dotenv 2, and the mode is not left in ENV" do
+        subject.class.load_dot_envs_from('one', @dir)
+
+        expect(ENV.values_at("DOTENV_HELPER_SPEC_DEFAULT", "DOTENV_HELPER_SPEC_ONE")).to eq(["a\nb", "a\nb"])
+        expect(ENV.key?("DOTENV_LINEBREAK_MODE")).to be(false)
+      end
+
+      it "follows the DOTENV_LINEBREAK_MODE the user set" do
+        ENV["DOTENV_LINEBREAK_MODE"] = "strict"
+        subject.class.load_dot_envs_from('one', @dir)
+
+        expect(ENV["DOTENV_HELPER_SPEC_ONE"]).to eq(Gem.loaded_specs["dotenv"].version >= Gem::Version.new("3") ? "a\\nb" : "a\nb")
+        expect(ENV["DOTENV_LINEBREAK_MODE"]).to eq("strict")
+      end
+    end
   end
 end
