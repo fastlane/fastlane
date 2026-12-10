@@ -65,7 +65,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency('bundler', '>= 2.4.0', '< 5.0.0') # Used for fastlane plugins
   spec.add_dependency('CFPropertyList', '>= 2.3', '< 5.0.0') # Needed to be able to read binary plist format
   spec.add_dependency('colored', '~> 1.2') # colored terminal output
-  spec.add_dependency('commander', '~> 4.6') # CLI parser
+  spec.add_dependency('commander', '>= 4.6', '< 7.0') # CLI parser
   spec.add_dependency('dotenv', '>= 2.1.1', '< 3.0.0')
   spec.add_dependency('emoji_regex', '>= 0.1', '< 4.0') # Used to scan for Emoji in the changelog
   spec.add_dependency('erb', '>= 4.0', '< 7.0') # Used for templating
@@ -81,7 +81,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency('google-apis-androidpublisher_v3', '~> 0.99') # Google API Client to access Play Publishing API
   spec.add_dependency('google-apis-playcustomapp_v1', '~> 0.1') # Google API Client to access Custom app Publishing API
   spec.add_dependency('google-cloud-storage', '~> 1.31') # Access Google Cloud Storage for match
-  spec.add_dependency('highline', '~> 2.0') # user inputs (e.g. passwords)
+  spec.add_dependency('highline', '>= 2.0', '< 4.0') # user inputs (e.g. passwords)
   spec.add_dependency('json', '< 3.0.0') # Because sometimes it's just not installed
   spec.add_dependency('jwt', '>= 2.10.3', '< 4') # Used for generating authentication tokens for App Store Connect API
   spec.add_dependency('mini_magick', '>= 4.9.4', '< 5.0.0') # To open, edit and export PSD files
