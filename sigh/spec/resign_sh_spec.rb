@@ -627,5 +627,16 @@ describe "resign.sh" do
         expect(signed_application_identifiers(dir, entitlements, "PPPPPPPPPP")["Test.app/PlugIns/Widget.appex"]).to eq("PPPPPPPPPP.com.example.test.widget")
       end
     end
+
+    it "leaves none of its temporary files in the ipa" do
+      Dir.mktmpdir do |dir|
+        entitlements = File.join(dir, "app.entitlements")
+        File.write(entitlements, entitlements_plist)
+
+        signed_application_identifiers(dir, entitlements, "ABCDE12345")
+        entries, = Open3.capture2("zipinfo", "-1", File.join(dir, "resigned.ipa"))
+        expect(entries.lines.map(&:chomp).reject { |entry| entry.start_with?("Payload/") }).to eq([])
+      end
+    end
   end
 end
