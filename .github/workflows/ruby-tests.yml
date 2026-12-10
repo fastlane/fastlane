@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ruby:
-        description: 'Ruby version known to ruby/setup-ruby, e.g. 4.1.0-preview1 or head'
+        description: 'Ruby version known to ruby/setup-ruby, e.g. 4.1.0-preview2 or head'
         required: true
-        default: '4.1.0-preview1'
+        default: '4.1.0-preview2'
       xcode:
         description: 'Xcode version installed on the macOS runner, e.g. 16.4 on macos-15, 26.6 on macos-26, 27.0 on xcode-27'
         required: true
