@@ -26,6 +26,10 @@ module Fastlane
       def self.load_dot_envs_from(env_cl_param, base_path)
         require 'dotenv'
 
+        # dotenv 3 keeps \n in double-quoted values as is: turn it into a line break, as dotenv 2 did, unless the user chose
+        set_linebreak_mode = !ENV.key?("DOTENV_LINEBREAK_MODE")
+        ENV["DOTENV_LINEBREAK_MODE"] = "legacy" if set_linebreak_mode
+
         # Making sure the default '.env' and '.env.default' get loaded
         env_file = File.join(base_path, '.env')
         env_default_file = File.join(base_path, '.env.default')
@@ -44,6 +48,8 @@ module Fastlane
           UI.success("Loading from '#{env_file}'")
           Dotenv.overload(env_file)
         end
+      ensure
+        ENV.delete("DOTENV_LINEBREAK_MODE") if set_linebreak_mode && ENV["DOTENV_LINEBREAK_MODE"] == "legacy"
       end
     end
   end

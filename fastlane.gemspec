@@ -66,7 +66,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency('CFPropertyList', '>= 2.3', '< 5.0.0') # Needed to be able to read binary plist format
   spec.add_dependency('colored', '~> 1.2') # colored terminal output
   spec.add_dependency('commander', '>= 4.6', '< 7.0') # CLI parser
-  spec.add_dependency('dotenv', '>= 2.1.1', '< 3.0.0')
+  spec.add_dependency('dotenv', '>= 2.1.1', '< 4.0.0')
   spec.add_dependency('emoji_regex', '>= 0.1', '< 4.0') # Used to scan for Emoji in the changelog
   spec.add_dependency('erb', '>= 4.0', '< 7.0') # Used for templating
   spec.add_dependency('excon', '>= 1.0.0', '< 2.0.0') # Great HTTP Client
