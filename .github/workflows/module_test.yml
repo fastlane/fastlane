@@ -26,10 +26,16 @@ jobs:
     env:
       GEM_HOME: ${{ github.workspace }}/sandbox_gems
       GEM_PATH: ${{ github.workspace }}/sandbox_gems
+    # A Ruby preview can fail without failing the run or cancelling the other legs
+    continue-on-error: ${{ matrix.preview == true }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         ruby: ['3.3', '3.4', '4.0']
+        # No Windows build of the preview in ruby/setup-ruby
+        include:
+          - { os: ubuntu-latest, ruby: '4.1.0-preview2', preview: true }
+          - { os: macos-latest, ruby: '4.1.0-preview2', preview: true }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
