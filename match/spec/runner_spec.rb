@@ -68,7 +68,7 @@ describe Match do
           expect(fake_storage).to receive(:clear_changes).and_return(nil)
           allow(fake_storage).to receive(:working_directory).and_return(repo_dir)
           allow(fake_storage).to receive(:prefixed_working_directory).and_return(repo_dir)
-          expect(Match::Generator).to receive(:generate_certificate).with(config, :distribution, fake_storage.working_directory, specific_cert_type: nil).and_return(cert_path)
+          expect(Match::Generator).to receive(:generate_certificate).with(config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil).and_return(cert_path)
           expect(Match::Generator).to receive(:generate_provisioning_profile).with(params: config,
                                                                                 prov_type: :appstore,
                                                                            certificate_id: "something",
@@ -140,7 +140,7 @@ describe Match do
           allow(fake_storage).to receive(:working_directory).and_return(repo_dir)
           allow(fake_storage).to receive(:prefixed_working_directory).and_return(repo_dir)
 
-          expect(Match::Generator).to receive(:generate_certificate).with(config, :distribution, fake_storage.working_directory, specific_cert_type: nil).and_return(cert_path)
+          expect(Match::Generator).to receive(:generate_certificate).with(config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil).and_return(cert_path)
 
           # The new certificate is uploaded to storage right after being created,
           # before any provisioning profile work (https://github.com/fastlane/fastlane/issues/30140)
@@ -352,7 +352,7 @@ describe Match do
 
           # Certificates
           # Ensure a new certificate is not generated.
-          expect(Match::Generator).not_to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil)
+          expect(Match::Generator).not_to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil)
           # Installed, without depending on or changing the real keychain.
           allow(FastlaneCore::CertChecker).to receive(:installed?).and_return(false)
           expect(Match::Utils).to receive(:import).with("#{repo_dir}/certs/distribution/E7P4EE896K.p12", "login.keychain", password: nil, skip_set_partition_list: false)
@@ -428,7 +428,7 @@ describe Match do
 
           # Certificate generator
           # Ensure a new certificate is generated.
-          expect(Match::Generator).to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil).and_return(new_stored_valid_cert_path)
+          expect(Match::Generator).to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil).and_return(new_stored_valid_cert_path)
 
           # Spaceship ensure helper
           spaceship_ensure = create_fake_spaceship_ensure
@@ -604,7 +604,7 @@ describe Match do
 
           # Certificate generator
           # Ensure a new certificate is generated.
-          expect(Match::Generator).to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil).and_return(new_stored_valid_cert_path)
+          expect(Match::Generator).to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil).and_return(new_stored_valid_cert_path)
 
           create_fake_spaceship_ensure
 
@@ -711,7 +711,7 @@ describe Match do
           expect(fake_storage).to receive(:clear_changes).and_return(nil)
           allow(fake_storage).to receive(:working_directory).and_return(repo_dir)
           allow(fake_storage).to receive(:prefixed_working_directory).and_return(repo_dir)
-          expect(Match::Generator).to receive(:generate_certificate).with(config, :distribution, fake_storage.working_directory, specific_cert_type: nil).and_return(cert_path)
+          expect(Match::Generator).to receive(:generate_certificate).with(config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil).and_return(cert_path)
           expect(Match::Generator).to_not(receive(:generate_provisioning_profile))
           expect(FastlaneCore::ProvisioningProfile).to_not(receive(:install))
           # The new certificate is uploaded to storage right after being created,
@@ -778,6 +778,21 @@ describe Match do
         stub_const('ENV', { "MATCH_PASSWORD" => '2"QAHg@v(Qp{=*n^' })
       end
 
+      # A certificate and key in storage, with the Pass Type ID in the subject as Apple writes it
+      def store_pass_certificate(path, pass_type_identifier)
+        key = OpenSSL::PKey::RSA.new(2048)
+        cert = OpenSSL::X509::Certificate.new
+        cert.subject = cert.issuer = OpenSSL::X509::Name.parse("/UID=#{pass_type_identifier}/CN=Pass Type ID: #{pass_type_identifier}/OU=ABCDE12345/C=US")
+        cert.public_key = key.public_key
+        cert.not_before = Time.now
+        cert.not_after = Time.now + 3600
+        cert.sign(key, OpenSSL::Digest.new("SHA256"))
+        FileUtils.mkdir_p(File.dirname(path))
+        File.binwrite(path, cert.to_der)
+        File.write(path.sub(".cer", ".p12"), "key")
+        path
+      end
+
       it "creates a pass type id certificate and skips provisioning profiles", requires_security: true do
         git_url = "https://github.com/fastlane/fastlane/tree/master/certificates"
         values = {
@@ -794,7 +809,7 @@ describe Match do
         create_fake_cache
         fake_storage = create_fake_storage(match_config: config, repo_dir: repo_dir)
 
-        expect(Match::Generator).to receive(:generate_certificate).with(config, :pass_type_id, repo_dir, specific_cert_type: nil).and_return(cert_path)
+        expect(Match::Generator).to receive(:generate_certificate).with(config, :pass_type_id, repo_dir, specific_cert_type: nil, pass_type_identifier: "pass.com.example.mypass").and_return(cert_path)
         expect(Match::Generator).not_to receive(:generate_provisioning_profile)
 
         expect(fake_storage).to receive(:save_changes!).with(
@@ -826,11 +841,8 @@ describe Match do
         }
         config = FastlaneCore::Configuration.create(Match::Options.available_options, values)
         repo_dir = Dir.mktmpdir
-        expired_cert_path = File.join(repo_dir, "certs", "pass_type_id", "EXPIRED.cer")
+        expired_cert_path = store_pass_certificate(File.join(repo_dir, "certs", "pass_type_id", "EXPIRED.cer"), "pass.com.example.mypass")
         expired_key_path = File.join(repo_dir, "certs", "pass_type_id", "EXPIRED.p12")
-        FileUtils.mkdir_p(File.dirname(expired_cert_path))
-        File.write(expired_cert_path, "cert")
-        File.write(expired_key_path, "key")
         new_cert_path = File.join(repo_dir, "certs", "pass_type_id", "NEW.cer")
 
         allow(Spaceship::ConnectAPI).to receive(:token).and_return("fake_api_token")
@@ -840,7 +852,7 @@ describe Match do
         expect(fake_encryption).to receive(:encrypt_files).and_return(nil)
 
         expect(Match::Utils).to receive(:is_cert_valid?).with(expired_cert_path).and_return(false)
-        expect(Match::Generator).to receive(:generate_certificate).with(config, :pass_type_id, repo_dir, specific_cert_type: nil).and_return(new_cert_path)
+        expect(Match::Generator).to receive(:generate_certificate).with(config, :pass_type_id, repo_dir, specific_cert_type: nil, pass_type_identifier: "pass.com.example.mypass").and_return(new_cert_path)
         expect(fake_storage).to receive(:save_changes!).with(
           files_to_commit: [new_cert_path, new_cert_path.sub(".cer", ".p12")],
           files_to_delete: [expired_cert_path, expired_key_path],
@@ -865,10 +877,7 @@ describe Match do
         }
         config = FastlaneCore::Configuration.create(Match::Options.available_options, values)
         repo_dir = Dir.mktmpdir
-        cert_path = File.join(repo_dir, "certs", "pass_type_id", "VALID.cer")
-        FileUtils.mkdir_p(File.dirname(cert_path))
-        File.write(cert_path, "cert")
-        File.write(cert_path.sub(".cer", ".p12"), "key")
+        cert_path = store_pass_certificate(File.join(repo_dir, "certs", "pass_type_id", "VALID.cer"), "pass.com.example.mypass")
 
         create_fake_cache
         fake_storage = create_fake_storage(match_config: config, repo_dir: repo_dir)
@@ -891,7 +900,7 @@ describe Match do
         Match::Runner.new.run(config)
       end
 
-      it "fails when multiple pass type identifiers are given" do
+      it "syncs a certificate for each pass type identifier, picked by the identifier in its subject", requires_security: true do
         values = {
           app_identifier: ["pass.com.example.a", "pass.com.example.b"],
           type: "pass_type_id",
@@ -899,10 +908,34 @@ describe Match do
           username: "flapple@something.com"
         }
         config = FastlaneCore::Configuration.create(Match::Options.available_options, values)
+        repo_dir = Dir.mktmpdir
+        cert_a = store_pass_certificate(File.join(repo_dir, "certs", "pass_type_id", "CERTA.cer"), "pass.com.example.a")
+        store_pass_certificate(File.join(repo_dir, "certs", "pass_type_id", "OTHER.cer"), "pass.com.example.other")
+        cert_b = File.join(repo_dir, "certs", "pass_type_id", "CERTB.cer")
 
-        expect do
-          Match::Runner.new.run(config)
-        end.to raise_error(/Only one Pass Type ID identifier can be synced/)
+        create_fake_cache
+        fake_storage = create_fake_storage(match_config: config, repo_dir: repo_dir)
+        fake_encryption = create_fake_encryption(storage: fake_storage, expected_decrypt_count: 2)
+        expect(fake_encryption).to receive(:encrypt_files).and_return(nil)
+
+        # pass.com.example.b has no certificate: one is created for it, not taken from the other passes
+        expect(Match::Generator).to receive(:generate_certificate).with(config, :pass_type_id, repo_dir, specific_cert_type: nil, pass_type_identifier: "pass.com.example.b").and_return(cert_b)
+        expect(Match::Generator).not_to receive(:generate_certificate).with(anything, anything, anything, hash_including(pass_type_identifier: "pass.com.example.a"))
+        expect(fake_storage).to receive(:save_changes!).with(files_to_commit: [cert_b, cert_b.sub(".cer", ".p12")], files_to_delete: [], clear_working_directory: false)
+
+        allow(Match::Utils).to receive(:is_cert_valid?).and_return(true)
+        expect(FastlaneCore::CertChecker).to receive(:installed_identity?).with(cert_a, in_keychain: nil).and_return(true)
+        allow(Match::Utils).to receive(:get_cert_info).and_return([])
+        allow(Match::TablePrinter).to receive(:print_certificate_info)
+
+        spaceship = +"spaceship"
+        allow(spaceship).to receive(:team_id).and_return("")
+        expect(Match::SpaceshipEnsure).to receive(:new).and_return(spaceship)
+        expect(spaceship).to receive(:pass_type_id_exists).with(username: "flapple@something.com", pass_type_identifier: "pass.com.example.a").and_return(true)
+        expect(spaceship).to receive(:pass_type_id_exists).with(username: "flapple@something.com", pass_type_identifier: "pass.com.example.b").and_return(true)
+        expect(spaceship).to receive(:certificates_exists).with(hash_including(certificate_ids: ["CERTA", "CERTB"])).and_return(true)
+
+        Match::Runner.new.run(config)
       end
     end
 

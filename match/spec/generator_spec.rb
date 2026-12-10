@@ -103,7 +103,7 @@ describe Match::Generator do
               expect(cert_config[:type]).to eq("pass_type_id")
               expect(cert_config[:identifier]).to eq("pass.com.example.mypass")
             end
-            Match::Generator.generate_certificate(params.merge(type: "pass_type_id", app_identifier: ["pass.com.example.mypass"]), :pass_type_id, "workspace")
+            Match::Generator.generate_certificate(params.merge(type: "pass_type_id"), :pass_type_id, "workspace", pass_type_identifier: "pass.com.example.mypass")
           end
         end
       end

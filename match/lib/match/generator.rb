@@ -4,7 +4,7 @@ require_relative 'profile_includes'
 module Match
   # Generate missing resources
   class Generator
-    def self.generate_certificate(params, cert_type, working_directory, specific_cert_type: nil)
+    def self.generate_certificate(params, cert_type, working_directory, specific_cert_type: nil, pass_type_identifier: nil)
       require 'cert/runner'
       require 'cert/options'
 
@@ -24,7 +24,7 @@ module Match
         platform: platform,
         development: params[:type] == "development",
         type: specific_cert_type,
-        identifier: cert_type.to_sym == :pass_type_id ? Array(params[:app_identifier]).flatten.first : nil,
+        identifier: pass_type_identifier,
         generate_apple_certs: params[:generate_apple_certs],
         output_path: output_path,
         force: true, # we don't need a certificate without its private key, we only care about a new certificate

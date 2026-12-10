@@ -54,7 +54,6 @@ module Match
       is_pass_type = params[:type] == "pass_type_id"
       if is_pass_type
         UI.user_error!("You need to provide the Pass Type ID identifier (e.g. 'pass.com.example.mypass') via the `app_identifier` option when using the 'pass_type_id' type") if app_identifiers.empty?
-        UI.user_error!("Only one Pass Type ID identifier can be synced per `match` run when using the 'pass_type_id' type, but got #{app_identifiers.count}: #{app_identifiers.join(', ')}") if app_identifiers.count > 1
       end
 
       # Choose the right storage and encryption implementations
@@ -97,8 +96,11 @@ module Match
         end
       end
 
-      # Certificate
-      cert_id = fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs])
+      # Certificate, one for each Pass Type ID with the 'pass_type_id' type
+      main_cert_ids = (is_pass_type ? app_identifiers : [nil]).map do |pass_type_identifier|
+        fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], pass_type_identifier: pass_type_identifier)
+      end
+      cert_id = main_cert_ids.first
 
       # Mac Installer Distribution Certificate
       additional_cert_types = params[:additional_cert_types] || []
@@ -113,7 +115,7 @@ module Match
         )
       end
 
-      cert_ids << cert_id
+      cert_ids.concat(main_cert_ids)
       spaceship.certificates_exists(username: params[:username], certificate_ids: cert_ids, platform: params[:platform], profile_type: profile_type, cached_certificates: self.cache.certificates) if spaceship
 
       # Provisioning Profiles
@@ -178,12 +180,18 @@ module Match
 
     RENEWABLE_CERT_TYPES_VIA_API = [:mac_installer_distribution, :development, :distribution, :enterprise, :pass_type_id]
 
-    def fetch_certificate(params: nil, renew_expired_certs: false, specific_cert_type: nil)
+    def fetch_certificate(params: nil, renew_expired_certs: false, specific_cert_type: nil, pass_type_identifier: nil)
       cert_type = Match.cert_type_sym(specific_cert_type || params[:type])
       certificate_id = specific_cert_type.nil? ? params[:certificate_id] : nil
 
       certs = Dir[File.join(prefixed_working_directory, "certs", cert_type.to_s, "*.cer")]
       keys = Dir[File.join(prefixed_working_directory, "certs", cert_type.to_s, "*.p12")]
+
+      # Pass type ID certificates share a folder: keep the ones whose subject names this Pass Type ID
+      if pass_type_identifier
+        certs = certs.select { |path| Utils.cert_user_id(path) == pass_type_identifier }
+        keys = keys.select { |path| certs.include?(path.sub(/\.p12\z/, ".cer")) }
+      end
 
       storage_has_certs = certs.count != 0 && keys.count != 0
 
@@ -223,9 +231,9 @@ module Match
       end
 
       if !storage_has_certs
-        UI.important("Couldn't find a valid code signing identity for #{cert_type}... creating one for you now")
+        UI.important("Couldn't find a valid code signing identity for #{[cert_type, pass_type_identifier].compact.join(' ')}... creating one for you now")
         UI.crash!("No code signing identity found and cannot create a new one because you enabled `readonly`") if params[:readonly]
-        cert_path = Generator.generate_certificate(params, cert_type, prefixed_working_directory, specific_cert_type: specific_cert_type)
+        cert_path = Generator.generate_certificate(params, cert_type, prefixed_working_directory, specific_cert_type: specific_cert_type, pass_type_identifier: pass_type_identifier)
         private_key_path = cert_path.gsub(".cer", ".p12")
 
         self.files_to_commit << cert_path
