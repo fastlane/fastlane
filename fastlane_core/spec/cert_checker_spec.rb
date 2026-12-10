@@ -55,6 +55,26 @@ describe FastlaneCore do
       let(:cert_path) { "./fastlane_core/spec/fixtures/certificates/AppleWWDRCAG6.pem" }
       let(:sha1) { FastlaneCore::CertChecker.sha1_fingerprint(cert_path) }
 
+      before do
+        allow(FastlaneCore::CertChecker).to receive(:install_missing_wwdr_certificates)
+      end
+
+      it 'installs the missing WWDR certificates first, as the identity is only valid with its issuer' do
+        allow(FastlaneCore::Helper).to receive(:keychain_path).with("test.keychain").and_return("/a b.keychain-db")
+        expect(FastlaneCore::CertChecker).to receive(:install_missing_wwdr_certificates).with(in_keychain: "/a b.keychain-db").ordered
+        expect(Security::Identity).to receive(:find).with(policy: nil, keychain: "/a b.keychain-db").ordered.and_return([Security::Identity.send(:new, sha1, "Pass Type ID: pass.com.example")])
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: "test.keychain")).to be(true)
+      end
+
+      it 'says why macOS does not accept a certificate that is in the keychain' do
+        allow(Security::Identity).to receive(:find).with(policy: nil, keychain: nil).and_return([])
+        allow(Security::Identity).to receive(:find).with(policy: nil, valid_only: false, keychain: nil).and_return([Security::Identity.send(:new, sha1, "Pass Type ID: pass.com.example", "CSSMERR_TP_NOT_TRUSTED")])
+        expect(FastlaneCore::UI).to receive(:error).with("The certificate '#{cert_path}' is in the keychain, but macOS does not accept it: CSSMERR_TP_NOT_TRUSTED")
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path)).to be(false)
+      end
+
       it 'finds the certificate among the identities of any policy' do
         allow(FastlaneCore::Helper).to receive(:keychain_path).with("test.keychain").and_return("/a b.keychain-db")
         expect(Security::Identity).to receive(:find).with(policy: nil, keychain: "/a b.keychain-db").and_return([Security::Identity.send(:new, sha1, "Apple Pay Payment Processing:merchant.com.example")])

@@ -279,6 +279,24 @@ git_branch("main")
 
 _match_ will reuse certificates and will create separate provisioning profiles for each app.
 
+#### Pass Type ID (Wallet pass) certificates
+
+_match_ can also create and sync Pass Type ID certificates (historically known as Passbook certificates), which are used to sign Apple Wallet passes. Pass the Pass Type ID identifier as the `app_identifier`:
+
+```no-highlight
+fastlane match pass_type_id --app_identifier pass.com.example.mypass
+```
+
+or in your `Fastfile`:
+
+```ruby-skip-tests
+match(type: "pass_type_id", app_identifier: "pass.com.example.mypass")
+```
+
+The Pass Type ID needs to be [registered on the Apple Developer Portal](https://developer.apple.com/account/resources/identifiers/list/passTypeId) first. Since Pass Type ID certificates don't use provisioning profiles, only the certificate and its private key are created and synced. Several Pass Type IDs can share a storage and a run, e.g. `app_identifier: ["pass.com.example.a", "pass.com.example.b"]`: each gets its own certificate, which _match_ finds by the Pass Type ID in the certificate's subject.
+
+With `renew_expired_certs`, _match_ replaces an expired Pass Type ID certificate with a new certificate, also when using an App Store Connect API key. Apple doesn't let an API key revoke pass certificates, so `match nuke` doesn't support this type.
+
 #### Passphrase
 
 *Git Repo storage only*

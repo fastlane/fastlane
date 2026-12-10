@@ -35,6 +35,11 @@ module Match
       (base_environment_variable_name(app_identifier: app_identifier, type: type, platform: platform) + ["certificate-name"]).join("_")
     end
 
+    # The UID in a certificate's subject: for a pass type ID certificate, its Pass Type ID
+    def self.cert_user_id(cert_path)
+      OpenSSL::X509::Certificate.new(File.binread(cert_path)).subject.to_a.find { |key, _value, _type| key == "UID" }&.[](1)
+    end
+
     def self.get_cert_info(cer_certificate)
       # can receive a certificate path or the file data
       begin
