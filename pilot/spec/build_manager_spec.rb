@@ -599,6 +599,13 @@ describe "Build Manager" do
   end
 
   describe "#upload" do
+    before(:each) do
+      # Prevent class-level Spaceship::ConnectAPI.client state from leaking
+      # in from other spec files (e.g. spaceship_spec.rb sets a real client
+      # that holds references to doubles which expire between examples).
+      allow(Spaceship::ConnectAPI).to receive(:client).and_return(nil)
+    end
+
     describe "shows the correct notices" do
       let(:fake_build_manager) { Pilot::BuildManager.new }
       let(:fake_app_id) { 123 }
@@ -921,13 +928,13 @@ describe "Build Manager" do
     end
 
     it "with Individual API Key" do
-      options = { username: "josh" }
+      options = {}
       allow(Spaceship::ConnectAPI).to receive(:token).and_return(Spaceship::ConnectAPI::Token.from(filepath: fake_individual_api_key_json_path))
 
       transporter = fake_manager.send(:transporter_for_selected_team, options)
-      expect(transporter.instance_variable_get(:@jwt)).to(be_nil)
-      expect(transporter.instance_variable_get(:@user)).to eq("josh")
-      expect(transporter.instance_variable_get(:@password)).to eq("DELIVERPASS")
+      expect(transporter.instance_variable_get(:@jwt)).not_to(be_nil)
+      expect(transporter.instance_variable_get(:@user)).to be_nil
+      expect(transporter.instance_variable_get(:@password)).to be_nil
       expect(transporter.instance_variable_get(:@provider_short_name)).to(be_nil)
     end
 
