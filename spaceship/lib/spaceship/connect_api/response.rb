@@ -57,6 +57,29 @@ module Spaceship
         return next_pages(count: nil, &block)
       end
 
+      # The App Store Connect API's maximum `limit`; `limit` is the page size there
+      MAX_PAGE_SIZE = 200
+
+      # The page size to request for at most `limit` results (all of them when nil)
+      def self.page_size(limit)
+        limit.nil? ? MAX_PAGE_SIZE : [limit, MAX_PAGE_SIZE].min
+      end
+
+      # The models of this page and the next ones, stopping once `max` are read (all pages when nil).
+      # With a block, only the models it accepts are kept and counted.
+      def models_up_to(max, &filter)
+        models = []
+        resp = self
+        until resp.nil?
+          page_models = resp.to_models
+          page_models = page_models.select(&filter) if filter
+          models.concat(page_models)
+          return models.first(max) if max && models.count >= max
+          resp = resp.next_page
+        end
+        return models
+      end
+
       def to_models
         return [] if body.nil?
         model_or_models = Spaceship::ConnectAPI::Models.parse(body)

@@ -128,24 +128,20 @@ module Spaceship
       # API
       #
 
-      def self.all(client: nil, app_id: nil, version: nil, build_number: nil, platform: nil, processing_states: "PROCESSING,FAILED,INVALID,VALID", includes: ESSENTIAL_INCLUDES, sort: "-uploadedDate", limit: 30)
+      # @param limit [Integer, nil] how many builds to return at most, counted after the platform filter; all of them when nil
+      def self.all(client: nil, app_id: nil, version: nil, build_number: nil, platform: nil, processing_states: "PROCESSING,FAILED,INVALID,VALID", includes: ESSENTIAL_INCLUDES, sort: "-uploadedDate", limit: nil)
         client ||= Spaceship::ConnectAPI
-        resps = client.get_builds(
+        resp = client.get_builds(
           filter: { app: app_id, "preReleaseVersion.version" => version, version: build_number, processingState: processing_states },
           includes: includes,
           sort: sort,
-          limit: limit
-        ).all_pages
-        models = resps.flat_map(&:to_models)
+          limit: Spaceship::ConnectAPI::Response.page_size(limit)
+        )
 
         # Filtering after models are fetched since there is no way to do this in a query param filter
-        if platform
-          models = models.select do |build|
-            build.pre_release_version && build.pre_release_version.platform == platform
-          end
+        return resp.models_up_to(limit) do |build|
+          platform.nil? || (build.pre_release_version && build.pre_release_version.platform == platform)
         end
-
-        return models
       end
 
       def self.get(client: nil, build_id: nil, includes: ESSENTIAL_INCLUDES)

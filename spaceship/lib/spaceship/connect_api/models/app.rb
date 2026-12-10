@@ -319,15 +319,11 @@ module Spaceship
         return get_app_store_versions(client: client, filter: filter, includes: includes).first
       end
 
+      # @param limit [Integer, nil] how many versions to return at most; all of them when nil
       def get_app_store_versions(client: nil, filter: {}, includes: Spaceship::ConnectAPI::AppStoreVersion::ESSENTIAL_INCLUDES, limit: nil, sort: nil)
         client ||= Spaceship::ConnectAPI
-        if limit.nil?
-          resps = client.get_app_store_versions(app_id: id, filter: filter, includes: includes, limit: limit, sort: sort).all_pages
-          return resps.flat_map(&:to_models)
-        else
-          resp = client.get_app_store_versions(app_id: id, filter: filter, includes: includes, limit: limit, sort: sort)
-          return resp.to_models
-        end
+        resp = client.get_app_store_versions(app_id: id, filter: filter, includes: includes, limit: Spaceship::ConnectAPI::Response.page_size(limit), sort: sort)
+        return resp.models_up_to(limit)
       end
 
       #
@@ -378,13 +374,14 @@ module Spaceship
       # Builds
       #
 
+      # @param limit [Integer, nil] how many builds to return at most; all of them when nil
       def get_builds(client: nil, filter: {}, includes: nil, limit: nil, sort: nil)
         client ||= Spaceship::ConnectAPI
         filter ||= {}
         filter[:app] = id
 
-        resps = client.get_builds(filter: filter, includes: includes, limit: limit, sort: sort).all_pages
-        return resps.flat_map(&:to_models)
+        resp = client.get_builds(filter: filter, includes: includes, limit: Spaceship::ConnectAPI::Response.page_size(limit), sort: sort)
+        return resp.models_up_to(limit)
       end
 
       def get_build_deliveries(client: nil, filter: {}, includes: nil, limit: nil, sort: nil)
