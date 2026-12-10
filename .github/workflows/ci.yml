@@ -26,6 +26,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # Keeps Bundler from switching back to the lockfile's 2.7.2 during bundle install; empty on the other legs
+      BUNDLER_VERSION: ${{ matrix.bundler }}
     # A Ruby preview can fail without failing the run or cancelling the other legs
     continue-on-error: ${{ matrix.preview == true }}
     strategy:
@@ -38,7 +41,7 @@ jobs:
           - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '26.6', ruby: '4.0', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '27.0', ruby: '4.0', rubyopt: '-W0', os: 'xcode-27' }
-          - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true, bundler: 'latest' }
+          - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true, bundler: '4' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'windows-2022' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04' }
     steps:

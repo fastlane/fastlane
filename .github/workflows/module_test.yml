@@ -26,6 +26,8 @@ jobs:
     env:
       GEM_HOME: ${{ github.workspace }}/sandbox_gems
       GEM_PATH: ${{ github.workspace }}/sandbox_gems
+      # Keeps Bundler from switching back to the lockfile's 2.7.2 during bundle install; empty on the other legs
+      BUNDLER_VERSION: ${{ matrix.bundler }}
     # A Ruby preview can fail without failing the run or cancelling the other legs
     continue-on-error: ${{ matrix.preview == true }}
     strategy:
@@ -34,8 +36,8 @@ jobs:
         ruby: ['3.3', '3.4', '4.0']
         # No Windows build of the preview in ruby/setup-ruby
         include:
-          - { os: ubuntu-latest, ruby: '4.1.0-preview2', preview: true, bundler: 'latest' }
-          - { os: macos-latest, ruby: '4.1.0-preview2', preview: true, bundler: 'latest' }
+          - { os: ubuntu-latest, ruby: '4.1.0-preview2', preview: true, bundler: '4' }
+          - { os: macos-latest, ruby: '4.1.0-preview2', preview: true, bundler: '4' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
