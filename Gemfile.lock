@@ -16,7 +16,6 @@ PATH
       commander (>= 4.6, < 7.0)
       csv (~> 3.3)
       dotenv (>= 2.1.1, < 4.0.0)
-      emoji_regex (>= 0.1, < 16.0)
       erb (>= 4.0, < 7.0)
       excon (>= 1.0.0, < 2.0.0)
       faraday (~> 2.7)
@@ -113,7 +112,6 @@ GEM
       rake (>= 12.0.0, < 14.0.0)
     domain_name (0.6.20240107)
     dotenv (3.2.0)
-    emoji_regex (15.0.0)
     erb (6.0.7)
     excon (1.6.0)
       logger

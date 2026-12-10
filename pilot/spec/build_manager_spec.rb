@@ -35,8 +35,16 @@ describe "Build Manager" do
       expect(changelog).to eq(" Fixed ")
     end
     it "keeps symbols shown as text, such as © and ™" do
-      changelog = "© 2026 ACME™ ® ✔ ❤ ✈"
+      changelog = "© 2026 ACME™ ® ✔ ❤ ✈ v1.2 #3 *"
       expect(Pilot::BuildManager.sanitize_changelog(changelog)).to eq(changelog)
+    end
+    it "removes a whole sequence: skin tone, joined emoji, flag and keycap" do
+      changelog = Pilot::BuildManager.sanitize_changelog("👍🏽 👨‍👩‍👧‍👦 😶‍🌫 🏳️‍🌈 🇳🇴 🏴󠁧󠁢󠁳󠁣󠁴󠁿 1️⃣ ❤️ done")
+      expect(changelog).to eq("        done")
+    end
+    it "removes emoji added in Unicode 16 and 17, on a Ruby that knows them" do
+      skip("Ruby #{RUBY_VERSION} has Unicode #{RbConfig::CONFIG['UNICODE_VERSION']}") if Gem::Version.new(RbConfig::CONFIG["UNICODE_VERSION"]) < Gem::Version.new("17.0")
+      expect(Pilot::BuildManager.sanitize_changelog("🫩 Fixed 🫪")).to eq(" Fixed ")
     end
     it "removes less than symbols" do
       changelog = "I'm <script>man<<!"
