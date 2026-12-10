@@ -1,3 +1,4 @@
+require 'open3'
 require 'plist'
 require 'time'
 
@@ -52,7 +53,7 @@ module Snapshot
       # Kill and shutdown all currently running simulators so that the following settings
       # changes will be picked up when they are started again.
       Snapshot.kill_simulator # because of https://github.com/fastlane/fastlane/issues/2533
-      `xcrun simctl shutdown booted &> /dev/null`
+      Helper.backticks("xcrun simctl shutdown booted", print: FastlaneCore::Globals.verbose?)
 
       Fixes::SimulatorZoomFix.patch
       Fixes::HardwareKeyboardFix.patch
@@ -81,7 +82,10 @@ module Snapshot
 
       unless launcher_config.headless
         simulator_path = File.join(Helper.xcode_path, 'Applications', 'Simulator.app')
-        Helper.backticks("open -a #{simulator_path} -g", print: FastlaneCore::Globals.verbose?)
+        device_udid = TestCommandGenerator.device_udid(device_types.first)
+        command = "open -a #{simulator_path.shellescape} -g"
+        command += " --args -CurrentDeviceUDID #{device_udid}" if device_udid
+        Helper.backticks(command, print: FastlaneCore::Globals.verbose?)
       end
     end
 
@@ -94,23 +98,23 @@ module Snapshot
         device_udid = TestCommandGenerator.device_udid(device_type)
 
         UI.message("Launch Simulator #{device_type}")
-        if FastlaneCore::Helper.xcode_at_least?("13")
-          Helper.backticks("open -a Simulator.app --args -CurrentDeviceUDID #{device_udid} &> /dev/null")
-        else
-          Helper.backticks("xcrun instruments -w #{device_udid} &> /dev/null")
-        end
+        Helper.backticks("open -a Simulator.app --args -CurrentDeviceUDID #{device_udid}", print: FastlaneCore::Globals.verbose?)
+
+        # addmedia adds nothing to a simulator that is still booting
+        output, status = Open3.capture2e("xcrun", "simctl", "bootstatus", device_udid, "-b")
+        UI.important("Unable to boot #{device_type}: #{output.strip}") unless status.success?
 
         paths.each do |path|
           UI.message("Adding '#{path}'")
 
           # Attempting addmedia since addphoto and addvideo are deprecated
-          output = Helper.backticks("xcrun simctl addmedia #{device_udid} #{path.shellescape} &> /dev/null")
+          output = Helper.backticks("xcrun simctl addmedia #{device_udid} #{path.shellescape}", print: FastlaneCore::Globals.verbose?)
 
           # Run legacy addphoto and addvideo if addmedia isn't found
           # Output will be empty string if it was a success
           # Output will contain "usage: simctl" if command not found
           if output.include?('usage: simctl')
-            Helper.backticks("xcrun simctl add#{media_type} #{device_udid} #{path.shellescape} &> /dev/null")
+            Helper.backticks("xcrun simctl add#{media_type} #{device_udid} #{path.shellescape}", print: FastlaneCore::Globals.verbose?)
           end
         end
       end
@@ -121,7 +125,7 @@ module Snapshot
 
       UI.message("Launch Simulator #{device_type}")
       # Boot the simulator and wait for it to finish booting
-      Helper.backticks("xcrun simctl bootstatus #{device_udid} -b &> /dev/null")
+      Helper.backticks("xcrun simctl bootstatus #{device_udid} -b", print: FastlaneCore::Globals.verbose?)
 
       # "Booted" status is not enough for to adjust the status bar
       # Simulator could still be booting with Apple logo
@@ -143,14 +147,14 @@ module Snapshot
         arguments = "--time #{time_str} --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --operatorName '' --cellularBars 4 --batteryState charged --batteryLevel 100"
       end
 
-      Helper.backticks("xcrun simctl status_bar #{device_udid} override #{arguments} &> /dev/null")
+      Helper.backticks("xcrun simctl status_bar #{device_udid} override #{arguments}", print: FastlaneCore::Globals.verbose?)
     end
 
     def clear_status_bar(device_type)
       device_udid = TestCommandGenerator.device_udid(device_type)
 
       UI.message("Clearing Status Bar Override")
-      Helper.backticks("xcrun simctl status_bar #{device_udid} clear &> /dev/null")
+      Helper.backticks("xcrun simctl status_bar #{device_udid} clear", print: FastlaneCore::Globals.verbose?)
     end
 
     def uninstall_app(device_type)
@@ -166,7 +170,7 @@ module Snapshot
 
       UI.important("Erasing #{device_type}...")
 
-      `xcrun simctl erase #{device_udid} &> /dev/null`
+      Helper.backticks("xcrun simctl erase #{device_udid}", print: FastlaneCore::Globals.verbose?)
     end
 
     def localize_simulator(device_type, language, locale)

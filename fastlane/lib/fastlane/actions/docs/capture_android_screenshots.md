@@ -109,6 +109,8 @@ Ensure that the following permissions exist in your **src/debug/AndroidManifest.
 - Once complete run `fastlane screengrab` in your app project directory to generate screenshots
   - You will be prompted to provide any required parameters which are not in your **Screengrabfile** or provided as command line arguments
 - Your screenshots will be saved to `fastlane/metadata/android` in the directory where you ran _screengrab_
+- When `device_type` is not explicitly set, _screengrab_ reads `adb shell wm size` and `adb shell wm density` to calculate the smallest width in dp: below 600dp is `phone`, 600dp or more but below 720dp is `sevenInch`, and 720dp and up is `tenInch`. If either value is unavailable or malformed, _screengrab_ keeps the default `phone` device type
+- `fastlane screengrab --report_only` (or `report_only: true` in your lane) regenerates `screenshots.html` from the screenshots already there, without running the tests
 
 ## Improved screenshot capture with UI Automator
 

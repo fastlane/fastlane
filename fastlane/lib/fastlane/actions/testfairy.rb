@@ -9,16 +9,18 @@ module Fastlane
     class TestfairyAction < Action
       def self.upload_build(upload_url, ipa, options, timeout)
         require 'faraday'
-        require 'faraday_middleware'
+        require 'faraday/multipart'
+        require 'faraday/retry'
+        require 'faraday/follow_redirects'
 
         UI.success("Uploading to #{upload_url}...")
 
         connection = Faraday.new(url: upload_url) do |builder|
           builder.request(:multipart)
           builder.request(:url_encoded)
-          builder.request(:retry, max: 3, interval: 5)
+          builder.request(:retry, { max: 3, interval: 5 })
           builder.response(:json, content_type: /\bjson$/)
-          builder.use(FaradayMiddleware::FollowRedirects)
+          builder.response(:follow_redirects)
           builder.adapter(:net_http)
         end
 
@@ -76,6 +78,8 @@ module Fastlane
             [key, value]
           when :ipa
             [key, value]
+          when :aab
+            [key, value]
           when :apk
             [key, value]
           when :symbols_file
@@ -109,8 +113,8 @@ module Fastlane
           end
         end]
 
-        path = params[:ipa] || params[:apk]
-        UI.user_error!("No ipa or apk were given") unless path
+        path = params[:ipa] || params[:aab] || params[:apk]
+        UI.user_error!("No ipa, aab or apk were given") unless path
 
         return path if Helper.test?
 
@@ -175,7 +179,7 @@ module Fastlane
                                        default_value: Actions.lane_context[SharedValues::IPA_OUTPUT_PATH],
                                        default_value_dynamic: true,
                                        optional: true,
-                                       conflicting_options: [:apk],
+                                       conflicting_options: [:aab, :apk],
                                        verify_block: proc do |value|
                                          UI.user_error!("Couldn't find ipa file at path '#{value}'") unless File.exist?(value)
                                        end),
@@ -185,9 +189,17 @@ module Fastlane
                                        default_value: Actions.lane_context[SharedValues::GRADLE_APK_OUTPUT_PATH],
                                        default_value_dynamic: true,
                                        optional: true,
-                                       conflicting_options: [:ipa],
+                                       conflicting_options: [:aab, :ipa],
                                        verify_block: proc do |value|
                                          UI.user_error!("Couldn't find apk file at path '#{value}'") unless File.exist?(value)
+                                       end),
+          FastlaneCore::ConfigItem.new(key: :aab,
+                                       env_name: 'TESTFAIRY_AAB_PATH',
+                                       description: 'Path to your AAB file for Android',
+                                       optional: true,
+                                       conflicting_options: [:apk, :ipa],
+                                       verify_block: proc do |value|
+                                         UI.user_error!("Couldn't find aab file at path '#{value}'") unless File.exist?(value)
                                        end),
           # optional
           FastlaneCore::ConfigItem.new(key: :symbols_file,
@@ -299,7 +311,12 @@ module Fastlane
             api_key: "...",
             apk: "../build/app/outputs/apk/qa/release/app-qa-release.apk",
             comment: "Build #{lane_context[SharedValues::BUILD_NUMBER]}",
-           )'
+           )',
+          'testfairy(
+            api_key: "...",
+            aab: lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH],
+            comment: "Build #{lane_context[SharedValues::BUILD_NUMBER]}",
+          )'
         ]
       end
 

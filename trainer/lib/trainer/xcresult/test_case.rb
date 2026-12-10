@@ -8,6 +8,8 @@ module Trainer
     class TestCase
       include TestCaseAttributes
 
+      FAILURE_LOCATION_REGEX = /\A(?<file>[^:\n]+):(?<line>\d+): /
+
       attr_reader :name
       attr_reader :identifier
       attr_reader :duration
@@ -18,13 +20,14 @@ module Trainer
       # This will be `nil` if the test case was not run multiple times, but will contain all repetitions if it was run more than once.
       attr_reader :retries
       attr_reader :failure_messages
+      attr_reader :failure_locations
       attr_reader :source_references
       attr_reader :attachments
       attr_reader :tags
 
       def initialize(
         name:, identifier:, duration:, result:, classname:, argument: nil, tags: [], retries: nil,
-        failure_messages: [], source_references: [], attachments: []
+        failure_messages: [], failure_locations: [], source_references: [], attachments: []
       )
         @name = name
         @identifier = identifier
@@ -35,11 +38,14 @@ module Trainer
         @tags = tags
         @retries = retries
         @failure_messages = failure_messages
+        @failure_locations = failure_locations
         @source_references = source_references
         @attachments = attachments
       end
 
       def self.from_json(node:)
+        node = merge_devices(node)
+
         # Handle test case arguments
         argument_nodes = Helper.find_json_children(node, 'Arguments')
         argument_nodes = [nil] if argument_nodes.empty?
@@ -59,6 +65,12 @@ module Trainer
                                retries.flat_map(&:failure_messages)
                              end
 
+          failure_locations = if retries.empty?
+                                extract_failure_locations(node_for_attributes)
+                              else
+                                retries.flat_map(&:failure_locations)
+                              end
+
           source_references = if retries.empty?
                                 extract_source_references(node_for_attributes)
                               else
@@ -74,13 +86,14 @@ module Trainer
           new(
             name: node['name'],
             identifier: node['nodeIdentifier'],
-            duration: parse_duration(node['duration']),
+            duration: extract_duration(node),
             result: node_for_attributes['result'],
             classname: extract_classname(node),
             argument: arg_node&.[]('name'), # Only set if there is an argument
             tags: node['tags'] || [],
             retries: retries,
             failure_messages: failure_messages,
+            failure_locations: failure_locations,
             source_references: source_references,
             attachments: attachments
           )
@@ -115,11 +128,30 @@ module Trainer
         @retries&.count || 0
       end
 
-      def total_tests_count
+      # Result of the final attempt (last repetition), or the overall result when there are no retries.
+      # When retry attempts are removed, counts should reflect this final outcome rather than the
+      # aggregate `@result`, which xcresulttool reports as `Failed` even if the test was skipped on retry.
+      def final_result
+        @retries && !@retries.empty? ? @retries.last.result : @result
+      end
+
+      def final_failed?
+        final_result == 'Failed'
+      end
+
+      def final_skipped?
+        final_result == 'Skipped'
+      end
+
+      def total_tests_count(output_remove_retry_attempts: false)
+        return 1 if output_remove_retry_attempts
+
         retries_count > 0 ? retries_count : 1
       end
 
-      def total_failures_count
+      def total_failures_count(output_remove_retry_attempts: false)
+        return final_failed? ? 1 : 0 if output_remove_retry_attempts
+
         if retries_count > 0
           @retries.count(&:failed?)
         elsif failed?
@@ -128,6 +160,33 @@ module Trainer
           0
         end
       end
+
+      # With several run destinations, each device's results are in a `Device` child of the test case.
+      # Read them as children of the test case, with one `Arguments` node per argument across devices.
+      def self.merge_devices(node)
+        devices = Helper.find_json_children(node, 'Device')
+        return node if devices.empty?
+
+        arguments = {}
+        children = (node['children'] - devices)
+        devices.each do |device|
+          occurrences = Hash.new(0)
+          (device['children'] || []).each do |child|
+            next children << child unless child['nodeType'] == 'Arguments'
+
+            key = [child['name'], occurrences[child['name']] += 1]
+            if (merged = arguments[key])
+              merged['children'] += child['children'] || []
+              merged['result'] = 'Failed' if child['result'] == 'Failed'
+            else
+              arguments[key] = child.merge('children' => child['children'] || [])
+              children << arguments[key]
+            end
+          end
+        end
+        node.merge('children' => children)
+      end
+      private_class_method :merge_devices
 
       def self.extract_classname(node)
         return nil if node['nodeIdentifier'].nil?
@@ -202,19 +261,36 @@ module Trainer
       #   - failed? [Boolean]: Indicates if the test failed
       #   - skipped? [Boolean]: Indicates if the test was skipped
       #   - failure_messages [Array<String>, nil]: List of failure messages (optional)
+      #   - failure_locations [Array<String, nil>, nil]: Location of each failure message (optional)
       #
       # Adds:
-      # - <failure> elements with messages for failed tests
+      # - <failure> elements with messages for failed tests.
+      #   Each has `file` and `line` attributes with the failure location, if it has one.
+      #   It comes from xcresulttool's source location, or else from a `File.swift:42: ` prefix of the message.
       # - <skipped> element for skipped tests
       # - No elements added for passed tests
       def add_xml_result_elements(testcase, test_obj)
         if test_obj.failed?
-          (test_obj.failure_messages&.any? ? test_obj.failure_messages : [nil]).each do |msg|
-            testcase.add_element(Helper.create_xml_element('failure', message: msg))
+          messages = test_obj.failure_messages&.any? ? test_obj.failure_messages : [nil]
+          messages.each_with_index do |msg, index|
+            location = test_obj.failure_locations&.[](index) || failure_location(msg)
+            file, _, line = location&.rpartition(':')
+            testcase.add_element(Helper.create_xml_element('failure', message: msg, file: file, line: line))
           end
         elsif test_obj.skipped?
           testcase.add_element(Helper.create_xml_element('skipped', message: test_obj.failure_messages&.first))
         end
+      end
+
+      # Extracts the location from a failure message like `File.swift:42: XCTAssertTrue failed`
+      #
+      # @param message [String, nil] The failure message reported by xcresulttool
+      # @return [String, nil] The location as `"File.swift:42"`, or nil if the message does not start with one
+      def failure_location(message)
+        match = message&.match(FAILURE_LOCATION_REGEX)
+        return nil if match.nil?
+
+        "#{match[:file]}:#{match[:line]}"
       end
     end
   end

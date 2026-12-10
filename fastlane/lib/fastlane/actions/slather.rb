@@ -69,6 +69,10 @@ module Fastlane
         Gem::Version.new('2.8.0') <= Gem::Version.new(slather_version)
       end
 
+      def self.swift_package_available?
+        Gem::Version.new('2.8.6') <= Gem::Version.new(slather_version)
+      end
+
       def self.validate_params!(params)
         if params[:configuration]
           UI.user_error!('configuration option is available since version 2.4.1') unless configuration_available?
@@ -80,8 +84,11 @@ module Fastlane
 
         if params[:proj] || has_config_file?(params)
           true
+        elsif File.file?('Package.swift')
+          # slather uses the Package.swift in the current directory when no project is given
+          UI.user_error!('Swift packages are supported since slather 2.8.6, update slather or provide a project with `:proj`') unless swift_package_available?
         else
-          UI.user_error!("You have to provide a project with `:proj` or use a .slather.yml")
+          UI.user_error!("You have to provide a project with `:proj`, use a .slather.yml or run it in a Swift package")
         end
 
         # for backwards compatibility when :binary_file type was Boolean
@@ -144,7 +151,7 @@ module Fastlane
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :proj,
                                        env_name: "FL_SLATHER_PROJ", # The name of the environment variable
-                                       description: "The project file that slather looks at", # a short description of this parameter
+                                       description: "The project file that slather looks at. Leave it out for a Swift package (since slather 2.8.6)", # a short description of this parameter
                                        verify_block: proc do |value|
                                          UI.user_error!("No project file specified, pass using `proj: 'Project.xcodeproj'`") unless value && !value.empty?
                                        end,

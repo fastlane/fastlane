@@ -22,11 +22,15 @@ module Spaceship
       # Boolean
       attr_accessor :advertising
       attr_accessor :age_assurance
+      attr_accessor :dating_and_relationships
       attr_accessor :gambling
       attr_accessor :health_or_wellness_topics
       attr_accessor :loot_box
       attr_accessor :messaging_and_chat
       attr_accessor :parental_controls
+      attr_accessor :shared_location
+      attr_accessor :social_media
+      attr_accessor :social_media_age_restricted
       attr_accessor :unrestricted_web_access
       attr_accessor :user_generated_content
 
@@ -80,6 +84,7 @@ module Spaceship
         "ageRatingOverrideV2" => "age_rating_override_v2",
         "alcoholTobaccoOrDrugUseOrReferences" => "alcohol_tobacco_or_drug_use_or_references",
         "contests" => "contests",
+        "datingAndRelationships" => "dating_and_relationships",
         "developerAgeRatingInfoUrl" => "developer_age_rating_info_url",
         "gambling" => "gambling",
         "gamblingSimulated" => "gambling_simulated",
@@ -96,6 +101,9 @@ module Spaceship
         "profanityOrCrudeHumor" => "profanity_or_crude_humor",
         "sexualContentGraphicAndNudity" => "sexual_content_graphic_and_nudity",
         "sexualContentOrNudity" => "sexual_content_or_nudity",
+        "sharedLocation" => "shared_location",
+        "socialMedia" => "social_media",
+        "socialMediaAgeRestricted" => "social_media_age_restricted",
         "unrestrictedWebAccess" => "unrestricted_web_access",
         "userGeneratedContent" => "user_generated_content",
         "violenceCartoonOrFantasy" => "violence_cartoon_or_fantasy",
@@ -168,12 +176,16 @@ module Spaceship
         boolean_keys = [
           "advertising",
           "ageAssurance",
+          "datingAndRelationships",
           "gambling",
           "gamblingAndContests",
           "healthOrWellnessTopics",
           "lootBox",
           "messagingAndChat",
           "parentalControls",
+          "sharedLocation",
+          "socialMedia",
+          "socialMediaAgeRestricted",
           "unrestrictedWebAccess",
           "userGeneratedContent"
         ]

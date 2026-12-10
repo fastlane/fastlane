@@ -32,9 +32,32 @@ describe Supply do
 
       it "does not raise error if only metadata" do
         Supply.config = {
-          metadata_path: 'some/path'
+          metadata_path: 'some/path',
+          skip_upload_changelogs: true
         }
         subject.verify_config!
+      end
+
+      describe "changelogs without a version code" do
+        let(:changelog_error) { "Cannot upload changelogs because no version code given - please specify :version_code, or use :skip_upload_changelogs" }
+
+        it "raises error when no binary is uploaded and no version code is given" do
+          Supply.config = { metadata_path: 'some/path', skip_upload_changelogs: false, aab: 'some/path/app.aab', skip_upload_aab: true }
+          expect { subject.verify_config! }.to raise_error(changelog_error)
+        end
+
+        {
+          "a version code" => { version_code: 1 },
+          "version codes to retain" => { version_codes_to_retain: [1] },
+          "an apk" => { apk: 'some/path/app.apk' },
+          "aab_paths" => { aab_paths: ['some/path/app.aab'] },
+          "skip_upload_changelogs" => { skip_upload_changelogs: true }
+        }.each do |description, config|
+          it "does not raise error with #{description}" do
+            Supply.config = { metadata_path: 'some/path', skip_upload_changelogs: false }.merge(config)
+            subject.verify_config!
+          end
+        end
       end
 
       it "does not raise error if only apk" do
@@ -74,6 +97,67 @@ describe Supply do
       end
     end
 
+    describe "files to upload" do
+      let(:subject) { Supply::Uploader.new }
+
+      around do |example|
+        Dir.mktmpdir do |dir|
+          @dir = dir
+          example.run
+        end
+      end
+
+      def existing(name)
+        File.join(@dir, name).tap { |path| File.write(path, "") }
+      end
+
+      def missing(name)
+        File.join(@dir, name)
+      end
+
+      it "doesn't check the aab when skip_upload_aab is set" do
+        Supply.config = { aab: missing("app.aab"), skip_upload_aab: true }
+        expect { subject.verify_files_to_upload_exist! }.not_to raise_error
+      end
+
+      it "doesn't check the apks when skip_upload_apk is set" do
+        Supply.config = { apk_paths: [missing("app.apk")], skip_upload_apk: true }
+        expect { subject.verify_files_to_upload_exist! }.not_to raise_error
+      end
+
+      it "raises when an aab to upload is missing" do
+        Supply.config = { aab_paths: [existing("a.aab"), missing("b.aab")] }
+        expect { subject.verify_files_to_upload_exist! }.to raise_error("Could not find aab file at path '#{missing('b.aab')}'")
+      end
+
+      it "raises when an apk to upload is missing" do
+        Supply.config = { apk: missing("app.apk") }
+        expect { subject.verify_files_to_upload_exist! }.to raise_error("Could not find apk file at path '#{missing('app.apk')}'")
+      end
+
+      it "raises when the mapping of an uploaded binary is missing" do
+        Supply.config = { aab: existing("app.aab"), mapping: missing("mapping.txt") }
+        expect { subject.verify_files_to_upload_exist! }.to raise_error("Could not find mapping file at path '#{missing('mapping.txt')}'")
+      end
+
+      it "doesn't check the mapping when no binary is uploaded" do
+        Supply.config = { aab: missing("app.aab"), skip_upload_aab: true, mapping_paths: [missing("mapping.txt")] }
+        expect { subject.verify_files_to_upload_exist! }.not_to raise_error
+      end
+
+      it "accepts a missing path in the options" do
+        expect do
+          FastlaneCore::Configuration.create(Supply::Options.available_options, { aab: missing("app.aab"), mapping: missing("mapping.txt"), skip_upload_aab: true })
+        end.not_to raise_error
+      end
+
+      it "raises before uploading to internal app sharing when a file is missing" do
+        Supply.config = { package_name: "com.example", apk: existing("app.apk"), aab: missing("app.aab") }
+        expect(subject).not_to receive(:client)
+        expect { subject.perform_upload_to_internal_app_sharing }.to raise_error("Could not find aab file at path '#{missing('app.aab')}'")
+      end
+    end
+
     describe "#find_obbs" do
       let(:subject) { Supply::Uploader.new }
 
@@ -81,8 +165,6 @@ describe Supply do
         @obb_dir = Dir.mktmpdir('supply')
         @apk_path = File.join(@obb_dir, 'my.apk')
 
-        # Makes Supply::Uploader.new.all_languages public for testing reasons
-        Supply::Uploader.send(:public, *Supply::Uploader.private_instance_methods)
       end
 
       def create_obb(name)
@@ -133,14 +215,14 @@ describe Supply do
 
     describe 'metadata encoding' do
       it 'prints a user friendly error message if metadata is not UTF-8 encoded' do
-        fake_config = 'fake config'
+        fake_config = +'fake config'
         allow(fake_config).to receive(:[]).and_return('fake config value')
         Supply.config = fake_config
 
         allow(File).to receive(:exist?).and_return(true)
         allow(File).to receive(:read).and_return("fake content")
 
-        fake_listing = "listing"
+        fake_listing = +"listing"
         Supply::AVAILABLE_METADATA_FIELDS.each do |field|
           allow(fake_listing).to receive("#{field}=".to_sym)
         end
@@ -152,13 +234,42 @@ describe Supply do
       end
     end
 
+    describe 'release notes' do
+      it 'leaves out the languages whose changelog is missing or empty' do
+        Dir.mktmpdir do |metadata_path|
+          {
+            'en-US' => { '1.txt' => "Fixes" },
+            'fr-FR' => {},
+            'de-DE' => { '1.txt' => "" },
+            'ja-JP' => { '1.txt' => "\n" },
+            'es-ES' => { 'default.txt' => "Default notes" }
+          }.each do |language, files|
+            changelogs = File.join(metadata_path, language, Supply::CHANGELOGS_FOLDER_NAME)
+            FileUtils.mkdir_p(changelogs)
+            files.each { |name, text| File.write(File.join(changelogs, name), text) }
+          end
+          Supply.config = { metadata_path: metadata_path, skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true }
+
+          uploader = Supply::Uploader.new
+          allow(uploader).to receive(:client).and_return(double('client', listing_for_language: nil))
+          queue = Queue.new
+          worker = uploader.send(:create_meta_upload_worker)
+          worker.batch_enqueue(%w(en-US fr-FR de-DE ja-JP es-ES).map { |language| Supply::Uploader::UploadJob.new(language, 1, queue) })
+          worker.start
+
+          notes = Array.new(queue.size) { queue.pop }
+          expect(notes.map { |note| [note.language, note.text] }).to contain_exactly(["en-US", "Fixes"], ["es-ES", "Default notes"])
+        end
+      end
+    end
+
     describe 'all_languages' do
       it 'only grabs directories' do
         Supply.config = {
           metadata_path: 'supply/spec/fixtures/metadata/android'
         }
 
-        only_directories = Supply::Uploader.new.all_languages
+        only_directories = Supply::Uploader.new.send(:all_languages)
         expect(only_directories).to eq(['en-US', 'fr-FR', 'ja-JP'])
       end
     end
@@ -201,6 +312,90 @@ describe Supply do
         expect(client).to receive(:update_track).with(config[:track_promote_to], track).once
         subject
       end
+
+      it 'fails with a user error when the source track has no release' do
+        allow(track).to receive(:releases).and_return(nil)
+
+        expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /doesn't have any releases/)
+      end
+
+      context 'when promoting an in-progress release as halted' do
+        let(:config) {
+          {
+            release_status: Supply::ReleaseStatus::IN_PROGRESS,
+            track_promote_release_status: Supply::ReleaseStatus::HALTED,
+            track: 'alpha',
+            track_promote_to: 'beta'
+          }
+        }
+        let(:release) { AndroidPublisher::TrackRelease.new(status: Supply::ReleaseStatus::IN_PROGRESS, user_fraction: 0.3, version_codes: ['1']) }
+
+        before do
+          allow(release).to receive(:status).and_call_original
+        end
+
+        it 'keeps the rollout fraction the release has on the source track' do
+          promoted_releases = nil
+          allow(track).to receive(:releases=) { |releases| promoted_releases = releases }
+
+          expect(client).to receive(:update_track).with(config[:track_promote_to], track).once
+          subject
+
+          expect(promoted_releases.size).to eq(1)
+          expect(promoted_releases.first.status).to eq(Supply::ReleaseStatus::HALTED)
+          expect(promoted_releases.first.user_fraction).to eq(0.3)
+        end
+
+        it 'fails with a user error when the release has no rollout fraction' do
+          release.user_fraction = nil
+
+          expect(client).not_to(receive(:update_track))
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /has no rollout fraction/)
+        end
+      end
+
+      context 'when :track_promote_force is set' do
+        let(:config) {
+          {
+            release_status: Supply::ReleaseStatus::COMPLETED,
+            track_promote_release_status: Supply::ReleaseStatus::COMPLETED,
+            track: 'alpha',
+            track_promote_to: 'beta',
+            track_promote_force: true,
+            version_code: 1,
+            version_name: '1.0.0'
+          }
+        }
+
+        it 'promotes a version code that is no longer returned for the source track' do
+          promoted_releases = nil
+          allow(track).to receive(:releases=) { |releases| promoted_releases = releases }
+
+          # The release found on the source track must be left untouched
+          expect(release).not_to(receive(:name=))
+          expect(release).not_to(receive(:version_codes=))
+
+          expect(client).to receive(:update_track).with(config[:track_promote_to], track).once
+          subject
+
+          expect(promoted_releases.size).to eq(1)
+          expect(promoted_releases.first.name).to eq('1.0.0')
+          expect(promoted_releases.first.version_codes).to eq(['1'])
+          expect(promoted_releases.first.status).to eq(Supply::ReleaseStatus::COMPLETED)
+        end
+
+        it 'fails when :version_code is missing' do
+          Supply.config = config.merge(version_code: nil)
+
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /mandatory to enter the :version_code/)
+        end
+
+        it 'fails when :version_name is missing' do
+          Supply.config = config.merge(version_name: nil)
+
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /mandatory to enter the :version_name/)
+        end
+      end
     end
 
     # add basic == functionality to LocalizedText class for testing purpose
@@ -229,6 +424,7 @@ describe Supply do
         end
         allow(client).to receive(:begin_edit).and_return(nil)
         allow(client).to receive(:commit_current_edit!).and_return(nil)
+        allow_any_instance_of(Supply::Uploader).to receive(:verify_files_to_upload_exist!)
       end
 
       it 'should update track with correct version codes and optional changelog' do
@@ -256,6 +452,245 @@ describe Supply do
     describe '#perform_upload with metadata' do
       it_behaves_like 'run supply to upload metadata', version_codes: [1, 2], with_explicit_changelogs: true
       it_behaves_like 'run supply to upload metadata', version_codes: [3], with_explicit_changelogs: false
+    end
+
+    describe '#perform_upload_meta' do
+      let(:subject) { Supply::Uploader.new }
+      let(:client) { double('client') }
+      let(:metadata_dir) { Dir.mktmpdir }
+      let(:track) { AndroidPublisher::Track.new(releases: []) }
+
+      before do
+        # track_promote_to makes perform_upload pass another track than :track
+        Supply.config = { track: 'internal', track_promote_to: 'production', metadata_path: metadata_dir }
+        allow(Supply::Client).to receive(:make_from_config).and_return(client)
+      end
+
+      after { FileUtils.rm_rf(metadata_dir) }
+
+      it 'names the track it looked for when that track is missing' do
+        allow(client).to receive(:tracks).with('production').and_return([])
+        expect { subject.perform_upload_meta([1], 'production') }.to raise_error("Unable to find the requested track 'production'")
+      end
+
+      it 'names the track it looked in when the release is missing' do
+        allow(client).to receive(:tracks).with('production').and_return([track])
+        expect { subject.perform_upload_meta([1], 'production') }.to raise_error("Could not find release for version code '1' in track 'production' to update changelog")
+      end
+
+      it 'uploads screenshots without a version code when changelogs are skipped' do
+        Supply.config = { track: 'production', metadata_path: metadata_dir, skip_upload_metadata: true, skip_upload_images: true, skip_upload_changelogs: true }
+        FileUtils.mkdir_p(File.join(metadata_dir, 'en-US'))
+        release = AndroidPublisher::TrackRelease.new(version_codes: ['1'])
+        allow(client).to receive(:tracks).with('production').and_return([AndroidPublisher::Track.new(releases: [release])])
+        allow(client).to receive(:listing_for_language).with('en-US')
+        expect(subject).to receive(:upload_screenshots).with('en-US')
+
+        subject.perform_upload_meta([], 'production')
+      end
+    end
+
+    describe '#perform_upload with version_codes_to_retain in promote-only mode' do
+      let(:client) { double('client') }
+      let(:config) do
+        {
+          package_name: 'com.example.app',
+          track: 'internal',
+          track_promote_to: 'production',
+          skip_upload_apk: true,
+          skip_upload_aab: true,
+          skip_upload_metadata: true,
+          skip_upload_images: true,
+          skip_upload_screenshots: true,
+          skip_upload_changelogs: true,
+          version_codes_to_retain: [1_775_721_088],
+          version_code: 1_776_275_968,
+          rollout: nil,
+          release_status: Supply::ReleaseStatus::COMPLETED,
+          track_promote_release_status: Supply::ReleaseStatus::COMPLETED,
+          validate_only: false,
+          metadata_path: nil
+        }
+      end
+
+      before do
+        Supply.config = config
+      end
+
+      it 'calls promote_track instead of update_track when skip_upload_apk and skip_upload_aab are true' do
+        uploader = Supply::Uploader.new
+        allow(uploader).to receive(:client).and_return(client)
+        allow(client).to receive(:begin_edit)
+        allow(client).to receive(:commit_current_edit!)
+
+        # THE CRITICAL ASSERTION: promote_track must be called, update_track must NOT
+        expect(uploader).to receive(:promote_track).once
+        expect(uploader).not_to receive(:update_track)
+
+        uploader.perform_upload
+      end
+
+      it 'does NOT call update_track with only version_codes_to_retain when no binaries uploaded' do
+        uploader = Supply::Uploader.new
+        allow(uploader).to receive(:client).and_return(client)
+        allow(client).to receive(:begin_edit)
+        allow(client).to receive(:commit_current_edit!)
+        allow(uploader).to receive(:promote_track)
+
+        # update_track must never be called in promote-only mode
+        expect(uploader).not_to receive(:update_track)
+
+        uploader.perform_upload
+      end
+    end
+
+    describe '#perform_upload with version_codes_to_retain when uploading new binaries' do
+      let(:client) { double('client') }
+      let(:config) do
+        {
+          package_name: 'com.example.app',
+          track: 'internal',
+          track_promote_to: nil,
+          skip_upload_apk: true,
+          skip_upload_aab: false,
+          aab: '/tmp/app.aab',
+          aab_paths: nil,
+          skip_upload_metadata: true,
+          skip_upload_images: true,
+          skip_upload_screenshots: true,
+          skip_upload_changelogs: true,
+          version_codes_to_retain: [1_775_721_088],
+          version_code: 1_776_275_968,
+          rollout: nil,
+          release_status: Supply::ReleaseStatus::COMPLETED,
+          track_promote_release_status: Supply::ReleaseStatus::COMPLETED,
+          validate_only: false,
+          metadata_path: nil
+        }
+      end
+
+      before do
+        Supply.config = config
+      end
+
+      it 'calls update_track with both new version code and retained codes when uploading' do
+        uploader = Supply::Uploader.new
+        allow(uploader).to receive(:client).and_return(client)
+        allow(client).to receive(:begin_edit)
+        allow(client).to receive(:commit_current_edit!)
+        # Simulate AAB upload returning a new version code
+        allow(uploader).to receive(:upload_bundles).and_return([1_776_275_968])
+        allow(uploader).to receive(:upload_mapping)
+        allow(uploader).to receive(:verify_files_to_upload_exist!)
+
+        # update_track must be called with BOTH the new version AND the retained code
+        expect(uploader).to receive(:update_track).with([1_776_275_968, 1_775_721_088])
+        expect(uploader).not_to receive(:promote_track)
+
+        uploader.perform_upload
+      end
+    end
+
+    describe '#upload_mapping' do
+      let(:client) { double('client') }
+
+      def write_bundle(path, entries)
+        require 'zip'
+        Zip::OutputStream.open(path) do |zip|
+          entries.each do |entry|
+            zip.put_next_entry(entry)
+            zip.write('content')
+          end
+        end
+      end
+
+      def upload_mapping_with(mapping_name, bundle_entries)
+        Dir.mktmpdir do |dir|
+          aab = File.join(dir, 'app.aab')
+          write_bundle(aab, bundle_entries)
+          mapping = File.join(dir, mapping_name)
+          File.write(mapping, 'mapping')
+          Supply.config = { aab: aab, mapping: mapping }
+          allow(Supply::Client).to receive(:make_from_config).and_return(client)
+          expect(client).to receive(:upload_mapping).with(mapping, 42)
+
+          Supply::Uploader.new.upload_mapping([42])
+          aab
+        end
+      end
+
+      it 'warns, and still uploads, when the app bundle already contains the mapping file' do
+        expect(FastlaneCore::UI).to receive(:important).with(/app\.aab' already contains its mapping file.*only needed for APKs/)
+        upload_mapping_with('mapping.txt', ['BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map', 'base/dex/classes.dex'])
+      end
+
+      it "doesn't warn when the app bundle has no mapping file" do
+        expect(FastlaneCore::UI).not_to receive(:important)
+        upload_mapping_with('mapping.txt', ['base/dex/classes.dex'])
+      end
+
+      it "doesn't warn for native debug symbols" do
+        expect(FastlaneCore::UI).not_to receive(:important)
+        upload_mapping_with('native-debug-symbols.zip', ['BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map'])
+      end
+    end
+
+    describe '#upload_screenshots' do
+      it 'uploads the framed copy of a screenshot instead of both' do
+        Dir.mktmpdir do |metadata_path|
+          folder = File.join(metadata_path, 'en-US', Supply::IMAGES_FOLDER_NAME, 'phoneScreenshots')
+          FileUtils.mkdir_p(folder)
+          %w[1.png 1_framed.png 2.png].each { |name| File.write(File.join(folder, name), '') }
+          Supply.config = { metadata_path: metadata_path }
+          client = double('client')
+          allow(Supply::Client).to receive(:make_from_config).and_return(client)
+
+          expect(client).to receive(:clear_screenshots).with(image_type: 'phoneScreenshots', language: 'en-US')
+          uploaded = []
+          allow(client).to receive(:upload_image) { |image_path:, **| uploaded << File.basename(image_path) }
+
+          Supply::Uploader.new.upload_screenshots('en-US')
+
+          expect(uploaded).to eq(%w[1_framed.png 2.png])
+        end
+      end
+
+      [false, true].each do |sync_image_upload|
+        it "deletes only the listed screenshot types that have no local screenshots (sync_image_upload: #{sync_image_upload})" do
+          Dir.mktmpdir do |metadata_path|
+            folder = File.join(metadata_path, 'en-US', Supply::IMAGES_FOLDER_NAME, 'phoneScreenshots')
+            FileUtils.mkdir_p(folder)
+            File.write(File.join(folder, '1.png'), '')
+            Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options, metadata_path: metadata_path, sync_image_upload: sync_image_upload,
+                                                                                                 clear_missing_screenshot_types: %w[phoneScreenshots sevenInchScreenshots])
+            client = double('client', upload_image: nil, fetch_images: [], clear_screenshot: nil)
+            allow(Supply::Client).to receive(:make_from_config).and_return(client)
+            cleared = []
+            allow(client).to receive(:clear_screenshots) { |image_type:, language:| cleared << [image_type, language] }
+
+            Supply::Uploader.new.upload_screenshots('en-US')
+
+            expected = [['sevenInchScreenshots', 'en-US']]
+            expected.unshift(['phoneScreenshots', 'en-US']) unless sync_image_upload
+            expect(cleared).to eq(expected)
+          end
+        end
+      end
+    end
+
+    describe 'clear_missing_screenshot_types' do
+      it 'rejects an unknown screenshot type' do
+        expect do
+          FastlaneCore::Configuration.create(Supply::Options.available_options, clear_missing_screenshot_types: ['sevenInch'])
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, /Unknown screenshot types: sevenInch/)
+      end
+
+      it 'reads a comma-separated list from the environment' do
+        FastlaneSpec::Env.with_env_values('SUPPLY_CLEAR_MISSING_SCREENSHOT_TYPES' => 'sevenInchScreenshots,tvScreenshots') do
+          config = FastlaneCore::Configuration.create(Supply::Options.available_options, {})
+          expect(config[:clear_missing_screenshot_types]).to eq(%w[sevenInchScreenshots tvScreenshots])
+        end
+      end
     end
 
     context 'when sync_image_upload is set' do
@@ -342,6 +777,19 @@ describe Supply do
 
           uploader = Supply::Uploader.new
           uploader.upload_screenshots(language)
+        end
+
+        it 'names the locale and screenshot type when checking and deleting screenshots' do
+          allow(Digest::SHA256).to receive(:file) { |file| instance_double(Digest::SHA256, hexdigest: "local-sha256-of-#{file}") }
+          allow(Dir).to receive(:glob).and_return(['image1.png'])
+          allow(client).to receive(:fetch_images).and_return([Supply::ImageListing.new('id_1', '_unused_', 'remote-sha256', '_unused_')])
+          allow(client).to receive(:clear_screenshot)
+          allow(client).to receive(:upload_image)
+          allow(UI).to receive(:message)
+          expect(UI).to receive(:message).with('🔍 Checking pt-BR sevenInchScreenshots checksums...')
+          expect(UI).to receive(:message).with('🚮 Deleting pt-BR sevenInchScreenshots screenshot id #id_1 as it does not exist locally or is out of order...')
+
+          Supply::Uploader.new.upload_screenshots(language)
         end
 
         it 'should delete and re-upload screenshots that changed locally, as long as start of list is in order' do
@@ -596,7 +1044,22 @@ describe Supply do
         end
 
         it 'raises an error' do
-          expect { subject.update_rollout }.to raise_error(/Unable to find the requested release on track/)
+          expect { subject.update_rollout }.to raise_error("Unable to find a release with status 'inProgress' or 'draft' in track 'alpha'")
+        end
+
+        it 'names the requested version code' do
+          config[:version_code] = version_code
+          expect { subject.update_rollout }.to raise_error("Unable to find a release with status 'inProgress' or 'draft' for version code '123' in track 'alpha'")
+        end
+      end
+
+      context 'when track releases is nil' do
+        before do
+          allow(track).to receive(:releases).and_return(nil)
+        end
+
+        it 'does not crash and raises an error about missing release' do
+          expect { subject.update_rollout }.to raise_error(/Unable to find a release with status/)
         end
       end
     end

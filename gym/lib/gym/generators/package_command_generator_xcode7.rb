@@ -17,7 +17,7 @@ module Gym
   # Responsible for building the fully working xcodebuild command
   class PackageCommandGeneratorXcode7
     class << self
-      DEFAULT_EXPORT_METHOD = "app-store"
+      DEFAULT_EXPORT_METHOD = "app-store-connect"
 
       def generate
         parts = ["/usr/bin/xcrun #{wrap_xcodebuild.shellescape} -exportArchive"]
@@ -33,10 +33,10 @@ module Gym
         config = Gym.config
 
         options = []
-        options << "-exportOptionsPlist '#{config_path}'"
+        options << "-exportOptionsPlist #{config_path.shellescape}"
         options << "-archivePath #{BuildCommandGenerator.archive_path.shellescape}"
-        options << "-exportPath '#{temporary_output_path}'"
-        options << "-toolchain '#{config[:toolchain]}'" if config[:toolchain]
+        options << "-exportPath #{temporary_output_path.shellescape}"
+        options << "-toolchain #{config[:toolchain].shellescape}" if config[:toolchain]
         options << config[:export_xcargs] if config[:export_xcargs]
         options << config[:xcargs] if config[:xcargs]
 
@@ -190,18 +190,19 @@ module Gym
 
         # Overrides export options if needed
         hash[:method] = Gym.config[:export_method]
-        if Gym.config[:export_method] == 'app-store'
+        if Gym.legacy_export_method == 'app-store'
           hash[:uploadSymbols] = (Gym.config[:include_symbols] ? true : false) unless Gym.config[:include_symbols].nil?
           hash[:uploadBitcode] = (Gym.config[:include_bitcode] ? true : false) unless Gym.config[:include_bitcode].nil?
         end
 
         # xcodebuild will not use provisioning profiles
         # if we don't specify signingStyle as manual
-        if Helper.xcode_at_least?("9.0") && hash[:provisioningProfiles]
+        if hash[:provisioningProfiles]
           hash[:signingStyle] = 'manual'
         end
 
-        if Gym.config[:installer_cert_name] && (Gym.project.mac? || Gym.building_mac_catalyst_for_mac?)
+        # Installer certificates only sign macOS packages, so this is never needed for an IPA
+        if Gym.config[:installer_cert_name] && Gym.building_for_pkg?
           hash[:installerSigningCertificate] = Gym.config[:installer_cert_name]
         end
 

@@ -87,6 +87,38 @@ describe Fastlane do
 
           expect(Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::BUILD_NUMBER]).to eq('24')
         end
+
+        ["2.0 (beta)", "42$HOME"].each do |build_number|
+          it "passes the build number #{build_number} to agvtool as one argument" do
+            command = nil
+            expect(Fastlane::Actions).to receive(:sh).with(/agvtool new-version/).once do |cmd|
+              command = cmd
+              ""
+            end
+
+            Fastlane::FastFile.new.parse("lane :test do
+              increment_build_number(build_number: '#{build_number}', xcodeproj: '.xcproject')
+            end").runner.execute(:test)
+
+            expect(command).to end_with("agvtool new-version -all #{build_number.shellescape} && cd -")
+            unless FastlaneCore::Helper.windows?
+              argument = command[/new-version -all (.*) && cd -\z/, 1]
+              expect(`printf '%s\\n' #{argument}`).to eq("#{build_number}\n")
+            end
+          end
+        end
+
+        it "shows why agvtool failed, rather than blaming the project setup" do
+          expect(Fastlane::Actions).to receive(:sh)
+            .with(/agvtool next[-]version [-]all && cd [-]/)
+            .and_raise(StandardError, "agvtool: Permission denied")
+
+          expect do
+            Fastlane::FastFile.new.parse("lane :test do
+              increment_build_number(xcodeproj: '.xcproject')
+            end").runner.execute(:test)
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, /\Aagvtool: Permission denied\n/)
+        end
       end
 
       describe "With agv not enabled" do
@@ -99,7 +131,7 @@ describe Fastlane do
             Fastlane::FastFile.new.parse("lane :test do
               increment_build_number(xcodeproj: '.xcproject')
             end").runner.execute(:test)
-          end.to raise_error(/Apple Generic Versioning is not enabled./)
+          end.to raise_error(/your target has no Current Project Version\..*set Current Project Version/m)
         end
 
         it "pass a custom build number to the tool" do

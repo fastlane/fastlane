@@ -40,7 +40,7 @@ module Fastlane
 
       platform, lane = choose_lane(ff, platform) unless lane
 
-      started = Time.now
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       e = nil
       begin
         ff.runner.execute(lane, platform, parameters)
@@ -55,14 +55,13 @@ module Fastlane
 
         print_lane_context
         print_error_line(ex)
-        UI.error(ex.to_s) if ex.kind_of?(StandardError) # we don't want to print things like 'system exit'
         e = ex
       end
 
       # After running the lanes, since skip_docs might be somewhere in-between
       Fastlane::DocsGenerator.run(ff) unless skip_docs?
 
-      duration = ((Time.now - started) / 60.0).round
+      duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) / 60.0).round
       finish_fastlane(ff, duration, e)
 
       return ff

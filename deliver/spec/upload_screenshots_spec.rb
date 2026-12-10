@@ -25,6 +25,29 @@ describe Deliver::UploadScreenshots do
       end
     end
 
+    context 'when the wall clock jumps during a deletion' do
+      it 'reports the duration with the monotonic clock' do
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
+                                    screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
+                                    app_screenshots: [],
+                                    delete!: nil)
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization',
+                              locale: 'en-US',
+                              get_app_screenshot_sets: [app_screenshot_set])
+        allow_any_instance_of(Deliver::AppScreenshotIterator).to receive(:each_app_screenshot_set) do |&args|
+          next([[localization, app_screenshot_set]]) unless args
+          args.call(localization, app_screenshot_set)
+        end
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+        allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(500))
+        allow(FastlaneCore::UI).to receive(:message)
+
+        described_class.new.delete_screenshots([localization], { 'en-US' => [] })
+
+        expect(FastlaneCore::UI).to have_received(:message).with("Deleted 'en-US APP_IPHONE_55' -  (5.0 secs)")
+      end
+    end
+
     context 'when deletion fails once' do
       it 'should retry to delete screenshots' do
         app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', id: 'some-id')
@@ -266,7 +289,8 @@ describe Deliver::UploadScreenshots do
     context 'when all the screenshots are COMPLETE state' do
       it 'should finish without sleep' do
         app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot',
-                                asset_delivery_state: { 'state' => 'COMPLETE' })
+                                asset_delivery_state: { 'state' => 'COMPLETE' },
+                                source_file_checksum: 'checksum')
         app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
                                     screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
                                     app_screenshots: [app_screenshot])
@@ -274,8 +298,6 @@ describe Deliver::UploadScreenshots do
                               locale: 'en-US',
                               get_app_screenshot_sets: [app_screenshot_set])
         iterator = Deliver::AppScreenshotIterator.new([localization])
-
-        allow(Time).to receive(:now).and_return(0)
 
         expect(::Kernel).to_not(receive(:sleep))
         expect(subject.wait_for_complete(iterator, 3600)).to eq('COMPLETE' => 1)
@@ -293,11 +315,49 @@ describe Deliver::UploadScreenshots do
                               get_app_screenshot_sets: [app_screenshot_set])
         iterator = Deliver::AppScreenshotIterator.new([localization])
 
-        allow(Time).to receive(:now).and_return(0)
-
         expect_any_instance_of(Object).to receive(:sleep).with(kind_of(Numeric)).once
         expect(app_screenshot).to receive(:asset_delivery_state).and_return({ 'state' => 'UPLOAD_COMPLETE' }, { 'state' => 'COMPLETE' })
+        allow(app_screenshot).to receive(:source_file_checksum).and_return('checksum')
         expect(subject.wait_for_complete(iterator, 3600)).to eq('COMPLETE' => 1)
+      end
+    end
+
+    context 'when all the screenshots are COMPLETE state but a checksum is not published yet' do
+      it 'should wait until the checksum is published' do
+        app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot',
+                                asset_delivery_state: { 'state' => 'COMPLETE' })
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
+                                    screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
+                                    app_screenshots: [app_screenshot])
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization',
+                              locale: 'en-US',
+                              get_app_screenshot_sets: [app_screenshot_set])
+        iterator = Deliver::AppScreenshotIterator.new([localization])
+
+        expect_any_instance_of(Object).to receive(:sleep).with(kind_of(Numeric)).once
+        expect(app_screenshot).to receive(:source_file_checksum).and_return(nil, 'checksum')
+        expect(subject.wait_for_complete(iterator, 3600)).to eq('COMPLETE' => 1)
+      end
+    end
+
+    context 'when the wall clock jumps before the monotonic timeout' do
+      it 'should keep waiting' do
+        app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot')
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
+                                    screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
+                                    app_screenshots: [app_screenshot])
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization',
+                              locale: 'en-US',
+                              get_app_screenshot_sets: [app_screenshot_set])
+        iterator = Deliver::AppScreenshotIterator.new([localization])
+
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+        allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(5000))
+        expect_any_instance_of(Object).to receive(:sleep).with(kind_of(Numeric)).once
+        expect(app_screenshot).to receive(:asset_delivery_state).and_return({ 'state' => 'UPLOAD_COMPLETE' }, { 'state' => 'COMPLETE' })
+        allow(app_screenshot).to receive(:source_file_checksum).and_return('checksum')
+
+        expect(subject.wait_for_complete(iterator, 30)).to eq('COMPLETE' => 1)
       end
     end
 
@@ -313,7 +373,7 @@ describe Deliver::UploadScreenshots do
         iterator = Deliver::AppScreenshotIterator.new([localization])
         states = { 'UPLOAD_COMPLETE' => 1 }
 
-        allow(Time).to receive(:now).and_return(0, 3601)
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0, 3601)
 
         expect(subject.wait_for_complete(iterator, 3600)).to eq(states)
       end
@@ -358,7 +418,7 @@ describe Deliver::UploadScreenshots do
 
     context 'when given number_of_screenshots doesn\'t match numbers in states in total' do
       it 'should retry upload_screenshots' do
-        app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', 'complete?' => true, 'error?' => false)
+        app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', 'complete?' => true, 'error?' => false, source_file_checksum: 'checksum')
         app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
                                     screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
                                     app_screenshots: [app_screenshot])
@@ -436,6 +496,35 @@ describe Deliver::UploadScreenshots do
         expect(subject).to receive(:upload_screenshots).with(any_args)
         expect(app_screenshot).to receive(:delete!)
         subject.retry_upload_screenshots_if_needed(iterator, states, 1, 1, 0, localizations, {})
+      end
+    end
+
+    context 'when a screenshot is in COMPLETE state without a published checksum' do
+      it 'should delete the screenshot before retrying' do
+        app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot',
+                                'complete?' => true,
+                                'error?' => false,
+                                source_file_checksum: nil)
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet',
+                                    screenshot_display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55,
+                                    app_screenshots: [app_screenshot])
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization',
+                              locale: 'en-US',
+                              get_app_screenshot_sets: [app_screenshot_set])
+        localizations = [localization]
+        iterator = Deliver::AppScreenshotIterator.new(localizations)
+        states = { 'COMPLETE' => 1 }
+
+        local_screenshot = double('Deliver::AppScreenshot',
+                                  path: '/path/to/screenshot',
+                                  language: 'en-US',
+                                  display_type: Spaceship::ConnectAPI::AppScreenshotSet::DisplayType::APP_IPHONE_55)
+        screenshots_per_language = { 'en-US' => [local_screenshot] }
+        allow(described_class).to receive(:calculate_checksum).with(local_screenshot.path).and_return('checksum')
+
+        expect(subject).to receive(:upload_screenshots).with(any_args)
+        expect(app_screenshot).to receive(:delete!)
+        subject.retry_upload_screenshots_if_needed(iterator, states, 1, 1, 0, localizations, screenshots_per_language)
       end
     end
   end

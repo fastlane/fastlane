@@ -172,7 +172,7 @@ module Pilot
       # Verify the build has all the includes that we need
       # and fetch a new build if not
       if build && (!build.app || !build.build_beta_detail || !build.pre_release_version)
-        UI.important("Build did include information for app, build beta detail and pre release version")
+        UI.important("Build did not include information for app, build beta detail and pre release version")
         UI.important("Fetching a new build with all the information needed")
         build = Spaceship::ConnectAPI::Build.get(build_id: build.id)
       end
@@ -218,28 +218,28 @@ module Pilot
       end
 
       # Get processing builds
-      build_deliveries = app.get_build_deliveries.map do |build_delivery|
+      processing_builds = app.get_builds(filter: { processingState: "PROCESSING" }, includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
-          build_delivery.cf_build_short_version_string,
-          build_delivery.cf_build_version
+          build.app_version,
+          build.version
         ]
       end
 
       # Get processed builds
-      builds = app.get_builds(includes: "betaBuildMetrics,preReleaseVersion", sort: "-uploadedDate").map do |build|
+      builds = app.get_builds(includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
           build.app_version,
           build.version,
-          (build.beta_build_metrics || []).map(&:install_count).compact.reduce(:+)
+          build.fetch_install_count
         ]
       end
 
-      # Only show table if there are any build deliveries
-      unless build_deliveries.empty?
+      # Only show table if there are any processing builds
+      unless processing_builds.empty?
         puts(Terminal::Table.new(
                title: "#{app.name} Processing Builds".green,
                headings: ["Version #", "Build #"],
-               rows: FastlaneCore::PrintTable.transform_output(build_deliveries)
+               rows: FastlaneCore::PrintTable.transform_output(processing_builds)
         ))
       end
 
@@ -296,6 +296,9 @@ module Pilot
 
       # Handle beta app clip invocations
       update_app_clip_invocations(options: options, build: build)
+
+      # Handle routing app coverage file
+      update_routing_app_coverage(options)
     end
 
     def self.truncate_changelog(changelog)
@@ -326,7 +329,7 @@ module Pilot
 
     def self.strip_emoji(changelog)
       if changelog && changelog =~ emoji_regex
-        changelog.gsub!(emoji_regex, "")
+        changelog = changelog.gsub(emoji_regex, "")
         UI.important("Emoji symbols have been removed from the changelog, since they're not allowed by Apple.")
       end
       changelog
@@ -334,7 +337,7 @@ module Pilot
 
     def self.strip_less_than_sign(changelog)
       if changelog && changelog.include?("<")
-        changelog.delete!("<")
+        changelog = changelog.delete("<")
         UI.important("Less than signs (<) have been removed from the changelog, since they're not allowed by Apple.")
       end
       changelog
@@ -452,14 +455,14 @@ module Pilot
         if uploaded_build.ready_for_beta_submission?
           uploaded_build.post_beta_app_review_submission
         else
-          UI.message("Build #{uploaded_build.app_version} - #{uploaded_build.version} already submitted for review")
+          log_beta_review_submission_state(uploaded_build)
         end
       end
 
       if options[:groups]
         app = uploaded_build.app
         beta_groups = app.get_beta_groups.select do |group|
-          options[:groups].include?(group.name)
+          group.matches_identifiers?(options[:groups])
         end
 
         unless beta_groups.empty?
@@ -474,6 +477,24 @@ module Pilot
       end
 
       true
+    end
+
+    def log_beta_review_submission_state(uploaded_build)
+      external_state = uploaded_build.build_beta_detail.external_build_state
+      build_description = "Build #{uploaded_build.app_version} - #{uploaded_build.version}"
+
+      case external_state
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::WAITING_FOR_BETA_REVIEW,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_REVIEW
+        UI.message("#{build_description} has already been submitted for beta review (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_APPROVED,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_TESTING
+        UI.message("#{build_description} has already been approved for beta testing (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_REJECTED
+        UI.important("#{build_description} was rejected during beta review (external state: #{external_state})")
+      else
+        UI.message("#{build_description} cannot be submitted for beta review (external state: #{external_state})")
+      end
     end
 
     def set_export_compliance_if_needed(uploaded_build, options)
@@ -678,6 +699,35 @@ module Pilot
           end
         end
       end
+    end
+
+    def update_routing_app_coverage(options)
+      # Skip logic entirely if no coverage file passed. So status-quo stays the same.
+      return unless options[:routing_app_coverage_file]
+
+      # We can only attach a coverage file to build upload - so pick the most recent edit.
+      platform = Spaceship::ConnectAPI::Platform.map(fetch_app_platform)
+      version = app.get_edit_app_store_version(platform: platform)
+      unless version
+        UI.important("Skipping upload of routing app coverage file - could not find an editable app store version")
+        return
+      end
+
+      routing_app_coverage =
+        begin
+          version.fetch_routing_app_coverage
+        rescue => error
+          UI.important("Error fetching routing app coverage - #{error.message}")
+          nil
+        end
+
+      if routing_app_coverage
+        UI.message("Removing previous routing app coverage file from App Store Connect")
+        routing_app_coverage.delete!
+      end
+
+      UI.message("Uploading routing app coverage file to App Store Connect")
+      version.upload_routing_app_coverage(path: options[:routing_app_coverage_file])
     end
   end
   # rubocop:enable Metrics/ClassLength

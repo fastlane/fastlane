@@ -5,6 +5,7 @@ module Fastlane
         require 'tmpdir'
 
         find_binary_path(params)
+        find_dsym_path(params)
         unless params[:app_id]
           find_gsp_path(params)
           find_api_token(params)
@@ -36,20 +37,29 @@ module Fastlane
         end
 
         worker = FastlaneCore::QueueWorker.new(max_worker_threads) do |dsym_path|
-          handle_dsym(params, dsym_path, max_worker_threads)
+          handle_dsym(params, dsym_path)
         end
         worker.batch_enqueue(dsym_paths)
-        worker.start
-        UI.success("Successfully uploaded dSYM files to Crashlytics 💯")
+        results = worker.start
+
+        if results.all?
+          UI.success("Successfully uploaded dSYM files to Crashlytics 💯")
+        elsif results.any?
+          UI.success("Successfully uploaded some dSYM files to Crashlytics 💯")
+          UI.important("Some dSYM files failed to upload, see the errors above")
+        else
+          UI.user_error!("Service failed to upload any dSYM files to Crashlytics")
+        end
       end
 
       # @param current_path this is a path to either a dSYM or a zipped dSYM
       #   this might also be either nested or not, we're flexible
-      def self.handle_dsym(params, current_path, max_worker_threads)
+      def self.handle_dsym(params, current_path)
         if current_path.end_with?(".dSYM", ".zip")
-          upload_dsym(params, current_path)
+          return upload_dsym(params, current_path)
         else
           UI.error("Don't know how to handle '#{current_path}'")
+          return false
         end
       end
 
@@ -69,12 +79,21 @@ module Fastlane
         end
         command << "-p #{params[:platform] == 'appletvos' ? 'tvos' : params[:platform]}"
         command << File.expand_path(path).shellescape
+
         begin
           command_to_execute = command.join(" ")
           UI.verbose("upload_dsym using command: #{command_to_execute}")
           Actions.sh(command_to_execute, log: params[:debug])
+          return true
         rescue => ex
-          UI.error(ex.to_s) # it fails, however we don't want to fail everything just for this
+          # If it fails - emit the warning, then continue (or crash) depending on "fail_on_error"
+          UI.error(ex.to_s)
+
+          if params[:fail_on_error] == true
+            raise
+          end
+
+          return false
         end
       end
 
@@ -104,9 +123,29 @@ module Fastlane
 
       def self.find_binary_path(params)
         params[:binary_path] ||= (Dir["/Applications/Fabric.app/**/upload-symbols"] + Dir["./Pods/Fabric/upload-symbols"] + Dir["./scripts/upload-symbols"] + Dir["./Pods/FirebaseCrashlytics/upload-symbols"]).last
-        UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols or ./Pods/**/upload-symbols. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
+        params[:binary_path] ||= find_spm_binary_paths(params).last
+        UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols, ./Pods/**/upload-symbols, ./scripts/upload-symbols or in this project's Swift Package Manager checkouts in derived data. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
 
         params[:binary_path] = File.expand_path(params[:binary_path])
+      end
+
+      SPM_BINARY_PATH = "SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
+
+      # Only this project's derived data: another project's checkout may hold another Firebase version.
+      # Xcode names a project's folder "<workspace or project name>-<hash>"; xcodebuild -derivedDataPath has no such folder.
+      def self.find_spm_binary_paths(params)
+        derived_data_path = params[:derived_data_path]
+        derived_data_path ||= ClearDerivedDataAction.xcode_preferences&.dig('IDECustomDerivedDataLocation')
+        derived_data_path = File.expand_path(derived_data_path || "~/Library/Developer/Xcode/DerivedData")
+
+        project_names = (Dir["*.xcworkspace"] + Dir["*.xcodeproj"]).map { |path| File.basename(path, ".*") }.uniq
+        patterns = [File.join(derived_data_path, SPM_BINARY_PATH)] + project_names.map { |name| File.join(derived_data_path, "#{name}-*", SPM_BINARY_PATH) }
+        Dir[*patterns].sort_by { |path| File.mtime(path) }
+      end
+
+      # Searched when the action runs rather than as the option's default, which is computed whenever the options are built
+      def self.find_dsym_path(params)
+        params[:dsym_path] ||= (Dir["./**/*.dSYM"] + Dir["./**/*.dSYM.zip"]).sort_by { |f| File.mtime(f) }.last
       end
 
       #####################################################
@@ -118,15 +157,18 @@ module Fastlane
       end
 
       def self.details
-        "This action allows you to upload symbolication files to Crashlytics. It's extra useful if you use it to download the latest dSYM files from Apple when you use Bitcode. This action will not fail the build if one of the uploads failed. The reason for that is that sometimes some of dSYM files are invalid, and we don't want them to fail the complete build."
+        [
+          "This action allows you to upload symbolication files to Crashlytics. It's extra useful if you use it to download the latest dSYM files from Apple when you use Bitcode. This action will not fail the build if one of the uploads failed by default.",
+          "The reason for that is that sometimes some of dSYM files are invalid, and we don't want them to fail the complete build. However, fail_on_build parameter can be used to prevent this behavior."
+        ].join("\n")
       end
 
       def self.available_options
         [
           FastlaneCore::ConfigItem.new(key: :dsym_path,
                                        env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_DSYM_PATH",
-                                       description: "Path to the DSYM file or zip to upload",
-                                       default_value: ENV[SharedValues::DSYM_OUTPUT_PATH.to_s] || (Dir["./**/*.dSYM"] + Dir["./**/*.dSYM.zip"]).sort_by { |f| File.mtime(f) }.last,
+                                       description: "Path to the DSYM file or zip to upload. Defaults to the dSYM of the last build_app, or else the most recent .dSYM or .dSYM.zip under the current directory",
+                                       default_value: ENV[SharedValues::DSYM_OUTPUT_PATH.to_s],
                                        default_value_dynamic: true,
                                        optional: true,
                                        verify_block: proc do |value|
@@ -177,6 +219,10 @@ module Fastlane
                                          value = File.expand_path(value)
                                          UI.user_error!("Couldn't find file at path '#{value}'") unless File.exist?(value)
                                        end),
+          FastlaneCore::ConfigItem.new(key: :derived_data_path,
+                                       env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_DERIVED_DATA_PATH",
+                                       description: "The derived data folder to look for upload-symbols in when Crashlytics comes from Swift Package Manager, if not Xcode's",
+                                       optional: true),
           FastlaneCore::ConfigItem.new(key: :platform,
                                        env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_PLATFORM",
                                        description: "The platform of the app (ios, appletvos, mac)",
@@ -195,6 +241,11 @@ module Fastlane
                                          min_threads = 1
                                          UI.user_error!("Too few threads (#{value}) minimum number of threads: #{min_threads}") unless value >= min_threads
                                        end),
+          FastlaneCore::ConfigItem.new(key: :fail_on_error,
+                                       env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_FAIL_ON_ERROR",
+                                       description: "Should the action fail when an upload fails?",
+                                       type: Boolean,
+                                       default_value: false),
           FastlaneCore::ConfigItem.new(key: :debug,
                                        env_name: "FL_UPLOAD_SYMBOLS_TO_CRASHLYTICS_DEBUG",
                                        description: "Enable debug mode for upload-symbols",

@@ -145,15 +145,32 @@ module Gym
       def print_full_log_path
         return if Gym.config[:disable_xcpretty]
 
-        log_path = Gym::BuildCommandGenerator.xcodebuild_log_path
+        # Naming the log can read the build settings, for the first time when only exporting.
+        # As in print_xcode_version, that must not replace the failure being reported
+        begin
+          log_path = Gym::BuildCommandGenerator.xcodebuild_log_path
+        rescue => ex
+          UI.verbose("Couldn't find the build log to show it: #{ex}")
+          return
+        end
         return unless File.exist?(log_path)
 
         # `xcodebuild` doesn't properly mark lines as failure reason or important information
         # so we assume that the last few lines show the error message that's relevant
         # (at least that's what was correct during testing)
-        log_content = File.read(log_path).split("\n").last(5)
+        log_lines = File.read(log_path).split("\n")
+        log_content = log_lines.last(5)
         log_content.each do |row|
           UI.command_output(row)
+        end
+
+        # If we didn't find the error in the last 5 lines, let's search for it
+        # This is specifically for errors that might be buried by subsequent warnings
+        last_5_lines = log_content.join("\n")
+        unless last_5_lines.include?("error:")
+          UI.verbose("Error not found in last 5 lines, searching for it in the log...")
+          error_line = log_lines.reverse.find { |l| l.include?("error:") }
+          UI.command_output(error_line) if error_line
         end
 
         UI.message("")
@@ -163,8 +180,6 @@ module Gym
       end
 
       def print_xcode9_plist_warning
-        return unless Helper.xcode_at_least?("9.0")
-
         # prevent crash in case of packaging error AND if you have set export_options to a path.
         return unless Gym.config[:export_options].kind_of?(Hash)
 
@@ -190,8 +205,14 @@ module Gym
           export_method: Gym.config[:export_method]
         }
 
-        sdk_path = Gym.project.build_settings(key: "SDKROOT")
-        values[:sdk] = File.basename(sdk_path) if sdk_path.to_s.length > 0
+        # This runs while a failure is being reported, so not being able to read the SDK (the
+        # lookup is disallowed, or times out) must not replace that failure with its own error
+        begin
+          sdk_path = Gym.project.build_settings(key: "SDKROOT")
+          values[:sdk] = File.basename(sdk_path) if sdk_path.to_s.length > 0
+        rescue => ex
+          UI.verbose("Couldn't read the SDK to show it: #{ex}")
+        end
 
         FastlaneCore::PrintTable.print_values(config: values,
                                            hide_keys: [],
@@ -226,9 +247,9 @@ module Gym
       end
 
       def print_environment_information
-        if Gym.config[:export_method].to_s == "development"
+        if Gym.legacy_export_method.to_s == "development"
           UI.message("")
-          UI.error("Your `export_method` in gym is defined as `development`")
+          UI.error("Your `export_method` in gym is defined as `#{Gym.config[:export_method]}`")
           UI.error("which might cause problems when signing your application")
           UI.error("Are you sure want to build and export for development?")
           UI.error("Please make sure to define the correct export methods when calling")
@@ -277,7 +298,7 @@ module Gym
               # As seen above, there is obviously a mismatch, the user selected an App Store
               # profile, but the export method that's being passed to Xcode is "enterprise"
 
-              break if matching_type.to_s == selected_export_method
+              break if matching_type.to_s == Gym.legacy_export_method.to_s
               UI.message("")
               UI.error("There seems to be a mismatch between your provided `export_method` in gym")
               UI.error("and the selected provisioning profiles. You passed the following options:")

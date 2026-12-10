@@ -135,6 +135,27 @@ describe Spaceship::ConnectAPI::App do
       expect(model.has_access_to_all_builds).to eq(false)
     end
 
+    it 'omits public link attributes when creating an internal group' do
+      app = Spaceship::ConnectAPI::App.new("123456789", [])
+      app.create_beta_group(group_name: "Internal", is_internal_group: true)
+
+      expect(a_request(:post, "https://appstoreconnect.apple.com/iris/v1/betaGroups").with do |request|
+        JSON.parse(request.body).dig("data", "attributes") == {
+          "name" => "Internal", "isInternalGroup" => true, "hasAccessToAllBuilds" => true
+        }
+      end).to have_been_made
+    end
+
+    it 'sends the configured public link attributes when creating an external group' do
+      app = Spaceship::ConnectAPI::App.new("123456789", [])
+      app.create_beta_group(group_name: "External", public_link_enabled: true, public_link_limit_enabled: true, public_link_limit: 42)
+
+      expect(a_request(:post, "https://appstoreconnect.apple.com/iris/v1/betaGroups").with do |request|
+        attributes = JSON.parse(request.body).dig("data", "attributes")
+        attributes.values_at("publicLinkEnabled", "publicLinkLimitEnabled", "publicLinkLimit") == [true, true, 42] && !attributes.key?("hasAccessToAllBuilds")
+      end).to have_been_made
+    end
+
     it '#get_review_submissions' do
       ConnectAPIStubbing::Tunes.stub_get_review_submissions
 
@@ -143,6 +164,58 @@ describe Spaceship::ConnectAPI::App do
       review_submissions = app.get_review_submissions
       expect(review_submissions.count).to eq(2)
       expect(review_submissions.first.id).to eq("123456789")
+    end
+
+    it '#get_in_progress_review_submissions' do
+      app = Spaceship::ConnectAPI::App.new("123456789-app", [])
+      first_submission = double('first_submission')
+      second_submission = double('second_submission')
+      first_page = double('first_page', to_models: [first_submission])
+      second_page = double('second_page', to_models: [second_submission])
+      response = double('response', all_pages: [first_page, second_page])
+      client = double('connect_api_client')
+      expected_submissions = [first_submission, second_submission]
+      expected_filter = {
+        state: "WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES",
+        platform: Spaceship::ConnectAPI::Platform::IOS
+      }
+
+      expect(client).to receive(:get_review_submissions).with(
+        app_id: "123456789-app",
+        filter: expected_filter,
+        includes: nil,
+        limit: nil,
+        sort: nil
+      ).and_return(response)
+
+      expect(app.get_in_progress_review_submissions(client: client, platform: Spaceship::ConnectAPI::Platform::IOS)).to eq(expected_submissions)
+    end
+
+    it '#get_in_progress_review_submission forwards includes and returns the first submission' do
+      app = Spaceship::ConnectAPI::App.new("123456789-app", [])
+      first_submission = double('first_submission')
+      page = double('page', to_models: [first_submission, double('second_submission')])
+      response = double('response', all_pages: [page])
+      client = double('connect_api_client')
+
+      expect(client).to receive(:get_review_submissions).with(
+        app_id: "123456789-app",
+        filter: {
+          state: "WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES",
+          platform: Spaceship::ConnectAPI::Platform::IOS
+        },
+        includes: "items",
+        limit: nil,
+        sort: nil
+      ).and_return(response)
+
+      submission = app.get_in_progress_review_submission(
+        client: client,
+        platform: Spaceship::ConnectAPI::Platform::IOS,
+        includes: "items"
+      )
+
+      expect(submission).to eq(first_submission)
     end
 
     it '#create_review_submission' do
@@ -155,6 +228,28 @@ describe Spaceship::ConnectAPI::App do
       expect(review_submission.id).to eq("123456789")
       expect(review_submission.platform).to eq(Spaceship::ConnectAPI::Platform::IOS)
       expect(review_submission.state).to eq(Spaceship::ConnectAPI::ReviewSubmission::ReviewSubmissionState::READY_FOR_REVIEW)
+    end
+  end
+
+  describe "#get_latest_app_store_version" do
+    let(:app) { Spaceship::ConnectAPI::App.new("123456789", []) }
+
+    def versions(*created_dates)
+      created_dates.map.with_index { |date, i| double("version #{i}", created_date: date) }
+    end
+
+    it "returns the newest of two versions created the same day" do
+      newest, older = versions("2023-04-11T20:00:00-07:00", "2023-04-11T08:00:00-07:00")
+      allow(app).to receive(:get_app_store_versions).and_return([newest, older])
+
+      expect(app.get_latest_app_store_version).to eq(newest)
+    end
+
+    it "compares times across UTC offsets" do
+      older, newest = versions("2023-04-11T23:00:00+02:00", "2023-04-11T22:30:00Z")
+      allow(app).to receive(:get_app_store_versions).and_return([older, newest])
+
+      expect(app.get_latest_app_store_version).to eq(newest)
     end
   end
 
@@ -185,6 +280,66 @@ describe Spaceship::ConnectAPI::App do
       expect(availabilities.territory_availabilities[1].available).to be(false)
       expect(availabilities.territory_availabilities[0].contentStatuses).to eq(["CANNOT_SELL"])
       expect(availabilities.territory_availabilities[1].contentStatuses).to eq(["CANNOT_SELL"])
+    end
+  end
+
+  describe("regulated medical device declaration") do
+    let(:app) { Spaceship::ConnectAPI::App.new("123456789", []) }
+    let(:form_url) { "#{ConnectAPIStubbing::Tunes::COMPLIANCE_FORM_ACCOUNT_URL}/contents/123456789/requirements/#{ConnectAPIStubbing::Tunes::COMPLIANCE_REQUIREMENT_ID}/forms" }
+
+    it('fetches the requirement and the declaration') do
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirement_form(declaration: "no")
+
+      requirement = app.fetch_regulated_medical_device_requirement
+      expect(requirement["id"]).to eq(ConnectAPIStubbing::Tunes::COMPLIANCE_REQUIREMENT_ID)
+      expect(requirement["status"]).to eq("COLLECTED")
+      expect(app.fetch_regulated_medical_device_declaration).to eq("no")
+    end
+
+    it('does nothing when Apple does not ask this app') do
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirements(required: false)
+      ConnectAPIStubbing::Tunes.stub_post_compliance_requirement_form
+
+      expect(app.fetch_regulated_medical_device_requirement).to be_nil
+      expect(app.fetch_regulated_medical_device_declaration).to be_nil
+      expect(app.declare_not_regulated_medical_device).to eq(false)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('answers "no" for every region, like the web UI, when the form has no answer yet') do
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirement_form(declaration: nil)
+      ConnectAPIStubbing::Tunes.stub_post_compliance_requirement_form
+
+      expect(app.declare_not_regulated_medical_device).to eq(true)
+      expect(WebMock).to have_requested(:post, form_url).with(body: {
+        accountId: "12345678-1234-1234-1234-123456789012",
+        contentId: "123456789",
+        requirementId: ConnectAPIStubbing::Tunes::COMPLIANCE_REQUIREMENT_ID,
+        requirementName: "MEDICAL_DEVICE",
+        formId: "11111111-2222-3333-4444-555555555555",
+        countriesOrRegions: ["EEA", "GBR", "USA"],
+        medicalDeviceData: { declaration: "no" }
+      })
+    end
+
+    it('leaves an existing "no" alone') do
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirement_form(declaration: "no")
+      ConnectAPIStubbing::Tunes.stub_post_compliance_requirement_form
+
+      expect(app.declare_not_regulated_medical_device).to eq(false)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('never overwrites a "yes"') do
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_get_compliance_requirement_form(declaration: "yes")
+      ConnectAPIStubbing::Tunes.stub_post_compliance_requirement_form
+
+      expect { app.declare_not_regulated_medical_device }.to raise_error(Spaceship::ConnectAPI::RegulatedMedicalDeviceDeclaredError, /declared a regulated medical device/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
     end
   end
 end

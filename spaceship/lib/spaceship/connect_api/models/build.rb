@@ -65,6 +65,13 @@ module Spaceship
         return pre_release_version.version
       end
 
+      # Installs over the period Apple's betaBuildUsages metric covers (the last year, as of 2026-12-07)
+      def fetch_install_count(client: nil)
+        client ||= Spaceship::ConnectAPI
+        resp = client.get_beta_build_usages(build_id: id)
+        (resp.body["data"] || []).flat_map { |usage| usage["dataPoints"] || [] }.sum { |point| point.dig("values", "installCount").to_i }
+      end
+
       def app_id
         raise "No app included" unless app
         return app.id

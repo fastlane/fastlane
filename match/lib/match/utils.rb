@@ -4,9 +4,9 @@ require_relative 'module'
 
 module Match
   class Utils
-    def self.import(item_path, keychain, password: nil)
+    def self.import(item_path, keychain, password: nil, skip_set_partition_list: false)
       keychain_path = FastlaneCore::Helper.keychain_path(keychain)
-      FastlaneCore::KeychainImporter.import_file(item_path, keychain_path, keychain_password: password, output: FastlaneCore::Globals.verbose?)
+      FastlaneCore::KeychainImporter.import_file(item_path, keychain_path, keychain_password: password, skip_set_partition_list: skip_set_partition_list, output: FastlaneCore::Globals.verbose?)
     end
 
     # Fill in an environment variable, ready to be used in _xcodebuild_
@@ -75,6 +75,12 @@ module Match
       cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
       now = Time.now.utc
       return (now <=> cert.not_after) == -1
+    end
+
+    def self.cert_expires_within_days?(cer_certificate_path, days)
+      return false unless days.to_i > 0
+      cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
+      return cert.not_after - Time.now.utc < days.to_i * 24 * 60 * 60
     end
 
     def self.base_environment_variable_name(app_identifier: nil, type: nil, platform: :ios)

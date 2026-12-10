@@ -2,10 +2,11 @@ module Fastlane
   module Actions
     class PluginScoresAction < Action
       def self.run(params)
-        require_relative '../helper/plugin_scores_helper.rb'
+        require_relative '../../internal/docs/plugin_scores'
         require "erb"
 
-        plugins = fetch_plugins(params[:cache_path]).sort_by { |v| v.data[:overall_score] }.reverse
+        # Archived plugins go last, whatever their score, since they no longer get fixes
+        plugins = fetch_plugins(params[:cache_path]).sort_by { |v| [v.data[:github_archived] ? 0 : 1, v.data[:overall_score]] }.reverse
 
         result = "<!--\nAuto generated, please only modify https://github.com/fastlane/fastlane/blob/master/fastlane/actions/plugin_scores.rb\n-->\n"
         result += "{!docs/includes/setup-fastlane-header.md!}\n"
@@ -25,13 +26,13 @@ module Fastlane
         loop do
           url = "https://rubygems.org/api/v1/search.json?query=fastlane-plugin-&page=#{page}"
           puts("RubyGems API Request: #{url}")
-          results = JSON.parse(URI.open(url).read)
+          results = JSON.parse(URI.parse(url).open.read)
           break if results.count == 0
 
           plugins += results.collect do |current|
             next if self.hidden_plugins.include?(current['name'])
 
-            Fastlane::Helper::PluginScoresHelper::FastlanePluginScore.new(current, cache_path)
+            Fastlane::Internal::Docs::PluginScores::FastlanePluginScore.new(current, cache_path)
           end.compact
 
           page += 1

@@ -23,6 +23,8 @@ module Spaceship
       attr_accessor :latest_installed_device
       attr_accessor :latest_installed_os_version
       attr_accessor :latest_installed_device_platform
+      attr_accessor :state
+      attr_accessor :app_devices
 
       attr_accessor :apps
       attr_accessor :beta_groups
@@ -49,12 +51,22 @@ module Spaceship
         "latestInstalledDevice" => "latest_installed_device",
         "latestInstalledOsVersion" => "latest_installed_os_version",
         "latestInstalledDevicePlatform" => "latest_installed_device_platform",
+        "state" => "state",
+        "appDevices" => "app_devices",
 
         "apps" => "apps",
         "betaGroups" => "beta_groups",
         "betaTesterMetrics" => "beta_tester_metrics",
         "builds" => "builds"
       })
+
+      module State
+        NOT_INVITED = "NOT_INVITED"
+        INVITED = "INVITED"
+        ACCEPTED = "ACCEPTED"
+        INSTALLED = "INSTALLED"
+        REVOKED = "REVOKED"
+      end
 
       def self.type
         return "betaTesters"
@@ -79,6 +91,12 @@ module Spaceship
         client ||= Spaceship::ConnectAPI
         app_ids = apps.map(&:id)
         return client.delete_beta_tester_from_apps(beta_tester_id: id, app_ids: app_ids)
+      end
+
+      def add_to_beta_groups(client: nil, beta_groups: nil)
+        client ||= Spaceship::ConnectAPI
+        beta_group_ids = beta_groups.map(&:id)
+        return client.add_beta_tester_to_beta_groups(beta_tester_id: id, beta_group_ids: beta_group_ids)
       end
 
       def delete_from_beta_groups(client: nil, beta_groups: nil)
