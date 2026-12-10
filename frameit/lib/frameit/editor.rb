@@ -349,8 +349,8 @@ module Frameit
 
     # The color or gradient of `background`, drawn by ImageMagick at the size of the screenshot
     def draw_background(background, width, height)
-      Frameit::Image.create(".miff", false) do |tempfile|
-        MiniMagick::Tool::Convert.new do |c|
+      Frameit::Image.create(".miff") do |tempfile|
+        Frameit::Convert.new do |c|
           c.size("#{width}x#{height}")
           c << background
           c << tempfile.path
