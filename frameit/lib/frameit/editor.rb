@@ -328,6 +328,8 @@ module Frameit
     def generate_background
       path = @config['background']
       width, height = screenshot.size
+      return Canvas.new(Editor.reusable_image([:background, path, width, height]) { draw_background(path, width, height) }) if ConfigParser.generated_background?(path)
+
       stat = File.exist?(path) && File.stat(path)
       background = Editor.reusable_image([:background, File.expand_path(path), stat && stat.mtime, stat && stat.size, width, height]) do
         image = Frameit::Image.open(path)
@@ -343,6 +345,17 @@ module Frameit
         end
       end
       Canvas.new(background)
+    end
+
+    # The color or gradient of `background`, drawn by ImageMagick at the size of the screenshot
+    def draw_background(background, width, height)
+      Frameit::Image.create(".miff", false) do |tempfile|
+        MiniMagick::Tool::Convert.new do |c|
+          c.size("#{width}x#{height}")
+          c << background
+          c << tempfile.path
+        end
+      end
     end
 
     def put_device_into_background(background)

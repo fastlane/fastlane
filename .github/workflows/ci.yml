@@ -26,6 +26,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # Keeps Bundler from switching back to the lockfile's 2.7.2 during bundle install; empty on the other legs
+      BUNDLER_VERSION: ${{ matrix.bundler }}
+    # A Ruby preview can fail without failing the run or cancelling the other legs
+    continue-on-error: ${{ matrix.preview == true }}
     strategy:
       fail-fast: true
       matrix:
@@ -36,6 +41,7 @@ jobs:
           - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '26.6', ruby: '4.0', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '27.0', ruby: '4.0', rubyopt: '-W0', os: 'xcode-27' }
+          - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true, bundler: '4' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'windows-2022' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04' }
     steps:
@@ -54,9 +60,11 @@ jobs:
           xcode-select -p
 
       - name: Set up Ruby ${{ matrix.ruby }}
-        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby }}
+          # Bundler 2.7.2, from Gemfile.lock, fails on Ruby 4.1; fixed in Bundler 4.0.12 (ruby/rubygems#9529)
+          bundler: ${{ matrix.bundler || 'Gemfile.lock' }}
           bundler-cache: true
 
       - name: Debug | Ruby version
@@ -118,7 +126,7 @@ jobs:
         with:
           xcode-version: '26.3'
 
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
           bundler-cache: true
@@ -168,7 +176,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
           bundler-cache: true
@@ -182,7 +190,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
           bundler-cache: true

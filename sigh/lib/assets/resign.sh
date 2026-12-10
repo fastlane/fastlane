@@ -313,6 +313,10 @@ if [ -d "$TEMP_DIR" ]; then
     rm -Rf "$TEMP_DIR"
 fi
 
+# Work files go here, not in "$TEMP_DIR": everything in "$TEMP_DIR" is zipped into the new ipa
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/resign.XXXXXX")"
+trap 'rm -rf "$WORK_DIR"' EXIT
+
 filename=$(basename "$ORIGINAL_FILE")
 extension="${filename##*.}"
 filename="${filename%.*}"
@@ -490,7 +494,7 @@ function resign {
     fi
 
     # Make a copy of old Info.plist, it will come handy later to extract some old values
-    cp -f "$APP_PATH/Info.plist" "$TEMP_DIR/oldInfo.plist"
+    cp -f "$APP_PATH/Info.plist" "$WORK_DIR/oldInfo.plist"
 
     # Read in current values from the app
     local CURRENT_NAME=$(PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist")
@@ -542,13 +546,13 @@ function resign {
 
     # Replace the embedded mobile provisioning profile
     log "Validating the new provisioning profile: $NEW_PROVISION"
-    decode_provision "$NEW_PROVISION" > "$TEMP_DIR/profile.plist"
+    decode_provision "$NEW_PROVISION" > "$WORK_DIR/profile.plist"
     checkStatus
 
-    APP_IDENTIFIER_PREFIX=$(PlistBuddy -c "Print :Entitlements:application-identifier" "$TEMP_DIR/profile.plist" | grep -E '^[A-Z0-9]*' -o | tr -d '\n')
+    APP_IDENTIFIER_PREFIX=$(PlistBuddy -c "Print :Entitlements:application-identifier" "$WORK_DIR/profile.plist" | grep -E '^[A-Z0-9]*' -o | tr -d '\n')
     if [ "$APP_IDENTIFIER_PREFIX" == "" ];
     then
-        APP_IDENTIFIER_PREFIX=$(PlistBuddy -c "Print :ApplicationIdentifierPrefix:0" "$TEMP_DIR/profile.plist")
+        APP_IDENTIFIER_PREFIX=$(PlistBuddy -c "Print :ApplicationIdentifierPrefix:0" "$WORK_DIR/profile.plist")
         if [ "$APP_IDENTIFIER_PREFIX" == "" ]; then
             error "Failed to extract any app identifier prefix from '$NEW_PROVISION'"
         else
@@ -561,9 +565,9 @@ function resign {
     # Set new app identifier prefix if such entry exists in plist file
     PlistBuddy -c "Set :AppIdentifierPrefix $APP_IDENTIFIER_PREFIX." "$APP_PATH/Info.plist" 2>/dev/null
 
-    TEAM_IDENTIFIER=$(PlistBuddy -c "Print :Entitlements:com.apple.developer.team-identifier" "$TEMP_DIR/profile.plist" | tr -d '\n')
+    TEAM_IDENTIFIER=$(PlistBuddy -c "Print :Entitlements:com.apple.developer.team-identifier" "$WORK_DIR/profile.plist" | tr -d '\n')
     if [ "$TEAM_IDENTIFIER" == "" ]; then
-        TEAM_IDENTIFIER=$(PlistBuddy -c "Print :TeamIdentifier:0" "$TEMP_DIR/profile.plist")
+        TEAM_IDENTIFIER=$(PlistBuddy -c "Print :TeamIdentifier:0" "$WORK_DIR/profile.plist")
         if [ "$TEAM_IDENTIFIER" == "" ]; then
             warning "Failed to extract team identifier from '$NEW_PROVISION', resigned ipa may fail on iOS 8 and higher"
         else
@@ -574,7 +578,7 @@ function resign {
     fi
 
     # Make a copy of old embedded provisioning profile for further use
-    cp -f "$APP_PATH/embedded.mobileprovision" "$TEMP_DIR/old-embedded.mobileprovision"
+    cp -f "$APP_PATH/embedded.mobileprovision" "$WORK_DIR/old-embedded.mobileprovision"
 
     # Replace embedded provisioning profile with new file
     cp -f "$NEW_PROVISION" "$APP_PATH/embedded.mobileprovision"
@@ -678,7 +682,7 @@ function resign {
         fi
 
         # One file can serve the app and its extensions: give each bundle its own application-identifier, on a copy
-        SIGNING_ENTITLEMENTS="$TEMP_DIR/signingEntitlements"
+        SIGNING_ENTITLEMENTS="$WORK_DIR/signingEntitlements"
         cp -f "$ENTITLEMENTS" "$SIGNING_ENTITLEMENTS"
         PlistBuddy -c "Delete :application-identifier" "$SIGNING_ENTITLEMENTS" >/dev/null 2>&1
         PlistBuddy -c "Add :application-identifier string $APP_IDENTIFIER_PREFIX.$BUNDLE_IDENTIFIER" "$SIGNING_ENTITLEMENTS"
@@ -693,12 +697,12 @@ function resign {
         # then combine them together
 
         log "Extracting entitlements from provisioning profile"
-        PROFILE_ENTITLEMENTS="$TEMP_DIR/profileEntitlements"
-        PlistBuddy -x -c "Print Entitlements" "$TEMP_DIR/profile.plist" > "$PROFILE_ENTITLEMENTS"
+        PROFILE_ENTITLEMENTS="$WORK_DIR/profileEntitlements"
+        PlistBuddy -x -c "Print Entitlements" "$WORK_DIR/profile.plist" > "$PROFILE_ENTITLEMENTS"
         checkStatus
 
         log "Extracting entitlements from the app"
-        APP_ENTITLEMENTS="$TEMP_DIR/appEntitlements"
+        APP_ENTITLEMENTS="$WORK_DIR/appEntitlements"
         /usr/bin/codesign -d --entitlements :"$APP_ENTITLEMENTS" "$APP_PATH"
         checkStatus
 
@@ -714,8 +718,8 @@ function resign {
 
         # Get the old and the new team ID
         # Old team ID is not part of app entitlements, have to get it from old embedded provisioning profile
-        decode_provision "$TEMP_DIR/old-embedded.mobileprovision" > "$TEMP_DIR/old-embedded-profile.plist"
-        OLD_TEAM_ID=$(PlistBuddy -c "Print :TeamIdentifier:0" "$TEMP_DIR/old-embedded-profile.plist" 2>/dev/null)
+        decode_provision "$WORK_DIR/old-embedded.mobileprovision" > "$WORK_DIR/old-embedded-profile.plist"
+        OLD_TEAM_ID=$(PlistBuddy -c "Print :TeamIdentifier:0" "$WORK_DIR/old-embedded-profile.plist" 2>/dev/null)
         if [ "$OLD_TEAM_ID" == "" ]; then
             OLD_TEAM_ID="$OLD_APP_ID"
         fi
@@ -729,7 +733,7 @@ function resign {
         fi
 
         log "Patching profile entitlements with values from app entitlements"
-        PATCHED_ENTITLEMENTS="$TEMP_DIR/patchedEntitlements"
+        PATCHED_ENTITLEMENTS="$WORK_DIR/patchedEntitlements"
         # Start with using what comes in provisioning profile entitlements before patching
         cp -f "$PROFILE_ENTITLEMENTS" "$PATCHED_ENTITLEMENTS"
 
@@ -922,7 +926,7 @@ function resign {
 
         # Replace old bundle ID with new bundle ID in patched entitlements
         # Read old bundle ID from the old Info.plist which was saved for this purpose
-        OLD_BUNDLE_ID="$(PlistBuddy -c "Print :CFBundleIdentifier" "$TEMP_DIR/oldInfo.plist")"
+        OLD_BUNDLE_ID="$(PlistBuddy -c "Print :CFBundleIdentifier" "$WORK_DIR/oldInfo.plist")"
         NEW_BUNDLE_ID="$(bundle_id_for_provision "$NEW_PROVISION")"
         log "Replacing old bundle ID '$OLD_BUNDLE_ID' with new bundle ID '$NEW_BUNDLE_ID' in patched entitlements"
         # Anchor the replacement to OLD_TEAM_ID prefix, app group prefix, or the opening <string> tag
@@ -943,24 +947,16 @@ function resign {
         checkStatus
     else
         log "Extracting entitlements from provisioning profile"
-        PlistBuddy -x -c "Print Entitlements" "$TEMP_DIR/profile.plist" > "$TEMP_DIR/newEntitlements"
+        PlistBuddy -x -c "Print Entitlements" "$WORK_DIR/profile.plist" > "$WORK_DIR/newEntitlements"
         checkStatus
         log "Resigning application using certificate: '$CERTIFICATE'"
         log "and entitlements from provisioning profile: $NEW_PROVISION"
-        /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der "${KEYCHAIN_ARGS[@]}" -f -s "$CERTIFICATE" --entitlements "$TEMP_DIR/newEntitlements" "$APP_PATH"
+        /usr/bin/codesign ${VERBOSE} "${PAGESIZE_ARGS[@]}" --generate-entitlement-der "${KEYCHAIN_ARGS[@]}" -f -s "$CERTIFICATE" --entitlements "$WORK_DIR/newEntitlements" "$APP_PATH"
         checkStatus
     fi
 
-    # Remove the temporary files if they were created before generating ipa
-    rm -f "$TEMP_DIR/newEntitlements"
-    rm -f "$PROFILE_ENTITLEMENTS"
-    rm -f "$APP_ENTITLEMENTS"
-    rm -f "$PATCHED_ENTITLEMENTS"
-    rm -f "$PATCHED_ENTITLEMENTS.bak"
-    rm -f "$TEMP_DIR/old-embedded-profile.plist"
-    rm -f "$TEMP_DIR/profile.plist"
-    rm -f "$TEMP_DIR/old-embedded.mobileprovision"
-    rm -f "$TEMP_DIR/oldInfo.plist"
+    # Empty the work folder, so the next bundle cannot read this one's files
+    rm -f "$WORK_DIR"/*
 }
 
 # Sign nested applications and app extensions

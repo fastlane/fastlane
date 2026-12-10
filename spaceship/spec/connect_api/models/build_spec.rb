@@ -28,6 +28,36 @@ describe Spaceship::ConnectAPI::Build do
     end
   end
 
+  describe '.all paging' do
+    let(:client) { double("client") }
+
+    # A response with a build per platform, numbered from `first`, linking to `next_url` when given
+    def page(first, platforms, next_url: nil)
+      data = platforms.each_with_index.map do |platform, i|
+        { "type" => "builds", "id" => (first + i).to_s, "attributes" => {},
+          "relationships" => { "preReleaseVersion" => { "data" => { "type" => "preReleaseVersions", "id" => platform } } } }
+      end
+      included = platforms.uniq.map { |platform| { "type" => "preReleaseVersions", "id" => platform, "attributes" => { "platform" => platform } } }
+      body = { "data" => data, "included" => included, "links" => next_url ? { "next" => next_url } : {} }
+      Spaceship::ConnectAPI::Response.new(body: body, client: client)
+    end
+
+    it "reads every page of 200 builds when no limit is given" do
+      expect(client).to receive(:get_builds).with(hash_including(limit: 200)).and_return(page(1, ["IOS"] * 200, next_url: "page2"))
+      expect(client).to receive(:get).with("page2").and_return(page(201, ["IOS"] * 5))
+
+      expect(described_class.all(client: client, app_id: "1").count).to eq(205)
+    end
+
+    it "stops once limit builds of the platform are read" do
+      expect(client).to receive(:get_builds).with(hash_including(limit: 2)).and_return(page(1, %w(MAC_OS IOS), next_url: "page2"))
+      expect(client).to receive(:get).with("page2").and_return(page(3, %w(IOS MAC_OS), next_url: "page3"))
+      expect(client).not_to receive(:get).with("page3")
+
+      expect(described_class.all(client: client, app_id: "1", platform: "IOS", limit: 2).map(&:id)).to eq(%w(2 3))
+    end
+  end
+
   describe '#fetch_install_count' do
     # Shaped like Apple's answer: one data point per period, the counts in "values"
     let(:usages) do

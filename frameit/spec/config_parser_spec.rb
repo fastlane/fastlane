@@ -124,6 +124,17 @@ describe Frameit do
           expect(values["title"]["font"]).to eq(font)
         end
       end
+
+      it "keeps a color or gradient background as it is" do
+        Dir.mktmpdir do |dir|
+          framefile = File.join(dir, "Framefile.json")
+          backgrounds = ["xc:#03A9F4", "gradient:#03A9F4-#0277BD", "radial-gradient:#03A9F4-#0277BD"]
+          File.write(framefile, { default: {}, data: backgrounds.map { |background| { filter: background, background: background } } }.to_json)
+          parser = Frameit::ConfigParser.new.load(framefile)
+
+          expect(backgrounds.map { |background| parser.fetch_value("#{background}.png")["background"] }).to eq(backgrounds)
+        end
+      end
     end
 
     describe "title_min_height" do
