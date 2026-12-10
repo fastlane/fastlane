@@ -187,11 +187,7 @@ module Match
       certs = Dir[File.join(prefixed_working_directory, "certs", cert_type.to_s, "*.cer")]
       keys = Dir[File.join(prefixed_working_directory, "certs", cert_type.to_s, "*.p12")]
 
-      # Pass type ID certificates share a folder: keep the ones whose subject names this Pass Type ID
-      if pass_type_identifier
-        certs = certs.select { |path| Utils.cert_user_id(path) == pass_type_identifier }
-        keys = keys.select { |path| certs.include?(path.sub(/\.p12\z/, ".cer")) }
-      end
+      certs, keys = certs_and_keys_for_pass_type_identifier(certs, keys, pass_type_identifier)
 
       storage_has_certs = certs.count != 0 && keys.count != 0
 
@@ -262,9 +258,7 @@ module Match
           # Doing this for backwards compatibility
           keychain_name = params[:keychain_name] == "login.keychain" ? nil : params[:keychain_name]
 
-          # Pass type ID certificates are not code signing identities
-          installed = cert_type == :pass_type_id ? FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: keychain_name) : FastlaneCore::CertChecker.installed?(cert_path, in_keychain: keychain_name)
-          if installed
+          if certificate_installed?(cert_type, cert_path, keychain_name)
             UI.verbose("Certificate '#{File.basename(cert_path)}' is already installed on this machine")
           else
             Utils.import(cert_path, params[:keychain_name], password: params[:keychain_password], skip_set_partition_list: params[:skip_set_partition_list])
@@ -290,6 +284,20 @@ module Match
       end
 
       return File.basename(cert_path).gsub(".cer", "") # Certificate ID
+    end
+
+    # Pass type ID certificates share a folder: keep the ones whose subject names this Pass Type ID
+    def certs_and_keys_for_pass_type_identifier(certs, keys, pass_type_identifier)
+      return certs, keys unless pass_type_identifier
+
+      certs = certs.select { |path| Utils.cert_user_id(path) == pass_type_identifier }
+      return certs, keys.select { |path| certs.include?(path.sub(/\.p12\z/, ".cer")) }
+    end
+
+    # Pass type ID certificates are not code signing identities
+    def certificate_installed?(cert_type, cert_path, keychain_name)
+      return FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: keychain_name) if cert_type == :pass_type_id
+      FastlaneCore::CertChecker.installed?(cert_path, in_keychain: keychain_name)
     end
 
     # Saves all pending file changes to storage right away, keeping the

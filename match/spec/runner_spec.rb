@@ -523,7 +523,7 @@ describe Match do
 
           # Certificate generator
           # Ensure a new certificate is generated.
-          expect(Match::Generator).to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil).and_return(new_stored_valid_cert_path)
+          expect(Match::Generator).to receive(:generate_certificate).with(match_config, :distribution, fake_storage.working_directory, specific_cert_type: nil, pass_type_identifier: nil).and_return(new_stored_valid_cert_path)
 
           # Spaceship ensure helper
           spaceship_ensure = create_fake_spaceship_ensure
