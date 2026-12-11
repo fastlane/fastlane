@@ -10,7 +10,7 @@ describe Spaceship::ConnectAPI::Token do
   let(:fake_api_key_in_house_json_path) { "./spaceship/spec/connect_api/fixtures/asc_key_in_house.json" }
 
   let(:private_key) do
-    json = JSON.parse(File.read(fake_api_key_json_path), { symbolize_names: true })
+    json = JSON.parse(File.read(fake_api_key_json_path), symbolize_names: true)
     json[:key]
   end
 
@@ -32,7 +32,7 @@ describe Spaceship::ConnectAPI::Token do
     end
 
     it 'successfully creates token with base64 encoded key' do
-      json = JSON.parse(File.read(fake_api_key_json_path), { symbolize_names: true })
+      json = JSON.parse(File.read(fake_api_key_json_path), symbolize_names: true)
 
       expect(Base64).to receive(:decode64).and_call_original
       expect(OpenSSL::PKey::EC).to receive(:new).with(json[:key]).and_call_original

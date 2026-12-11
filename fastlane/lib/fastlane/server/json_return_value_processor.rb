@@ -3,6 +3,8 @@ require 'json'
 module Fastlane
   class JSONReturnValueProcessor
     def prepare_object(return_value: nil, return_value_type: nil)
+      return_value = binary_to_utf8(return_value)
+
       case return_value_type
       when nil
         UI.verbose("return_value_type is nil value: #{return_value}")
@@ -38,7 +40,6 @@ module Fastlane
         return_value = []
       end
 
-      # quirks_mode shouldn't be required for real objects
       return JSON.generate(return_value)
     end
 
@@ -47,7 +48,6 @@ module Fastlane
         return_value = {}
       end
 
-      # quirks_mode shouldn't be required for real objects
       return JSON.generate(return_value)
     end
 
@@ -56,8 +56,7 @@ module Fastlane
         return_value = false
       end
 
-      # quirks_mode because sometimes the built-in library is used for some folks and that needs quirks_mode: true
-      return JSON.generate(return_value.to_s, quirks_mode: true)
+      return JSON.generate(return_value.to_s)
     end
 
     def process_value_as_int(return_value: nil)
@@ -65,8 +64,23 @@ module Fastlane
         return_value = 0
       end
 
-      # quirks_mode because sometimes the built-in library is used for some folks and that needs quirks_mode: true
-      return JSON.generate(return_value.to_s, quirks_mode: true)
+      return JSON.generate(return_value.to_s)
+    end
+
+    private
+
+    # json 3 refuses binary strings, which HTTP response bodies are
+    def binary_to_utf8(value)
+      case value
+      when String
+        value.encoding == Encoding::BINARY ? value.dup.force_encoding(Encoding::UTF_8) : value
+      when Array
+        value.map { |element| binary_to_utf8(element) }
+      when Hash
+        value.to_h { |key, element| [binary_to_utf8(key), binary_to_utf8(element)] }
+      else
+        value
+      end
     end
   end
 end
