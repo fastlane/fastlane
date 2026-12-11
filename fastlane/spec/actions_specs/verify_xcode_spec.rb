@@ -56,4 +56,13 @@ describe Fastlane::Actions::VerifyXcodeAction do
   it "rejects an empty Xcode path before calling codesign" do
     expect { described_class.verify_codesign(xcode_path: "") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
   end
+
+  it "passes an expanded Xcode installation path to Gatekeeper" do
+    expect(Fastlane::Actions).to receive(:sh) do |command|
+      expect(Shellwords.split(command).last).to eq(File.join(Dir.home, "Xcode Beta.app"))
+      "accepted\nsource=Apple"
+    end
+
+    described_class.verify_gatekeeper(xcode_path: "~/Xcode Beta.app")
+  end
 end
