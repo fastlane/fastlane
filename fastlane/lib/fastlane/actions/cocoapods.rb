@@ -12,7 +12,7 @@ module Fastlane
           else
             podfile_folder = params[:podfile]
           end
-          cmd << ["cd '#{podfile_folder}' &&"]
+          cmd << ["cd #{Helper.shell_path(podfile_folder)} &&"]
         end
 
         cmd << ['bundle exec'] if use_bundle_exec?(params)
@@ -104,7 +104,7 @@ module Fastlane
                                        description: "Explicitly specify the path to the Cocoapods' Podfile. You can either set it to the Podfile's path or to the folder containing the Podfile file",
                                        optional: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Could not find Podfile") unless File.exist?(value) || Helper.test?
+                                         UI.user_error!("Could not find Podfile") unless File.exist?(Helper.resolve_path(value)) || Helper.test?
                                        end),
           FastlaneCore::ConfigItem.new(key: :error_callback,
                                        description: 'A callback invoked with the command output if there is a non-zero exit status',

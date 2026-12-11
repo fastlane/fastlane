@@ -14,7 +14,7 @@ module Fastlane
         end
 
         if params[:path]
-          command << "'#{params[:path]}'"
+          command << Helper.shell_path(params[:path])
         end
 
         if params[:sources]
@@ -91,7 +91,7 @@ module Fastlane
                                        description: "The Podspec you want to push",
                                        optional: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find file at path '#{value}'") unless File.exist?(value)
+                                         UI.user_error!("Couldn't find file at path '#{value}'") unless File.exist?(Helper.resolve_path(value))
                                          UI.user_error!("File must be a `.podspec` or `.podspec.json`") unless value.end_with?(".podspec", ".podspec.json")
                                        end,
                                        env_name: "FL_POD_PUSH_PATH"),
