@@ -44,11 +44,11 @@ module Fastlane
       end
 
       def self.gen_cov(options)
-        tmp_cov_file = File.join(Dir.mktmpdir("lcov-"), "coverage.info")
-        output_dir = options[:output_dir]
+        tmp_cov_file = Helper.shell_path(File.join(Dir.mktmpdir("lcov-"), "coverage.info"))
+        output_dir = Helper.shell_path(options[:output_dir])
         derived_data_path = derived_data_dir(options)
 
-        system("lcov --capture --directory \"#{derived_data_path}\" --output-file #{tmp_cov_file}")
+        system("lcov --capture --directory #{Helper.shell_path(derived_data_path)} --output-file #{tmp_cov_file}")
         system(gen_lcov_cmd(tmp_cov_file))
         system("genhtml #{tmp_cov_file} --output-directory #{output_dir}")
       end
@@ -75,7 +75,7 @@ module Fastlane
       end
 
       def self.find_project_dir(project_name, path)
-        `ls -t #{path}| grep #{project_name} | head -1`.to_s.delete("\n")
+        `ls -t #{Helper.shell_path(path)} | grep #{project_name.shellescape} | head -1`.to_s.delete("\n")
       end
 
       def self.exclude_dirs
