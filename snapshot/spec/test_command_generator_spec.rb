@@ -667,4 +667,14 @@ describe Snapshot do
       end
     end
   end
+
+  it "expands the derived data directory as one argument" do
+    generator = Snapshot::TestCommandGeneratorBase
+    allow(Snapshot).to receive(:config).and_return({})
+    allow(generator).to receive(:project_path_array).and_return([])
+    allow(generator).to receive(:macos?).and_return(false)
+    allow(generator).to receive(:derived_data_path).and_return("~/My Builds")
+
+    expect(Shellwords.split(generator.options("en", "en_US").join(" "))).to eq(["-derivedDataPath", File.join(Dir.home, "My Builds")])
+  end
 end

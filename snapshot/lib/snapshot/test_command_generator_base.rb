@@ -25,8 +25,8 @@ module Snapshot
         options = []
         options += project_path_array
         options << "-sdk '#{config[:sdk]}'" if config[:sdk]
-        if derived_data_path && !options.include?("-derivedDataPath #{derived_data_path.shellescape}")
-          options << "-derivedDataPath #{derived_data_path.shellescape}"
+        if derived_data_path && !options.include?("-derivedDataPath #{Helper.shell_path(derived_data_path)}")
+          options << "-derivedDataPath #{Helper.shell_path(derived_data_path)}"
         end
         options << "-resultBundlePath '#{result_bundle_path}'" if result_bundle_path
         options << "-testPlan '#{config[:testplan]}'" if config[:testplan]
@@ -95,7 +95,7 @@ module Snapshot
       end
 
       def derived_data_path
-        Snapshot.cache[:derived_data_path] ||= (Snapshot.config[:derived_data_path] || Dir.mktmpdir("snapshot_derived"))
+        Snapshot.cache[:derived_data_path] ||= Helper.resolve_path(Snapshot.config[:derived_data_path] || Dir.mktmpdir("snapshot_derived"))
       end
 
       # Snapshot runs the app on this Mac rather than in simulators

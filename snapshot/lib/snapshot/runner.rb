@@ -22,7 +22,7 @@ module Snapshot
         sleep(3) # to be sure the user sees this, as compiling clears the screen
       end
 
-      Snapshot.config[:output_directory] = File.expand_path(Snapshot.config[:output_directory])
+      Snapshot.config[:output_directory] = Helper.resolve_path(Snapshot.config[:output_directory], absolute: true)
 
       return ReportsGenerator.new.generate if Snapshot.config[:report_only]
 
