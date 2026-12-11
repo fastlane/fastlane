@@ -44,21 +44,21 @@ module Fastlane
       end
 
       def self.gen_cov(options)
-        tmp_cov_file = Helper.shell_path(File.join(Dir.mktmpdir("lcov-"), "coverage.info"))
+        tmp_cov_arg = Helper.shell_path(File.join(Dir.mktmpdir("lcov-"), "coverage.info"))
         output_dir = Helper.shell_path(options[:output_dir])
         derived_data_path = derived_data_dir(options)
 
-        system("lcov --capture --directory #{Helper.shell_path(derived_data_path)} --output-file #{tmp_cov_file}")
-        system(gen_lcov_cmd(tmp_cov_file))
-        system("genhtml #{tmp_cov_file} --output-directory #{output_dir}")
+        system("lcov --capture --directory #{Helper.shell_path(derived_data_path)} --output-file #{tmp_cov_arg}")
+        system(gen_lcov_cmd(tmp_cov_arg))
+        system("genhtml #{tmp_cov_arg} --output-directory #{output_dir}")
       end
 
-      def self.gen_lcov_cmd(cov_file)
+      def self.gen_lcov_cmd(cov_arg)
         cmd = +"lcov "
         exclude_dirs.each do |e|
-          cmd << "--remove #{cov_file} \"#{e}\" "
+          cmd << "--remove #{cov_arg} \"#{e}\" "
         end
-        cmd << "--output #{cov_file} "
+        cmd << "--output #{cov_arg} "
       end
 
       def self.derived_data_dir(options)
