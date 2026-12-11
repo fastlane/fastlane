@@ -1062,6 +1062,14 @@ describe Scan do
           expect(argument_after(args, "-skip-test-configuration")).to eq(["Kaldi's Kafe Dark"])
         end
 
+        it "expands the xctestrun path before escaping it", requires_xcodebuild: true do
+          options = { project: "./scan/examples/standard/app.xcodeproj", xctestrun: "~/My Tests.xctestrun" }
+          Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+          args = Shellwords.split(@test_command_generator.generate.join(" "))
+
+          expect(argument_after(args, "-xctestrun")).to eq([File.join(Dir.home, "My Tests.xctestrun")])
+        end
+
         it "keeps the xctestrun path as one argument", requires_xcodebuild: true do
           options = { project: "./scan/examples/standard/app.xcodeproj", xctestrun: "/folder/Kaldi's Kafe.xctestrun" }
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
