@@ -162,5 +162,25 @@ describe Fastlane do
         expect(result).to eq(["\n  /// key description\n  var paramOne: String { get }"])
       end
     end
+
+    describe 'parameters' do
+      it 'sends a config file value only when it differs from the protocol default' do
+        swift_function = Fastlane::ToolSwiftFunction.new(
+          action_name: 'scan',
+          keys: ['scheme', 'clean', 'skip_build'],
+          key_default_values: [nil, true, false],
+          key_descriptions: [],
+          key_optionality_values: [true, false, false],
+          key_type_overrides: [String, nil, nil]
+        )
+
+        expected = [
+          "scheme: OptionalConfigValue<String?> = .configFile(scanfile.scheme, default: nil)",
+          "clean: OptionalConfigValue<Bool> = .configFile(scanfile.clean, default: true)",
+          "skipBuild: OptionalConfigValue<Bool> = .configFile(scanfile.skipBuild, default: false)"
+        ]
+        expect(swift_function.parameters).to eq(expected)
+      end
+    end
   end
 end
