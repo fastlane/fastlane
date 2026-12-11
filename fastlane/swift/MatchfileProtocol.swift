@@ -2,7 +2,7 @@
 // Copyright (c) 2026 FastlaneTools
 
 public protocol MatchfileProtocol: AnyObject {
-    /// Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer
+    /// Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer, pass_type_id
     var type: String { get }
 
     /// Create additional cert types needed for macOS installers (valid values: mac_installer_distribution, developer_id_installer)
@@ -137,6 +137,9 @@ public protocol MatchfileProtocol: AnyObject {
     /// Automatically renew expired certificates. Note: to renew `developer_id` and `developer_id_installer` certificates you must log in with the Account Holder account by using username and password; App Store Connect API key doesn't work in this case. The expired certificate is removed from the match storage and a new one is created, but the old certificate is not revoked on the Apple Developer Portal — run `fastlane match nuke` if you need to free up certificate slots
     var renewExpiredCerts: Bool { get }
 
+    /// With `renew_expired_certs`, also renew a certificate that expires within this many days
+    var renewCertsDaysBeforeExpiry: Int { get }
+
     /// Disables confirmation prompts during nuke, answering them with yes
     var skipConfirmation: Bool { get }
 
@@ -169,6 +172,15 @@ public protocol MatchfileProtocol: AnyObject {
 
     /// Skips setting the partition list (which can sometimes take a long time). Setting the partition list is usually needed to prevent Xcode from prompting to allow a cert to be used for signing
     var skipSetPartitionList: Bool { get }
+
+    /// File path of the certificate (.cer) to be imported. Only works with match import action
+    var importCertificateFilePath: String? { get }
+
+    /// File path of the certificate's private key (.p12) to be imported. Only works with match import action
+    var importCertificatePrivateKeyFilePath: String? { get }
+
+    /// File path of the provisioning profile (.mobileprovision or .provisionprofile) to be imported. Only works with match import action
+    var importProvisioningProfileFilePath: String? { get }
 
     /// Force encryption to use legacy cbc algorithm for backwards compatibility with older match versions
     var forceLegacyEncryption: Bool { get }
@@ -361,6 +373,10 @@ public extension MatchfileProtocol {
         return false
     }
 
+    var renewCertsDaysBeforeExpiry: Int {
+        return 0
+    }
+
     var skipConfirmation: Bool {
         return false
     }
@@ -405,6 +421,18 @@ public extension MatchfileProtocol {
         return false
     }
 
+    var importCertificateFilePath: String? {
+        return nil
+    }
+
+    var importCertificatePrivateKeyFilePath: String? {
+        return nil
+    }
+
+    var importProvisioningProfileFilePath: String? {
+        return nil
+    }
+
     var forceLegacyEncryption: Bool {
         return false
     }
@@ -420,4 +448,4 @@ public extension MatchfileProtocol {
 
 // Please don't remove the lines below
 // They are used to detect outdated files
-// FastlaneRunnerAPIVersion [0.9.156]
+// FastlaneRunnerAPIVersion [0.9.157]

@@ -44,7 +44,7 @@ public protocol GymfileProtocol: AnyObject {
     /// Should the ipa file include bitcode?
     var includeBitcode: Bool? { get }
 
-    /// Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application
+    /// Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application, and since Xcode 16: app-store-connect, release-testing and debugging
     var exportMethod: String? { get }
 
     /// Path to an export options plist or a hash with export options. Use 'xcodebuild -help' to print the full set of available options
@@ -152,7 +152,7 @@ public protocol GymfileProtocol: AnyObject {
     /// Skips resolution of Swift Package Manager dependencies
     var skipPackageDependenciesResolution: Bool { get }
 
-    /// Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+    /// Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
     var disallowXcodebuildSettingsLookup: Bool { get }
 
     /// Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
@@ -399,4 +399,4 @@ public extension GymfileProtocol {
 
 // Please don't remove the lines below
 // They are used to detect outdated files
-// FastlaneRunnerAPIVersion [0.9.162]
+// FastlaneRunnerAPIVersion [0.9.163]
