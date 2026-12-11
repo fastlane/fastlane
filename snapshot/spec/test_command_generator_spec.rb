@@ -358,15 +358,13 @@ describe Snapshot do
 
         context "result_bundle" do
           def result_bundle_path_from(command)
-            command.each do |part|
-              match = part.to_s.match(/\A-resultBundlePath '([^']+)'\z/)
-              return match[1] if match
-            end
-            nil
+            part = command.find { |arg| arg.to_s.start_with?("-resultBundlePath ") }
+            Shellwords.split(part).last if part
           end
 
           it "uses distinct paths for two batches of one language and keeps the first batch's bundle" do
             Dir.mktmpdir do |output_directory|
+              output_directory = File.join(output_directory, "Runner's Reports")
               configure(options.merge(output_directory: output_directory, result_bundle: true))
 
               first_command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil, batch_index: 0)
@@ -520,7 +518,7 @@ describe Snapshot do
               "-scheme ExampleMacOS",
               "-project ./snapshot/example/Example.xcodeproj",
               "-derivedDataPath /tmp/path/to/snapshot_derived",
-              "-resultBundlePath '#{Snapshot.config[:output_directory]}/test_output/en/ExampleMacOS.xcresult'",
+              "-resultBundlePath #{File.join(Snapshot.config[:output_directory], 'test_output/en/ExampleMacOS.xcresult').shellescape}",
               "-destination 'platform=macOS'",
               "FASTLANE_SNAPSHOT=YES",
               "FASTLANE_LANGUAGE=en",

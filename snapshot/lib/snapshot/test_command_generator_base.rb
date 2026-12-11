@@ -28,7 +28,7 @@ module Snapshot
         if derived_data_path && !options.include?("-derivedDataPath #{Helper.shell_path(derived_data_path)}")
           options << "-derivedDataPath #{Helper.shell_path(derived_data_path)}"
         end
-        options << "-resultBundlePath '#{result_bundle_path}'" if result_bundle_path
+        options << "-resultBundlePath #{Helper.shell_path(result_bundle_path)}" if result_bundle_path
         options << "-testPlan '#{config[:testplan]}'" if config[:testplan]
         options << config[:xcargs] if config[:xcargs]
 
