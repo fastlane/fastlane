@@ -12,4 +12,11 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes path under the home directory as one argument" do
+    allow(Fastlane::Actions::BundleInstallAction).to receive(:gemfile_exists?).and_return(true)
+    command = Fastlane::Actions::BundleInstallAction.run(path: "~/App's Gems")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, "App's Gems"))
+  end
 end

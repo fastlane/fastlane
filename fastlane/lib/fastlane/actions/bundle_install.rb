@@ -9,13 +9,13 @@ module Fastlane
           cmd << "--binstubs #{params[:binstubs]}" if params[:binstubs]
           cmd << "--clean" if params[:clean]
           cmd << "--full-index" if params[:full_index]
-          cmd << "--gemfile #{params[:gemfile]}" if params[:gemfile]
+          cmd << "--gemfile #{Helper.shell_path(params[:gemfile])}" if params[:gemfile]
           cmd << "--jobs #{params[:jobs]}" if params[:jobs]
           cmd << "--local" if params[:local]
           cmd << "--deployment" if params[:deployment]
           cmd << "--no-cache" if params[:no_cache]
           cmd << "--no_prune" if params[:no_prune]
-          cmd << "--path #{params[:path]}" if params[:path]
+          cmd << "--path #{Helper.shell_path(params[:path])}" if params[:path]
           cmd << "--system" if params[:system]
           cmd << "--quiet" if params[:quiet]
           cmd << "--retry #{params[:retry]}" if params[:retry]
@@ -38,7 +38,7 @@ module Fastlane
         possible_gemfiles = ['Gemfile', 'gemfile']
         possible_gemfiles.insert(0, params[:gemfile]) if params[:gemfile]
         possible_gemfiles.each do |gemfile|
-          gemfile = File.absolute_path(gemfile)
+          gemfile = Helper.resolve_path(gemfile)
           return true if File.exist?(gemfile)
           UI.message("Gemfile not found at: '#{gemfile}'")
         end
