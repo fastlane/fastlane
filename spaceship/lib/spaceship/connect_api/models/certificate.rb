@@ -47,7 +47,7 @@ module Spaceship
         APPLE_PAY = "APPLE_PAY"
         APPLE_PAY_MERCHANT_IDENTITY = "APPLE_PAY_MERCHANT_IDENTITY"
 
-        # As of 2021-11-09, this is only available with Apple ID auth
+        # As of 2021-11-09, these are only available with Apple ID auth
         DEVELOPER_ID_INSTALLER = "DEVELOPER_ID_INSTALLER"
         DEVELOPER_ID_INSTALLER_G2 = "DEVELOPER_ID_INSTALLER_G2"
       end
@@ -93,7 +93,9 @@ module Spaceship
       # https://api.appstoreconnect.apple.com/v1/certificates?filter[certificateType]=DEVELOPER_ID_APPLICATION_G2
       # Radar: FB21181137.
       UNSUPPORTED_CERTIFICATE_TYPE_FILTERS = [
-        CertificateType::DEVELOPER_ID_APPLICATION_G2
+        CertificateType::DEVELOPER_ID_APPLICATION_G2,
+        CertificateType::DEVELOPER_ID_INSTALLER,
+        CertificateType::DEVELOPER_ID_INSTALLER_G2
       ]
 
       def self.all(client: nil, filter: {}, includes: nil, fields: nil, limit: Spaceship::ConnectAPI::MAX_OBJECTS_PER_PAGE_LIMIT, sort: nil)
@@ -117,9 +119,9 @@ module Spaceship
 
         if has_unsupported_cert_types_filter
           # Filter fetched certificates by the given certificate types if we encountered unsupported certificate types in the filter previously.
-          certs.select! do |cert|
-            filter[:certificateType].include?(cert.certificate_type)
-          end
+          # The filter is a comma-separated string or an array; compare whole types, as DISTRIBUTION is part of MAC_APP_DISTRIBUTION.
+          types = Array(filter[:certificateType]).flat_map { |type| type.split(',') }
+          certs.select! { |cert| types.include?(cert.certificate_type) }
         end
 
         return certs

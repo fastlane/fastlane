@@ -64,6 +64,20 @@ describe Cert do
       end
     end
 
+    describe "Developer ID Installer certificates" do
+      let(:runner) { Cert::Runner.new }
+
+      before { Cert.config = FastlaneCore::Configuration.create(Cert::Options.available_options, type: "developer_id_installer") }
+
+      it "lists both types and creates the G2 one" do
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:all).with(filter: { certificateType: "DEVELOPER_ID_INSTALLER_G2,DEVELOPER_ID_INSTALLER" }).and_return([])
+
+        expect(runner.certificates).to eq([])
+        expect(runner.certificate_type).to eq("DEVELOPER_ID_INSTALLER_G2")
+      end
+    end
+
     describe "certificates bound to an identifier" do
       let(:temp) { Dir.mktmpdir('fl_spec_cert') }
       let(:pass_type_id) { double("pass type ID", id: "PASSID") }
