@@ -20,6 +20,9 @@ public protocol ScreengrabfileProtocol: AnyObject {
     /// Don't open the summary after running _screengrab_
     var skipOpenSummary: Bool { get }
 
+    /// Only generate the HTML summary from the screenshots in output_directory, without running the tests
+    var reportOnly: Bool { get }
+
     /// The package name of the app under test (e.g. com.yourcompany.yourapp)
     var appPackageName: String { get }
 
@@ -53,7 +56,7 @@ public protocol ScreengrabfileProtocol: AnyObject {
     /// Use the device or emulator with the given serial number or qualifier
     var specificDevice: String? { get }
 
-    /// Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear)
+    /// Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear); inferred from the device when not explicitly set
     var deviceType: String { get }
 
     /// Whether or not to exit Screengrab on test failure. Exiting on failure will not copy screenshots to local machine nor open screenshots summary
@@ -91,6 +94,10 @@ public extension ScreengrabfileProtocol {
     }
 
     var skipOpenSummary: Bool {
+        return false
+    }
+
+    var reportOnly: Bool {
         return false
     }
 
@@ -161,4 +168,4 @@ public extension ScreengrabfileProtocol {
 
 // Please don't remove the lines below
 // They are used to detect outdated files
-// FastlaneRunnerAPIVersion [0.9.157]
+// FastlaneRunnerAPIVersion [0.9.158]

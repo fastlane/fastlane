@@ -186,6 +186,55 @@ public func appStoreBuildNumber(apiKeyPath: OptionalConfigValue<String?> = .fast
 }
 
 /**
+ Send one App Store Connect API request and return Apple's JSON response
+
+ - parameters:
+   - httpMethod: The HTTP method: GET, POST, PATCH or DELETE
+   - path: The request path with its query, e.g. /v1/apps?limit=200
+   - body: The JSON request body, for POST and PATCH
+   - paginate: Follow links.next and return all pages as one response (GET only)
+   - errorHandlers: Procs called with the result for error statuses, by status code or '*' for any other; without one, an error status fails the lane
+   - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
+   - apiKey: Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)
+   - username: Your Apple ID, when no API key is given. Defaults to the Appfile's apple_id
+
+ - returns: A hash with the HTTP status code (:status), the response body as text (:body) and parsed (:json, {} when empty). With paginate, the pages merged into one response
+
+ Calls any App Store Connect API endpoint, including those _spaceship_ has no model for. Uses the API key from `api_key`, `api_key_path` or an earlier `app_store_connect_api_key`, else the Apple ID session. The same request is available from the command line as `fastlane spaceship api`.
+ */
+@discardableResult public func appStoreConnectApi(httpMethod: String = "GET",
+                                                  path: String,
+                                                  body: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
+                                                  paginate: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                                                  errorHandlers: [String: Any] = [:],
+                                                  apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                                                  apiKey: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
+                                                  username: OptionalConfigValue<String?> = .fastlaneDefault(nil)) -> [String: Any]
+{
+    let httpMethodArg = RubyCommand.Argument(name: "http_method", value: httpMethod, type: nil)
+    let pathArg = RubyCommand.Argument(name: "path", value: path, type: nil)
+    let bodyArg = body.asRubyArgument(name: "body", type: nil)
+    let paginateArg = paginate.asRubyArgument(name: "paginate", type: nil)
+    let errorHandlersArg = RubyCommand.Argument(name: "error_handlers", value: errorHandlers, type: nil)
+    let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
+    let apiKeyArg = apiKey.asRubyArgument(name: "api_key", type: nil)
+    let usernameArg = username.asRubyArgument(name: "username", type: nil)
+    let array: [RubyCommand.Argument?] = [httpMethodArg,
+                                          pathArg,
+                                          bodyArg,
+                                          paginateArg,
+                                          errorHandlersArg,
+                                          apiKeyPathArg,
+                                          apiKeyArg,
+                                          usernameArg]
+    let args: [RubyCommand.Argument] = array
+        .filter { $0?.value != nil }
+        .compactMap { $0 }
+    let command = RubyCommand(commandID: "", methodName: "app_store_connect_api", className: nil, args: args)
+    return parseDictionary(fromString: runner.executeCommand(command))
+}
+
+/**
  Load the App Store Connect API token to use in other fastlane tools and actions
 
  - parameters:
@@ -646,6 +695,7 @@ public func appledoc(input: [String],
    - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
    - apiKey: Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)
    - username: Your Apple ID Username
+   - customProductPageId: The ID of a Custom Product Page ('Product Page ID' in App Store Connect) to upload the screenshots to. Only the screenshots are uploaded: metadata, binary and submission are skipped
    - appIdentifier: The bundle identifier of your app
    - appVersion: The version that should be edited or created
    - ipa: Path to your ipa file
@@ -658,6 +708,8 @@ public func appledoc(input: [String],
    - screenshotsPath: Path to the folder containing the screenshots
    - appClipHeaderImagesPath: Path to the folder containing the app clip header images
    - appClipDefaultExperienceMetadataPath: Path to the folder containing the app clip default experience metadata
+   - creativeAssets: Creative image placements, each with locale, path, placement_type and placement_group
+   - overwriteCreativeAssets: Replace existing creative asset placements for the explicitly configured targets
    - appPreviewsPath: Path to the folder containing localized App Preview videos
    - previewFrameTimeCode: Time code for the App Preview still frame written as hour:minute:second:centisecond (e.g. 00:00:00:01)
    - overwritePreviewVideos: Clear all previously uploaded App Preview videos before uploading the new ones
@@ -665,7 +717,7 @@ public func appledoc(input: [String],
    - skipScreenshots: Don't upload the screenshots
    - skipMetadata: Don't upload the metadata (e.g. title, description). This will still upload screenshots
    - skipAppVersionUpdate: Don’t create or update the app version that is being prepared for submission
-   - force: Skip verification of HTML preview file
+   - force: Skip verification of HTML preview file or overwrite existing metadata without prompt (download_metadata)
    - overwriteScreenshots: Clear all previously uploaded screenshots before uploading the new ones
    - screenshotProcessingTimeout: Timeout in seconds to wait before considering screenshot processing as failed, used to handle cases where uploads to the App Store are stuck in processing
    - syncScreenshots: Sync screenshots with local ones. This is currently beta option so set true to 'FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS' environment variable as well
@@ -677,7 +729,11 @@ public func appledoc(input: [String],
    - autoReleaseDate: Date in milliseconds for automatically releasing on pending approval (Cannot be used together with `automatic_release`)
    - phasedRelease: Enable the phased release feature of iTC
    - resetRatings: Reset the summary rating when you release a new version of the application
-   - priceTier: The price tier of this application
+   - priceTier: Set 0 for a free app. For paid apps use price or price_point_id
+   - price: Immediate customer price as a decimal string in the base territory's currency, such as '0.99' for USA
+   - pricePointId: App-specific App Store Connect price point ID in the base territory
+   - priceBaseTerritory: Pricing base territory ID, such as USA. Uses the existing base territory, or USA for initial pricing
+   - initialAvailabilityTerritories: Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability
    - appRatingConfigPath: Path to the app rating's config
    - submissionInformation: Extra information for the submission (e.g. compliance specifications)
    - teamId: The ID of your App Store Connect team if you're in multiple teams
@@ -730,6 +786,7 @@ public func appledoc(input: [String],
 public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      apiKey: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
                      username: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                     customProductPageId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      appIdentifier: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      appVersion: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      ipa: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -742,6 +799,8 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
                      screenshotsPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      appClipHeaderImagesPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      appClipDefaultExperienceMetadataPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                     creativeAssets: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
+                     overwriteCreativeAssets: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                      appPreviewsPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      previewFrameTimeCode: String = "00:00:05:00",
                      overwritePreviewVideos: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -762,6 +821,10 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
                      phasedRelease: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                      resetRatings: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                      priceTier: OptionalConfigValue<Int?> = .fastlaneDefault(nil),
+                     price: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                     pricePointId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                     priceBaseTerritory: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                     initialAvailabilityTerritories: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
                      appRatingConfigPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                      submissionInformation: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
                      teamId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -807,6 +870,7 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
     let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
     let apiKeyArg = apiKey.asRubyArgument(name: "api_key", type: nil)
     let usernameArg = username.asRubyArgument(name: "username", type: nil)
+    let customProductPageIdArg = customProductPageId.asRubyArgument(name: "custom_product_page_id", type: nil)
     let appIdentifierArg = appIdentifier.asRubyArgument(name: "app_identifier", type: nil)
     let appVersionArg = appVersion.asRubyArgument(name: "app_version", type: nil)
     let ipaArg = ipa.asRubyArgument(name: "ipa", type: nil)
@@ -819,6 +883,8 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
     let screenshotsPathArg = screenshotsPath.asRubyArgument(name: "screenshots_path", type: nil)
     let appClipHeaderImagesPathArg = appClipHeaderImagesPath.asRubyArgument(name: "app_clip_header_images_path", type: nil)
     let appClipDefaultExperienceMetadataPathArg = appClipDefaultExperienceMetadataPath.asRubyArgument(name: "app_clip_default_experience_metadata_path", type: nil)
+    let creativeAssetsArg = creativeAssets.asRubyArgument(name: "creative_assets", type: nil)
+    let overwriteCreativeAssetsArg = overwriteCreativeAssets.asRubyArgument(name: "overwrite_creative_assets", type: nil)
     let appPreviewsPathArg = appPreviewsPath.asRubyArgument(name: "app_previews_path", type: nil)
     let previewFrameTimeCodeArg = RubyCommand.Argument(name: "preview_frame_time_code", value: previewFrameTimeCode, type: nil)
     let overwritePreviewVideosArg = overwritePreviewVideos.asRubyArgument(name: "overwrite_preview_videos", type: nil)
@@ -839,6 +905,10 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
     let phasedReleaseArg = phasedRelease.asRubyArgument(name: "phased_release", type: nil)
     let resetRatingsArg = resetRatings.asRubyArgument(name: "reset_ratings", type: nil)
     let priceTierArg = priceTier.asRubyArgument(name: "price_tier", type: nil)
+    let priceArg = price.asRubyArgument(name: "price", type: nil)
+    let pricePointIdArg = pricePointId.asRubyArgument(name: "price_point_id", type: nil)
+    let priceBaseTerritoryArg = priceBaseTerritory.asRubyArgument(name: "price_base_territory", type: nil)
+    let initialAvailabilityTerritoriesArg = initialAvailabilityTerritories.asRubyArgument(name: "initial_availability_territories", type: nil)
     let appRatingConfigPathArg = appRatingConfigPath.asRubyArgument(name: "app_rating_config_path", type: nil)
     let submissionInformationArg = submissionInformation.asRubyArgument(name: "submission_information", type: nil)
     let teamIdArg = teamId.asRubyArgument(name: "team_id", type: nil)
@@ -883,6 +953,7 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
     let array: [RubyCommand.Argument?] = [apiKeyPathArg,
                                           apiKeyArg,
                                           usernameArg,
+                                          customProductPageIdArg,
                                           appIdentifierArg,
                                           appVersionArg,
                                           ipaArg,
@@ -895,6 +966,8 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
                                           screenshotsPathArg,
                                           appClipHeaderImagesPathArg,
                                           appClipDefaultExperienceMetadataPathArg,
+                                          creativeAssetsArg,
+                                          overwriteCreativeAssetsArg,
                                           appPreviewsPathArg,
                                           previewFrameTimeCodeArg,
                                           overwritePreviewVideosArg,
@@ -915,6 +988,10 @@ public func appstore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault
                                           phasedReleaseArg,
                                           resetRatingsArg,
                                           priceTierArg,
+                                          priceArg,
+                                          pricePointIdArg,
+                                          priceBaseTerritoryArg,
+                                          initialAvailabilityTerritoriesArg,
                                           appRatingConfigPathArg,
                                           submissionInformationArg,
                                           teamIdArg,
@@ -1346,7 +1423,7 @@ public func buildAndroidApp(task: OptionalConfigValue<String?> = .fastlaneDefaul
    - skipPackagePkg: Should we skip packaging the pkg?
    - includeSymbols: Should the ipa file include symbols?
    - includeBitcode: Should the ipa file include bitcode?
-   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application
+   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application, and since Xcode 16: app-store-connect, release-testing and debugging
    - exportOptions: Path to an export options plist or a hash with export options. Use 'xcodebuild -help' to print the full set of available options
    - exportXcargs: Pass additional arguments to xcodebuild for the package phase. Be sure to quote the setting names and values e.g. OTHER_LDFLAGS="-ObjC -lstdc++"
    - skipBuildArchive: Export ipa from previously built xcarchive. Uses archive_path as source
@@ -1382,7 +1459,7 @@ public func buildAndroidApp(task: OptionalConfigValue<String?> = .fastlaneDefaul
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - useSystemScm: Lets xcodebuild use system's scm configuration
@@ -1586,7 +1663,7 @@ public func buildAndroidApp(task: OptionalConfigValue<String?> = .fastlaneDefaul
    - skipPackageIpa: Should we skip packaging the ipa?
    - includeSymbols: Should the ipa file include symbols?
    - includeBitcode: Should the ipa file include bitcode?
-   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application
+   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application, and since Xcode 16: app-store-connect, release-testing and debugging
    - exportOptions: Path to an export options plist or a hash with export options. Use 'xcodebuild -help' to print the full set of available options
    - exportXcargs: Pass additional arguments to xcodebuild for the package phase. Be sure to quote the setting names and values e.g. OTHER_LDFLAGS="-ObjC -lstdc++"
    - skipBuildArchive: Export ipa from previously built xcarchive. Uses archive_path as source
@@ -1620,7 +1697,7 @@ public func buildAndroidApp(task: OptionalConfigValue<String?> = .fastlaneDefaul
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - useSystemScm: Lets xcodebuild use system's scm configuration
@@ -1815,7 +1892,7 @@ public func buildAndroidApp(task: OptionalConfigValue<String?> = .fastlaneDefaul
    - skipPackagePkg: Should we skip packaging the pkg?
    - includeSymbols: Should the ipa file include symbols?
    - includeBitcode: Should the ipa file include bitcode?
-   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application
+   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application, and since Xcode 16: app-store-connect, release-testing and debugging
    - exportOptions: Path to an export options plist or a hash with export options. Use 'xcodebuild -help' to print the full set of available options
    - exportXcargs: Pass additional arguments to xcodebuild for the package phase. Be sure to quote the setting names and values e.g. OTHER_LDFLAGS="-ObjC -lstdc++"
    - skipBuildArchive: Export ipa from previously built xcarchive. Uses archive_path as source
@@ -1850,7 +1927,7 @@ public func buildAndroidApp(task: OptionalConfigValue<String?> = .fastlaneDefaul
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - useSystemScm: Lets xcodebuild use system's scm configuration
@@ -2134,6 +2211,7 @@ public func bundleInstall(binstubs: OptionalConfigValue<String?> = .fastlaneDefa
    - clearPreviousScreenshots: Enabling this option will automatically clear previously generated screenshots before running screengrab
    - outputDirectory: The directory where to store the screenshots
    - skipOpenSummary: Don't open the summary after running _screengrab_
+   - reportOnly: Only generate the HTML summary from the screenshots in output_directory, without running the tests
    - appPackageName: The package name of the app under test (e.g. com.yourcompany.yourapp)
    - testsPackageName: The package name of the tests bundle (e.g. com.yourcompany.yourapp.test)
    - useTestsInPackages: Only run tests in these Java packages
@@ -2145,7 +2223,7 @@ public func bundleInstall(binstubs: OptionalConfigValue<String?> = .fastlaneDefa
    - appApkPath: The path to the APK for the app under test
    - testsApkPath: The path to the APK for the tests bundle
    - specificDevice: Use the device or emulator with the given serial number or qualifier
-   - deviceType: Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear)
+   - deviceType: Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear); inferred from the device when not explicitly set
    - exitOnTestFailure: Whether or not to exit Screengrab on test failure. Exiting on failure will not copy screenshots to local machine nor open screenshots summary
    - reinstallApp: Enabling this option will automatically uninstall the application before running it
    - useTimestampSuffix: Add timestamp suffix to screenshot filename
@@ -2157,6 +2235,7 @@ public func captureAndroidScreenshots(androidHome: OptionalConfigValue<String?> 
                                       clearPreviousScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                       outputDirectory: String = "fastlane/metadata/android",
                                       skipOpenSummary: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                                      reportOnly: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                       appPackageName: String,
                                       testsPackageName: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                       useTestsInPackages: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
@@ -2180,6 +2259,7 @@ public func captureAndroidScreenshots(androidHome: OptionalConfigValue<String?> 
     let clearPreviousScreenshotsArg = clearPreviousScreenshots.asRubyArgument(name: "clear_previous_screenshots", type: nil)
     let outputDirectoryArg = RubyCommand.Argument(name: "output_directory", value: outputDirectory, type: nil)
     let skipOpenSummaryArg = skipOpenSummary.asRubyArgument(name: "skip_open_summary", type: nil)
+    let reportOnlyArg = reportOnly.asRubyArgument(name: "report_only", type: nil)
     let appPackageNameArg = RubyCommand.Argument(name: "app_package_name", value: appPackageName, type: nil)
     let testsPackageNameArg = testsPackageName.asRubyArgument(name: "tests_package_name", type: nil)
     let useTestsInPackagesArg = useTestsInPackages.asRubyArgument(name: "use_tests_in_packages", type: nil)
@@ -2202,6 +2282,7 @@ public func captureAndroidScreenshots(androidHome: OptionalConfigValue<String?> 
                                           clearPreviousScreenshotsArg,
                                           outputDirectoryArg,
                                           skipOpenSummaryArg,
+                                          reportOnlyArg,
                                           appPackageNameArg,
                                           testsPackageNameArg,
                                           useTestsInPackagesArg,
@@ -2240,6 +2321,7 @@ public func captureAndroidScreenshots(androidHome: OptionalConfigValue<String?> 
    - outputSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory
    - iosVersion: By default, the latest version should be used automatically. If you want to change it, do it here
    - skipOpenSummary: Don't open the HTML summary after running _snapshot_
+   - reportOnly: Only generate the HTML summary from the screenshots in output_directory, without running the UI tests
    - skipHelperVersionCheck: Do not check for most recent SnapshotHelper code
    - clearPreviousScreenshots: Enabling this option will automatically clear previously generated screenshots before running snapshot
    - reinstallApp: Enabling this option will automatically uninstall the application before running it
@@ -2262,15 +2344,15 @@ public func captureAndroidScreenshots(androidHome: OptionalConfigValue<String?> 
    - numberOfRetries: The number of times a test can fail before snapshot should stop retrying
    - stopAfterFirstError: Should snapshot stop immediately after the tests completely failed on one device?
    - derivedDataPath: The directory where build products and other derived data will go
-   - resultBundle: Should an Xcode result bundle be generated in the output directory
+   - resultBundle: Should an Xcode result bundle be generated in the output directory (always on macOS, where the screenshots come from it)
    - testTargetName: The name of the target you want to test (if you desire to override the Target Application from Xcode)
    - namespaceLogFiles: Separate the log files per device and per language
-   - concurrentSimulators: Take snapshots on multiple simulators concurrently. Note: This option is only applicable when running against Xcode 9
+   - concurrentSimulators: Take snapshots on multiple simulators concurrently
    - disableSlideToType: Disable the simulator from showing the 'Slide to type' prompt
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - packageAuthorizationProvider: Lets xcodebuild use a specified package authorization provider (keychain|netrc)
@@ -2295,6 +2377,7 @@ public func captureIosScreenshots(workspace: OptionalConfigValue<String?> = .fas
                                   outputSimulatorLogs: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                   iosVersion: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                   skipOpenSummary: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                                  reportOnly: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                   skipHelperVersionCheck: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                   clearPreviousScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                   reinstallApp: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -2350,6 +2433,7 @@ public func captureIosScreenshots(workspace: OptionalConfigValue<String?> = .fas
     let outputSimulatorLogsArg = outputSimulatorLogs.asRubyArgument(name: "output_simulator_logs", type: nil)
     let iosVersionArg = iosVersion.asRubyArgument(name: "ios_version", type: nil)
     let skipOpenSummaryArg = skipOpenSummary.asRubyArgument(name: "skip_open_summary", type: nil)
+    let reportOnlyArg = reportOnly.asRubyArgument(name: "report_only", type: nil)
     let skipHelperVersionCheckArg = skipHelperVersionCheck.asRubyArgument(name: "skip_helper_version_check", type: nil)
     let clearPreviousScreenshotsArg = clearPreviousScreenshots.asRubyArgument(name: "clear_previous_screenshots", type: nil)
     let reinstallAppArg = reinstallApp.asRubyArgument(name: "reinstall_app", type: nil)
@@ -2404,6 +2488,7 @@ public func captureIosScreenshots(workspace: OptionalConfigValue<String?> = .fas
                                           outputSimulatorLogsArg,
                                           iosVersionArg,
                                           skipOpenSummaryArg,
+                                          reportOnlyArg,
                                           skipHelperVersionCheckArg,
                                           clearPreviousScreenshotsArg,
                                           reinstallAppArg,
@@ -2469,6 +2554,7 @@ public func captureIosScreenshots(workspace: OptionalConfigValue<String?> = .fas
    - outputSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory
    - iosVersion: By default, the latest version should be used automatically. If you want to change it, do it here
    - skipOpenSummary: Don't open the HTML summary after running _snapshot_
+   - reportOnly: Only generate the HTML summary from the screenshots in output_directory, without running the UI tests
    - skipHelperVersionCheck: Do not check for most recent SnapshotHelper code
    - clearPreviousScreenshots: Enabling this option will automatically clear previously generated screenshots before running snapshot
    - reinstallApp: Enabling this option will automatically uninstall the application before running it
@@ -2491,15 +2577,15 @@ public func captureIosScreenshots(workspace: OptionalConfigValue<String?> = .fas
    - numberOfRetries: The number of times a test can fail before snapshot should stop retrying
    - stopAfterFirstError: Should snapshot stop immediately after the tests completely failed on one device?
    - derivedDataPath: The directory where build products and other derived data will go
-   - resultBundle: Should an Xcode result bundle be generated in the output directory
+   - resultBundle: Should an Xcode result bundle be generated in the output directory (always on macOS, where the screenshots come from it)
    - testTargetName: The name of the target you want to test (if you desire to override the Target Application from Xcode)
    - namespaceLogFiles: Separate the log files per device and per language
-   - concurrentSimulators: Take snapshots on multiple simulators concurrently. Note: This option is only applicable when running against Xcode 9
+   - concurrentSimulators: Take snapshots on multiple simulators concurrently
    - disableSlideToType: Disable the simulator from showing the 'Slide to type' prompt
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - packageAuthorizationProvider: Lets xcodebuild use a specified package authorization provider (keychain|netrc)
@@ -2524,6 +2610,7 @@ public func captureScreenshots(workspace: OptionalConfigValue<String?> = .fastla
                                outputSimulatorLogs: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                iosVersion: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                skipOpenSummary: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                               reportOnly: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                skipHelperVersionCheck: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                clearPreviousScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                reinstallApp: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -2579,6 +2666,7 @@ public func captureScreenshots(workspace: OptionalConfigValue<String?> = .fastla
     let outputSimulatorLogsArg = outputSimulatorLogs.asRubyArgument(name: "output_simulator_logs", type: nil)
     let iosVersionArg = iosVersion.asRubyArgument(name: "ios_version", type: nil)
     let skipOpenSummaryArg = skipOpenSummary.asRubyArgument(name: "skip_open_summary", type: nil)
+    let reportOnlyArg = reportOnly.asRubyArgument(name: "report_only", type: nil)
     let skipHelperVersionCheckArg = skipHelperVersionCheck.asRubyArgument(name: "skip_helper_version_check", type: nil)
     let clearPreviousScreenshotsArg = clearPreviousScreenshots.asRubyArgument(name: "clear_previous_screenshots", type: nil)
     let reinstallAppArg = reinstallApp.asRubyArgument(name: "reinstall_app", type: nil)
@@ -2633,6 +2721,7 @@ public func captureScreenshots(workspace: OptionalConfigValue<String?> = .fastla
                                           outputSimulatorLogsArg,
                                           iosVersionArg,
                                           skipOpenSummaryArg,
+                                          reportOnlyArg,
                                           skipHelperVersionCheckArg,
                                           clearPreviousScreenshotsArg,
                                           reinstallAppArg,
@@ -2794,6 +2883,7 @@ public func carthage(command: String = "bootstrap",
  - parameters:
    - development: Create a development certificate instead of a distribution one
    - type: Create specific certificate type (takes precedence over :development)
+   - identifier: The pass type ID (e.g. 'pass.com.example.mypass') for type 'pass_type_id', or the merchant ID (e.g. 'merchant.com.example') for type 'apple_pay'. Register it on the Developer Portal first
    - force: Create a certificate even if an existing certificate exists
    - generateAppleCerts: Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)
    - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
@@ -2813,6 +2903,7 @@ public func carthage(command: String = "bootstrap",
  */
 public func cert(development: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                  type: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                 identifier: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                  force: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                  generateAppleCerts: OptionalConfigValue<Bool> = .fastlaneDefault(true),
                  apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -2829,6 +2920,7 @@ public func cert(development: OptionalConfigValue<Bool> = .fastlaneDefault(false
 {
     let developmentArg = development.asRubyArgument(name: "development", type: nil)
     let typeArg = type.asRubyArgument(name: "type", type: nil)
+    let identifierArg = identifier.asRubyArgument(name: "identifier", type: nil)
     let forceArg = force.asRubyArgument(name: "force", type: nil)
     let generateAppleCertsArg = generateAppleCerts.asRubyArgument(name: "generate_apple_certs", type: nil)
     let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
@@ -2844,6 +2936,7 @@ public func cert(development: OptionalConfigValue<Bool> = .fastlaneDefault(false
     let platformArg = RubyCommand.Argument(name: "platform", value: platform, type: nil)
     let array: [RubyCommand.Argument?] = [developmentArg,
                                           typeArg,
+                                          identifierArg,
                                           forceArg,
                                           generateAppleCertsArg,
                                           apiKeyPathArg,
@@ -3437,6 +3530,8 @@ public func createAppOnManagedPlayStore(jsonKey: OptionalConfigValue<String?> = 
 
  - parameters:
    - username: Your Apple ID Username
+   - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
+   - apiKey: Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)
    - appIdentifier: App Identifier (Bundle ID, e.g. com.krausefx.app)
    - bundleIdentifierSuffix: App Identifier Suffix (Ignored if App Identifier does not end with .*)
    - appName: App Name
@@ -3449,7 +3544,7 @@ public func createAppOnManagedPlayStore(jsonKey: OptionalConfigValue<String?> = 
    - skipItc: Skip the creation of the app on App Store Connect
    - itcUsers: Array of App Store Connect users. If provided, you can limit access to this newly created app for users with the App Manager, Developer, Marketer or Sales roles
    - enabledFeatures: **DEPRECATED!** Please use `enable_services` instead - Array with Spaceship App Services
-   - enableServices: Array with Spaceship App Services (e.g. access_wifi: (on|off), app_attest: (on|off), app_group: (on|off), apple_pay: (on|off), associated_domains: (on|off), auto_fill_credential: (on|off), class_kit: (on|off), declared_age_range: (on|off), icloud: (legacy|cloudkit), custom_network_protocol: (on|off), data_protection: (complete|unlessopen|untilfirstauth), extended_virtual_address_space: (on|off), family_controls: (on|off), file_provider_testing_mode: (on|off), fonts: (on|off), game_center: (ios|mac), health_kit: (on|off), hls_interstitial_preview: (on|off), home_kit: (on|off), hotspot: (on|off), in_app_purchase: (on|off), inter_app_audio: (on|off), low_latency_hls: (on|off), managed_associated_domains: (on|off), maps: (on|off), multipath: (on|off), network_extension: (on|off), nfc_tag_reading: (on|off), personal_vpn: (on|off), passbook: (on|off), push_notification: (on|off), sign_in_with_apple: (on), siri_kit: (on|off), system_extension: (on|off), user_management: (on|off), vpn_configuration: (on|off), wallet: (on|off), wireless_accessory: (on|off), car_play_audio_app: (on|off), car_play_messaging_app: (on|off), car_play_navigation_app: (on|off), car_play_voip_calling_app: (on|off), critical_alerts: (on|off), hotspot_helper: (on|off), driver_kit: (on|off), driver_kit_endpoint_security: (on|off), driver_kit_family_hid_device: (on|off), driver_kit_family_networking: (on|off), driver_kit_family_serial: (on|off), driver_kit_hid_event_service: (on|off), driver_kit_transport_hid: (on|off), multitasking_camera_access: (on|off), sf_universal_link_api: (on|off), vp9_decoder: (on|off), music_kit: (on|off), shazam_kit: (on|off), communication_notifications: (on|off), group_activities: (on|off), health_kit_estimate_recalibration: (on|off), time_sensitive_notifications: (on|off))
+   - enableServices: Array with Spaceship App Services (e.g. access_wifi: (on|off), app_attest: (on|off), app_group: (on|off), apple_pay: (on|off), associated_domains: (on|off), auto_fill_credential: (on|off), class_kit: (on|off), declared_age_range: (on|off), icloud: (legacy|cloudkit), custom_network_protocol: (on|off), data_protection: (complete|unlessopen|untilfirstauth), extended_virtual_address_space: (on|off), increased_memory_limit: (on|off), increased_memory_limit_debugging: (on|off), family_controls: (on|off), file_provider_testing_mode: (on|off), fonts: (on|off), game_center: (ios|mac), health_kit: (on|off), hls_interstitial_preview: (on|off), home_kit: (on|off), hotspot: (on|off), in_app_purchase: (on|off), inter_app_audio: (on|off), low_latency_hls: (on|off), managed_associated_domains: (on|off), maps: (on|off), multipath: (on|off), network_extension: (on|off), nfc_tag_reading: (on|off), personal_vpn: (on|off), passbook: (on|off), push_notification: (on|off), sign_in_with_apple: (on), siri_kit: (on|off), system_extension: (on|off), user_management: (on|off), vpn_configuration: (on|off), wallet: (on|off), wireless_accessory: (on|off), car_play_audio_app: (on|off), car_play_messaging_app: (on|off), car_play_navigation_app: (on|off), car_play_voip_calling_app: (on|off), critical_alerts: (on|off), hotspot_helper: (on|off), driver_kit: (on|off), driver_kit_endpoint_security: (on|off), driver_kit_family_hid_device: (on|off), driver_kit_family_networking: (on|off), driver_kit_family_serial: (on|off), driver_kit_hid_event_service: (on|off), driver_kit_transport_hid: (on|off), multitasking_camera_access: (on|off), sf_universal_link_api: (on|off), vp9_decoder: (on|off), music_kit: (on|off), shazam_kit: (on|off), communication_notifications: (on|off), group_activities: (on|off), health_kit_estimate_recalibration: (on|off), time_sensitive_notifications: (on|off))
    - skipDevcenter: Skip the creation of the app on the Apple Developer Portal
    - teamId: The ID of your Developer Portal team if you're in multiple teams
    - teamName: The name of your Developer Portal team if you're in multiple teams
@@ -3461,6 +3556,8 @@ public func createAppOnManagedPlayStore(jsonKey: OptionalConfigValue<String?> = 
  For more information about _produce_, visit its documentation page: [https://docs.fastlane.tools/actions/produce/](https://docs.fastlane.tools/actions/produce/).
  */
 public func createAppOnline(username: String,
+                            apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                            apiKey: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
                             appIdentifier: String,
                             bundleIdentifierSuffix: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                             appName: String,
@@ -3481,6 +3578,8 @@ public func createAppOnline(username: String,
                             itcTeamName: OptionalConfigValue<String?> = .fastlaneDefault(nil))
 {
     let usernameArg = RubyCommand.Argument(name: "username", value: username, type: nil)
+    let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
+    let apiKeyArg = apiKey.asRubyArgument(name: "api_key", type: nil)
     let appIdentifierArg = RubyCommand.Argument(name: "app_identifier", value: appIdentifier, type: nil)
     let bundleIdentifierSuffixArg = bundleIdentifierSuffix.asRubyArgument(name: "bundle_identifier_suffix", type: nil)
     let appNameArg = RubyCommand.Argument(name: "app_name", value: appName, type: nil)
@@ -3500,6 +3599,8 @@ public func createAppOnline(username: String,
     let itcTeamIdArg = RubyCommand.Argument(name: "itc_team_id", value: itcTeamId, type: nil)
     let itcTeamNameArg = itcTeamName.asRubyArgument(name: "itc_team_name", type: nil)
     let array: [RubyCommand.Argument?] = [usernameArg,
+                                          apiKeyPathArg,
+                                          apiKeyArg,
                                           appIdentifierArg,
                                           bundleIdentifierSuffixArg,
                                           appNameArg,
@@ -3839,6 +3940,7 @@ public func deleteKeychain(name: OptionalConfigValue<String?> = .fastlaneDefault
    - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
    - apiKey: Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)
    - username: Your Apple ID Username
+   - customProductPageId: The ID of a Custom Product Page ('Product Page ID' in App Store Connect) to upload the screenshots to. Only the screenshots are uploaded: metadata, binary and submission are skipped
    - appIdentifier: The bundle identifier of your app
    - appVersion: The version that should be edited or created
    - ipa: Path to your ipa file
@@ -3851,6 +3953,8 @@ public func deleteKeychain(name: OptionalConfigValue<String?> = .fastlaneDefault
    - screenshotsPath: Path to the folder containing the screenshots
    - appClipHeaderImagesPath: Path to the folder containing the app clip header images
    - appClipDefaultExperienceMetadataPath: Path to the folder containing the app clip default experience metadata
+   - creativeAssets: Creative image placements, each with locale, path, placement_type and placement_group
+   - overwriteCreativeAssets: Replace existing creative asset placements for the explicitly configured targets
    - appPreviewsPath: Path to the folder containing localized App Preview videos
    - previewFrameTimeCode: Time code for the App Preview still frame written as hour:minute:second:centisecond (e.g. 00:00:00:01)
    - overwritePreviewVideos: Clear all previously uploaded App Preview videos before uploading the new ones
@@ -3858,7 +3962,7 @@ public func deleteKeychain(name: OptionalConfigValue<String?> = .fastlaneDefault
    - skipScreenshots: Don't upload the screenshots
    - skipMetadata: Don't upload the metadata (e.g. title, description). This will still upload screenshots
    - skipAppVersionUpdate: Don’t create or update the app version that is being prepared for submission
-   - force: Skip verification of HTML preview file
+   - force: Skip verification of HTML preview file or overwrite existing metadata without prompt (download_metadata)
    - overwriteScreenshots: Clear all previously uploaded screenshots before uploading the new ones
    - screenshotProcessingTimeout: Timeout in seconds to wait before considering screenshot processing as failed, used to handle cases where uploads to the App Store are stuck in processing
    - syncScreenshots: Sync screenshots with local ones. This is currently beta option so set true to 'FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS' environment variable as well
@@ -3870,7 +3974,11 @@ public func deleteKeychain(name: OptionalConfigValue<String?> = .fastlaneDefault
    - autoReleaseDate: Date in milliseconds for automatically releasing on pending approval (Cannot be used together with `automatic_release`)
    - phasedRelease: Enable the phased release feature of iTC
    - resetRatings: Reset the summary rating when you release a new version of the application
-   - priceTier: The price tier of this application
+   - priceTier: Set 0 for a free app. For paid apps use price or price_point_id
+   - price: Immediate customer price as a decimal string in the base territory's currency, such as '0.99' for USA
+   - pricePointId: App-specific App Store Connect price point ID in the base territory
+   - priceBaseTerritory: Pricing base territory ID, such as USA. Uses the existing base territory, or USA for initial pricing
+   - initialAvailabilityTerritories: Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability
    - appRatingConfigPath: Path to the app rating's config
    - submissionInformation: Extra information for the submission (e.g. compliance specifications)
    - teamId: The ID of your App Store Connect team if you're in multiple teams
@@ -3923,6 +4031,7 @@ public func deleteKeychain(name: OptionalConfigValue<String?> = .fastlaneDefault
 public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.apiKeyPath),
                     apiKey: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(deliverfile.apiKey),
                     username: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.username),
+                    customProductPageId: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.customProductPageId),
                     appIdentifier: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.appIdentifier),
                     appVersion: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.appVersion),
                     ipa: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.ipa),
@@ -3935,6 +4044,8 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
                     screenshotsPath: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.screenshotsPath),
                     appClipHeaderImagesPath: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.appClipHeaderImagesPath),
                     appClipDefaultExperienceMetadataPath: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.appClipDefaultExperienceMetadataPath),
+                    creativeAssets: OptionalConfigValue<[String]?> = .fastlaneDefault(deliverfile.creativeAssets),
+                    overwriteCreativeAssets: OptionalConfigValue<Bool> = .fastlaneDefault(deliverfile.overwriteCreativeAssets),
                     appPreviewsPath: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.appPreviewsPath),
                     previewFrameTimeCode: String = deliverfile.previewFrameTimeCode,
                     overwritePreviewVideos: OptionalConfigValue<Bool> = .fastlaneDefault(deliverfile.overwritePreviewVideos),
@@ -3955,6 +4066,10 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
                     phasedRelease: OptionalConfigValue<Bool> = .fastlaneDefault(deliverfile.phasedRelease),
                     resetRatings: OptionalConfigValue<Bool> = .fastlaneDefault(deliverfile.resetRatings),
                     priceTier: OptionalConfigValue<Int?> = .fastlaneDefault(deliverfile.priceTier),
+                    price: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.price),
+                    pricePointId: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.pricePointId),
+                    priceBaseTerritory: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.priceBaseTerritory),
+                    initialAvailabilityTerritories: OptionalConfigValue<[String]?> = .fastlaneDefault(deliverfile.initialAvailabilityTerritories),
                     appRatingConfigPath: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.appRatingConfigPath),
                     submissionInformation: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(deliverfile.submissionInformation),
                     teamId: OptionalConfigValue<String?> = .fastlaneDefault(deliverfile.teamId),
@@ -4000,6 +4115,7 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
     let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
     let apiKeyArg = apiKey.asRubyArgument(name: "api_key", type: nil)
     let usernameArg = username.asRubyArgument(name: "username", type: nil)
+    let customProductPageIdArg = customProductPageId.asRubyArgument(name: "custom_product_page_id", type: nil)
     let appIdentifierArg = appIdentifier.asRubyArgument(name: "app_identifier", type: nil)
     let appVersionArg = appVersion.asRubyArgument(name: "app_version", type: nil)
     let ipaArg = ipa.asRubyArgument(name: "ipa", type: nil)
@@ -4012,6 +4128,8 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
     let screenshotsPathArg = screenshotsPath.asRubyArgument(name: "screenshots_path", type: nil)
     let appClipHeaderImagesPathArg = appClipHeaderImagesPath.asRubyArgument(name: "app_clip_header_images_path", type: nil)
     let appClipDefaultExperienceMetadataPathArg = appClipDefaultExperienceMetadataPath.asRubyArgument(name: "app_clip_default_experience_metadata_path", type: nil)
+    let creativeAssetsArg = creativeAssets.asRubyArgument(name: "creative_assets", type: nil)
+    let overwriteCreativeAssetsArg = overwriteCreativeAssets.asRubyArgument(name: "overwrite_creative_assets", type: nil)
     let appPreviewsPathArg = appPreviewsPath.asRubyArgument(name: "app_previews_path", type: nil)
     let previewFrameTimeCodeArg = RubyCommand.Argument(name: "preview_frame_time_code", value: previewFrameTimeCode, type: nil)
     let overwritePreviewVideosArg = overwritePreviewVideos.asRubyArgument(name: "overwrite_preview_videos", type: nil)
@@ -4032,6 +4150,10 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
     let phasedReleaseArg = phasedRelease.asRubyArgument(name: "phased_release", type: nil)
     let resetRatingsArg = resetRatings.asRubyArgument(name: "reset_ratings", type: nil)
     let priceTierArg = priceTier.asRubyArgument(name: "price_tier", type: nil)
+    let priceArg = price.asRubyArgument(name: "price", type: nil)
+    let pricePointIdArg = pricePointId.asRubyArgument(name: "price_point_id", type: nil)
+    let priceBaseTerritoryArg = priceBaseTerritory.asRubyArgument(name: "price_base_territory", type: nil)
+    let initialAvailabilityTerritoriesArg = initialAvailabilityTerritories.asRubyArgument(name: "initial_availability_territories", type: nil)
     let appRatingConfigPathArg = appRatingConfigPath.asRubyArgument(name: "app_rating_config_path", type: nil)
     let submissionInformationArg = submissionInformation.asRubyArgument(name: "submission_information", type: nil)
     let teamIdArg = teamId.asRubyArgument(name: "team_id", type: nil)
@@ -4076,6 +4198,7 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
     let array: [RubyCommand.Argument?] = [apiKeyPathArg,
                                           apiKeyArg,
                                           usernameArg,
+                                          customProductPageIdArg,
                                           appIdentifierArg,
                                           appVersionArg,
                                           ipaArg,
@@ -4088,6 +4211,8 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
                                           screenshotsPathArg,
                                           appClipHeaderImagesPathArg,
                                           appClipDefaultExperienceMetadataPathArg,
+                                          creativeAssetsArg,
+                                          overwriteCreativeAssetsArg,
                                           appPreviewsPathArg,
                                           previewFrameTimeCodeArg,
                                           overwritePreviewVideosArg,
@@ -4108,6 +4233,10 @@ public func deliver(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(
                                           phasedReleaseArg,
                                           resetRatingsArg,
                                           priceTierArg,
+                                          priceArg,
+                                          pricePointIdArg,
+                                          priceBaseTerritoryArg,
+                                          initialAvailabilityTerritoriesArg,
                                           appRatingConfigPathArg,
                                           submissionInformationArg,
                                           teamIdArg,
@@ -4772,6 +4901,7 @@ public func flock(message: String,
    - forceOrientationBlock: [Advanced] A block to customize your screenshots' device orientation
    - debugMode: Output debug information in framed screenshots
    - resume: Resume frameit instead of reprocessing all screenshots
+   - concurrentWorkers: How many screenshots to frame at the same time. In a Fastfile, Etc.nprocessors uses one per CPU
    - usePlatform: Choose a platform, the valid options are IOS, ANDROID and ANY (default is either general platform defined in the fastfile or IOS to ensure backward compatibility)
    - path: The path to the directory containing the screenshots
 
@@ -4793,6 +4923,7 @@ public func frameScreenshots(white: OptionalConfigValue<Bool?> = .fastlaneDefaul
                              forceOrientationBlock: ((String) -> Void)? = nil,
                              debugMode: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                              resume: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                             concurrentWorkers: Int = 1,
                              usePlatform: String = "IOS",
                              path: String = "./")
 {
@@ -4811,6 +4942,7 @@ public func frameScreenshots(white: OptionalConfigValue<Bool?> = .fastlaneDefaul
     let forceOrientationBlockArg = RubyCommand.Argument(name: "force_orientation_block", value: forceOrientationBlock, type: .stringClosure)
     let debugModeArg = debugMode.asRubyArgument(name: "debug_mode", type: nil)
     let resumeArg = resume.asRubyArgument(name: "resume", type: nil)
+    let concurrentWorkersArg = RubyCommand.Argument(name: "concurrent_workers", value: concurrentWorkers, type: nil)
     let usePlatformArg = RubyCommand.Argument(name: "use_platform", value: usePlatform, type: nil)
     let pathArg = RubyCommand.Argument(name: "path", value: path, type: nil)
     let array: [RubyCommand.Argument?] = [whiteArg,
@@ -4828,6 +4960,7 @@ public func frameScreenshots(white: OptionalConfigValue<Bool?> = .fastlaneDefaul
                                           forceOrientationBlockArg,
                                           debugModeArg,
                                           resumeArg,
+                                          concurrentWorkersArg,
                                           usePlatformArg,
                                           pathArg]
     let args: [RubyCommand.Argument] = array
@@ -4856,6 +4989,7 @@ public func frameScreenshots(white: OptionalConfigValue<Bool?> = .fastlaneDefaul
    - forceOrientationBlock: [Advanced] A block to customize your screenshots' device orientation
    - debugMode: Output debug information in framed screenshots
    - resume: Resume frameit instead of reprocessing all screenshots
+   - concurrentWorkers: How many screenshots to frame at the same time. In a Fastfile, Etc.nprocessors uses one per CPU
    - usePlatform: Choose a platform, the valid options are IOS, ANDROID and ANY (default is either general platform defined in the fastfile or IOS to ensure backward compatibility)
    - path: The path to the directory containing the screenshots
 
@@ -4877,6 +5011,7 @@ public func frameit(white: OptionalConfigValue<Bool?> = .fastlaneDefault(nil),
                     forceOrientationBlock: ((String) -> Void)? = nil,
                     debugMode: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                     resume: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                    concurrentWorkers: Int = 1,
                     usePlatform: String = "IOS",
                     path: String = "./")
 {
@@ -4895,6 +5030,7 @@ public func frameit(white: OptionalConfigValue<Bool?> = .fastlaneDefault(nil),
     let forceOrientationBlockArg = RubyCommand.Argument(name: "force_orientation_block", value: forceOrientationBlock, type: .stringClosure)
     let debugModeArg = debugMode.asRubyArgument(name: "debug_mode", type: nil)
     let resumeArg = resume.asRubyArgument(name: "resume", type: nil)
+    let concurrentWorkersArg = RubyCommand.Argument(name: "concurrent_workers", value: concurrentWorkers, type: nil)
     let usePlatformArg = RubyCommand.Argument(name: "use_platform", value: usePlatform, type: nil)
     let pathArg = RubyCommand.Argument(name: "path", value: path, type: nil)
     let array: [RubyCommand.Argument?] = [whiteArg,
@@ -4912,6 +5048,7 @@ public func frameit(white: OptionalConfigValue<Bool?> = .fastlaneDefault(nil),
                                           forceOrientationBlockArg,
                                           debugModeArg,
                                           resumeArg,
+                                          concurrentWorkersArg,
                                           usePlatformArg,
                                           pathArg]
     let args: [RubyCommand.Argument] = array
@@ -4940,7 +5077,7 @@ public func gcovr() {
    - hideErrorWhenVersioningDisabled: Used during `fastlane init` to hide the error message
 
  This action will return the current build number set on your project.
- You first have to set up your Xcode project, if you haven't done it already: [https://developer.apple.com/library/ios/qa/qa1827/_index.html](https://developer.apple.com/library/ios/qa/qa1827/_index.html).
+ Set up your Xcode project first, if you haven't already: in your target's Build Settings, set _Current Project Version_ to a number, such as `1`. Apple's setup also sets _Versioning System_ to _Apple Generic_, which this action doesn't need. Run `man agvtool` for details on the tool this action uses. Apple's guide, [QA1827](https://developer.apple.com/library/archive/qa/qa1827/_index.html), is archived and shows older versions of Xcode.
  */
 @discardableResult public func getBuildNumber(xcodeproj: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                               hideErrorWhenVersioningDisabled: OptionalConfigValue<Bool> = .fastlaneDefault(false)) -> String
@@ -4983,6 +5120,7 @@ public func getBuildNumberRepository(useHgRevisionNumber: OptionalConfigValue<Bo
  - parameters:
    - development: Create a development certificate instead of a distribution one
    - type: Create specific certificate type (takes precedence over :development)
+   - identifier: The pass type ID (e.g. 'pass.com.example.mypass') for type 'pass_type_id', or the merchant ID (e.g. 'merchant.com.example') for type 'apple_pay'. Register it on the Developer Portal first
    - force: Create a certificate even if an existing certificate exists
    - generateAppleCerts: Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)
    - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
@@ -5002,6 +5140,7 @@ public func getBuildNumberRepository(useHgRevisionNumber: OptionalConfigValue<Bo
  */
 public func getCertificates(development: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             type: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                            identifier: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                             force: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             generateAppleCerts: OptionalConfigValue<Bool> = .fastlaneDefault(true),
                             apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -5018,6 +5157,7 @@ public func getCertificates(development: OptionalConfigValue<Bool> = .fastlaneDe
 {
     let developmentArg = development.asRubyArgument(name: "development", type: nil)
     let typeArg = type.asRubyArgument(name: "type", type: nil)
+    let identifierArg = identifier.asRubyArgument(name: "identifier", type: nil)
     let forceArg = force.asRubyArgument(name: "force", type: nil)
     let generateAppleCertsArg = generateAppleCerts.asRubyArgument(name: "generate_apple_certs", type: nil)
     let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
@@ -5033,6 +5173,7 @@ public func getCertificates(development: OptionalConfigValue<Bool> = .fastlaneDe
     let platformArg = RubyCommand.Argument(name: "platform", value: platform, type: nil)
     let array: [RubyCommand.Argument?] = [developmentArg,
                                           typeArg,
+                                          identifierArg,
                                           forceArg,
                                           generateAppleCertsArg,
                                           apiKeyPathArg,
@@ -5553,7 +5694,7 @@ public func gitPull(onlyTags: OptionalConfigValue<Bool> = .fastlaneDefault(false
 
  - parameter remoteName: The remote repository to check
 
- If no default remote branch could be found, this action will return nil. This is a wrapper for the internal action Actions.git_default_remote_branch_name
+ If no default remote branch could be found, this action will return nil. Without remote_name, it uses the current branch's non-local upstream remote when one is configured, origin when it exists, or the only remote when there is exactly one. This is a wrapper for the internal action Actions.git_remote_branch_name
  */
 @discardableResult public func gitRemoteBranch(remoteName: OptionalConfigValue<String?> = .fastlaneDefault(nil)) -> String {
     let remoteNameArg = remoteName.asRubyArgument(name: "remote_name", type: nil)
@@ -5674,6 +5815,55 @@ public func githubApi(serverUrl: String = "https://api.github.com",
         .compactMap { $0 }
     let command = RubyCommand(commandID: "", methodName: "github_api", className: nil, args: args)
     _ = runner.executeCommand(command)
+}
+
+/**
+ Send one Google Play Developer API request and return Google's JSON response
+
+ - parameters:
+   - httpMethod: The HTTP method: GET, POST, PUT, PATCH or DELETE
+   - path: The request path with its query, e.g. /androidpublisher/v3/applications/com.example/reviews
+   - body: The JSON request body, for POST, PUT and PATCH
+   - paginate: Follow the next page token and return all pages as one response (GET only)
+   - edit: Open an edit, send the request with its id in place of {edit} in the path, then delete the edit. Nothing is committed
+   - errorHandlers: Procs called with the result for error statuses, by status code or '*' for any other; without one, an error status fails the lane
+   - jsonKey: The path to a Google credentials JSON file (Application Default, Workload Identity, or Service Account), used to authenticate with Google
+   - jsonKeyData: The raw content of a Google credentials JSON file, used to authenticate with Google
+
+ - returns: A hash with the HTTP status code (:status), the response body as text (:body) and parsed (:json, {} when empty). With paginate, the pages merged into one response
+
+ Calls any Google Play Developer API endpoint, including those _supply_ has no option for. Uses `json_key` or `json_key_data`, else Application Default Credentials. File uploads (APK, AAB, images) are not supported. The same request is available from the command line as `fastlane supply api`.
+ */
+@discardableResult public func googlePlayApi(httpMethod: String = "GET",
+                                             path: String,
+                                             body: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
+                                             paginate: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                                             edit: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                                             errorHandlers: [String: Any] = [:],
+                                             jsonKey: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                                             jsonKeyData: OptionalConfigValue<String?> = .fastlaneDefault(nil)) -> [String: Any]
+{
+    let httpMethodArg = RubyCommand.Argument(name: "http_method", value: httpMethod, type: nil)
+    let pathArg = RubyCommand.Argument(name: "path", value: path, type: nil)
+    let bodyArg = body.asRubyArgument(name: "body", type: nil)
+    let paginateArg = paginate.asRubyArgument(name: "paginate", type: nil)
+    let editArg = edit.asRubyArgument(name: "edit", type: nil)
+    let errorHandlersArg = RubyCommand.Argument(name: "error_handlers", value: errorHandlers, type: nil)
+    let jsonKeyArg = jsonKey.asRubyArgument(name: "json_key", type: nil)
+    let jsonKeyDataArg = jsonKeyData.asRubyArgument(name: "json_key_data", type: nil)
+    let array: [RubyCommand.Argument?] = [httpMethodArg,
+                                          pathArg,
+                                          bodyArg,
+                                          paginateArg,
+                                          editArg,
+                                          errorHandlersArg,
+                                          jsonKeyArg,
+                                          jsonKeyDataArg]
+    let args: [RubyCommand.Argument] = array
+        .filter { $0?.value != nil }
+        .compactMap { $0 }
+    let command = RubyCommand(commandID: "", methodName: "google_play_api", className: nil, args: args)
+    return parseDictionary(fromString: runner.executeCommand(command))
 }
 
 /**
@@ -5857,7 +6047,7 @@ public func gradle(task: OptionalConfigValue<String?> = .fastlaneDefault(nil),
    - skipPackagePkg: Should we skip packaging the pkg?
    - includeSymbols: Should the ipa file include symbols?
    - includeBitcode: Should the ipa file include bitcode?
-   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application
+   - exportMethod: Method used to export the archive. Valid values are: app-store, validation, ad-hoc, package, enterprise, development, developer-id and mac-application, and since Xcode 16: app-store-connect, release-testing and debugging
    - exportOptions: Path to an export options plist or a hash with export options. Use 'xcodebuild -help' to print the full set of available options
    - exportXcargs: Pass additional arguments to xcodebuild for the package phase. Be sure to quote the setting names and values e.g. OTHER_LDFLAGS="-ObjC -lstdc++"
    - skipBuildArchive: Export ipa from previously built xcarchive. Uses archive_path as source
@@ -5893,7 +6083,7 @@ public func gradle(task: OptionalConfigValue<String?> = .fastlaneDefault(nil),
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - useSystemScm: Lets xcodebuild use system's scm configuration
@@ -6254,11 +6444,13 @@ public func importCertificate(certificatePath: String,
  Increment the build number of your project
 
  - parameters:
-   - buildNumber: Change to a specific version. When you provide this parameter, Apple Generic Versioning does not have to be enabled
+   - buildNumber: Change to a specific version. When you provide this parameter, Current Project Version does not have to be set
    - skipInfoPlist: Don't update Info.plist files when updating the build version
    - xcodeproj: optional, you must specify the path to your main Xcode project if it is not in the project root directory
 
  - returns: The new build number
+
+ Set up your Xcode project first, if you haven't already: in your target's Build Settings, set _Current Project Version_ to a number, such as `1`. Apple's setup also sets _Versioning System_ to _Apple Generic_, which this action doesn't need. Run `man agvtool` for details on the tool this action uses. Apple's guide, [QA1827](https://developer.apple.com/library/archive/qa/qa1827/_index.html), is archived and shows older versions of Xcode.
  */
 @discardableResult public func incrementBuildNumber(buildNumber: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                                     skipInfoPlist: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -6288,7 +6480,7 @@ public func importCertificate(certificatePath: String,
  - returns: The new version number
 
  This action will increment the version number.
- You first have to set up your Xcode project, if you haven't done it already: [https://developer.apple.com/library/ios/qa/qa1827/_index.html](https://developer.apple.com/library/ios/qa/qa1827/_index.html).
+ Set up your Xcode project first, if you haven't already, following Apple's [QA1827](https://developer.apple.com/library/archive/qa/qa1827/_index.html). That guide is archived and shows older versions of Xcode. Run `man agvtool` for details on the tool this action uses.
  */
 @discardableResult public func incrementVersionNumber(bumpType: String = "bump",
                                                       versionNumber: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -6784,7 +6976,7 @@ public func makeChangelogFromJenkins(fallbackChangelog: String = "",
  Alias for the `sync_code_signing` action
 
  - parameters:
-   - type: Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer
+   - type: Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer, pass_type_id
    - additionalCertTypes: Create additional cert types needed for macOS installers (valid values: mac_installer_distribution, developer_id_installer)
    - readonly: Only fetch existing certificates and profiles, don't generate new ones
    - generateAppleCerts: Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)
@@ -6829,6 +7021,7 @@ public func makeChangelogFromJenkins(fallbackChangelog: String = "",
    - certificateId: Select certificate by id. Useful if multiple certificates are stored in one place
    - forceForNewCertificates: Renew the provisioning profiles if the certificate count on the developer portal has changed. Works only for the 'development' provisioning profile type. Requires 'include_all_certificates' option to be 'true'
    - renewExpiredCerts: Automatically renew expired certificates. Note: to renew `developer_id` and `developer_id_installer` certificates you must log in with the Account Holder account by using username and password; App Store Connect API key doesn't work in this case. The expired certificate is removed from the match storage and a new one is created, but the old certificate is not revoked on the Apple Developer Portal — run `fastlane match nuke` if you need to free up certificate slots
+   - renewCertsDaysBeforeExpiry: With `renew_expired_certs`, also renew a certificate that expires within this many days
    - skipConfirmation: Disables confirmation prompts during nuke, answering them with yes
    - safeRemoveCerts: Remove certs from repository during nuke without revoking them on the developer portal
    - skipDocs: Skip generation of a README.md for the created git repository
@@ -6840,6 +7033,9 @@ public func makeChangelogFromJenkins(fallbackChangelog: String = "",
    - skipCertificateMatching: Set to true if there is no access to Apple developer portal but there are certificates, keys and profiles provided. Only works with match import action
    - outputPath: Path in which to export certificates, key and profile
    - skipSetPartitionList: Skips setting the partition list (which can sometimes take a long time). Setting the partition list is usually needed to prevent Xcode from prompting to allow a cert to be used for signing
+   - importCertificateFilePath: File path of the certificate (.cer) to be imported. Only works with match import action
+   - importCertificatePrivateKeyFilePath: File path of the certificate's private key (.p12) to be imported. Only works with match import action
+   - importProvisioningProfileFilePath: File path of the provisioning profile (.mobileprovision or .provisionprofile) to be imported. Only works with match import action
    - forceLegacyEncryption: Force encryption to use legacy cbc algorithm for backwards compatibility with older match versions
    - offlineProfile: Enable profile with 'Offline Support' (7 day validity). Requires Apple ID login, not supported with App Store Connect API key authentication
    - verbose: Print out extra information and all commands
@@ -6891,6 +7087,7 @@ public func match(type: String = matchfile.type,
                   certificateId: OptionalConfigValue<String?> = .fastlaneDefault(matchfile.certificateId),
                   forceForNewCertificates: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.forceForNewCertificates),
                   renewExpiredCerts: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.renewExpiredCerts),
+                  renewCertsDaysBeforeExpiry: Int = matchfile.renewCertsDaysBeforeExpiry,
                   skipConfirmation: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.skipConfirmation),
                   safeRemoveCerts: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.safeRemoveCerts),
                   skipDocs: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.skipDocs),
@@ -6902,6 +7099,9 @@ public func match(type: String = matchfile.type,
                   skipCertificateMatching: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.skipCertificateMatching),
                   outputPath: OptionalConfigValue<String?> = .fastlaneDefault(matchfile.outputPath),
                   skipSetPartitionList: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.skipSetPartitionList),
+                  importCertificateFilePath: OptionalConfigValue<String?> = .fastlaneDefault(matchfile.importCertificateFilePath),
+                  importCertificatePrivateKeyFilePath: OptionalConfigValue<String?> = .fastlaneDefault(matchfile.importCertificatePrivateKeyFilePath),
+                  importProvisioningProfileFilePath: OptionalConfigValue<String?> = .fastlaneDefault(matchfile.importProvisioningProfileFilePath),
                   forceLegacyEncryption: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.forceLegacyEncryption),
                   offlineProfile: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.offlineProfile),
                   verbose: OptionalConfigValue<Bool> = .fastlaneDefault(matchfile.verbose))
@@ -6951,6 +7151,7 @@ public func match(type: String = matchfile.type,
     let certificateIdArg = certificateId.asRubyArgument(name: "certificate_id", type: nil)
     let forceForNewCertificatesArg = forceForNewCertificates.asRubyArgument(name: "force_for_new_certificates", type: nil)
     let renewExpiredCertsArg = renewExpiredCerts.asRubyArgument(name: "renew_expired_certs", type: nil)
+    let renewCertsDaysBeforeExpiryArg = RubyCommand.Argument(name: "renew_certs_days_before_expiry", value: renewCertsDaysBeforeExpiry, type: nil)
     let skipConfirmationArg = skipConfirmation.asRubyArgument(name: "skip_confirmation", type: nil)
     let safeRemoveCertsArg = safeRemoveCerts.asRubyArgument(name: "safe_remove_certs", type: nil)
     let skipDocsArg = skipDocs.asRubyArgument(name: "skip_docs", type: nil)
@@ -6962,6 +7163,9 @@ public func match(type: String = matchfile.type,
     let skipCertificateMatchingArg = skipCertificateMatching.asRubyArgument(name: "skip_certificate_matching", type: nil)
     let outputPathArg = outputPath.asRubyArgument(name: "output_path", type: nil)
     let skipSetPartitionListArg = skipSetPartitionList.asRubyArgument(name: "skip_set_partition_list", type: nil)
+    let importCertificateFilePathArg = importCertificateFilePath.asRubyArgument(name: "import_certificate_file_path", type: nil)
+    let importCertificatePrivateKeyFilePathArg = importCertificatePrivateKeyFilePath.asRubyArgument(name: "import_certificate_private_key_file_path", type: nil)
+    let importProvisioningProfileFilePathArg = importProvisioningProfileFilePath.asRubyArgument(name: "import_provisioning_profile_file_path", type: nil)
     let forceLegacyEncryptionArg = forceLegacyEncryption.asRubyArgument(name: "force_legacy_encryption", type: nil)
     let offlineProfileArg = offlineProfile.asRubyArgument(name: "offline_profile", type: nil)
     let verboseArg = verbose.asRubyArgument(name: "verbose", type: nil)
@@ -7010,6 +7214,7 @@ public func match(type: String = matchfile.type,
                                           certificateIdArg,
                                           forceForNewCertificatesArg,
                                           renewExpiredCertsArg,
+                                          renewCertsDaysBeforeExpiryArg,
                                           skipConfirmationArg,
                                           safeRemoveCertsArg,
                                           skipDocsArg,
@@ -7021,6 +7226,9 @@ public func match(type: String = matchfile.type,
                                           skipCertificateMatchingArg,
                                           outputPathArg,
                                           skipSetPartitionListArg,
+                                          importCertificateFilePathArg,
+                                          importCertificatePrivateKeyFilePathArg,
+                                          importProvisioningProfileFilePathArg,
                                           forceLegacyEncryptionArg,
                                           offlineProfileArg,
                                           verboseArg]
@@ -7035,7 +7243,7 @@ public func match(type: String = matchfile.type,
  Easily nuke your certificate and provisioning profiles (via _match_)
 
  - parameters:
-   - type: Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer
+   - type: Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer, pass_type_id
    - additionalCertTypes: Create additional cert types needed for macOS installers (valid values: mac_installer_distribution, developer_id_installer)
    - readonly: Only fetch existing certificates and profiles, don't generate new ones
    - generateAppleCerts: Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)
@@ -7080,6 +7288,7 @@ public func match(type: String = matchfile.type,
    - certificateId: Select certificate by id. Useful if multiple certificates are stored in one place
    - forceForNewCertificates: Renew the provisioning profiles if the certificate count on the developer portal has changed. Works only for the 'development' provisioning profile type. Requires 'include_all_certificates' option to be 'true'
    - renewExpiredCerts: Automatically renew expired certificates. Note: to renew `developer_id` and `developer_id_installer` certificates you must log in with the Account Holder account by using username and password; App Store Connect API key doesn't work in this case. The expired certificate is removed from the match storage and a new one is created, but the old certificate is not revoked on the Apple Developer Portal — run `fastlane match nuke` if you need to free up certificate slots
+   - renewCertsDaysBeforeExpiry: With `renew_expired_certs`, also renew a certificate that expires within this many days
    - skipConfirmation: Disables confirmation prompts during nuke, answering them with yes
    - safeRemoveCerts: Remove certs from repository during nuke without revoking them on the developer portal
    - skipDocs: Skip generation of a README.md for the created git repository
@@ -7091,6 +7300,9 @@ public func match(type: String = matchfile.type,
    - skipCertificateMatching: Set to true if there is no access to Apple developer portal but there are certificates, keys and profiles provided. Only works with match import action
    - outputPath: Path in which to export certificates, key and profile
    - skipSetPartitionList: Skips setting the partition list (which can sometimes take a long time). Setting the partition list is usually needed to prevent Xcode from prompting to allow a cert to be used for signing
+   - importCertificateFilePath: File path of the certificate (.cer) to be imported. Only works with match import action
+   - importCertificatePrivateKeyFilePath: File path of the certificate's private key (.p12) to be imported. Only works with match import action
+   - importProvisioningProfileFilePath: File path of the provisioning profile (.mobileprovision or .provisionprofile) to be imported. Only works with match import action
    - forceLegacyEncryption: Force encryption to use legacy cbc algorithm for backwards compatibility with older match versions
    - offlineProfile: Enable profile with 'Offline Support' (7 day validity). Requires Apple ID login, not supported with App Store Connect API key authentication
    - verbose: Print out extra information and all commands
@@ -7146,6 +7358,7 @@ public func matchNuke(type: String = "development",
                       certificateId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                       forceForNewCertificates: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                       renewExpiredCerts: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                      renewCertsDaysBeforeExpiry: Int = 0,
                       skipConfirmation: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                       safeRemoveCerts: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                       skipDocs: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -7157,6 +7370,9 @@ public func matchNuke(type: String = "development",
                       skipCertificateMatching: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                       outputPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                       skipSetPartitionList: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                      importCertificateFilePath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                      importCertificatePrivateKeyFilePath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                      importProvisioningProfileFilePath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                       forceLegacyEncryption: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                       offlineProfile: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                       verbose: OptionalConfigValue<Bool> = .fastlaneDefault(false))
@@ -7206,6 +7422,7 @@ public func matchNuke(type: String = "development",
     let certificateIdArg = certificateId.asRubyArgument(name: "certificate_id", type: nil)
     let forceForNewCertificatesArg = forceForNewCertificates.asRubyArgument(name: "force_for_new_certificates", type: nil)
     let renewExpiredCertsArg = renewExpiredCerts.asRubyArgument(name: "renew_expired_certs", type: nil)
+    let renewCertsDaysBeforeExpiryArg = RubyCommand.Argument(name: "renew_certs_days_before_expiry", value: renewCertsDaysBeforeExpiry, type: nil)
     let skipConfirmationArg = skipConfirmation.asRubyArgument(name: "skip_confirmation", type: nil)
     let safeRemoveCertsArg = safeRemoveCerts.asRubyArgument(name: "safe_remove_certs", type: nil)
     let skipDocsArg = skipDocs.asRubyArgument(name: "skip_docs", type: nil)
@@ -7217,6 +7434,9 @@ public func matchNuke(type: String = "development",
     let skipCertificateMatchingArg = skipCertificateMatching.asRubyArgument(name: "skip_certificate_matching", type: nil)
     let outputPathArg = outputPath.asRubyArgument(name: "output_path", type: nil)
     let skipSetPartitionListArg = skipSetPartitionList.asRubyArgument(name: "skip_set_partition_list", type: nil)
+    let importCertificateFilePathArg = importCertificateFilePath.asRubyArgument(name: "import_certificate_file_path", type: nil)
+    let importCertificatePrivateKeyFilePathArg = importCertificatePrivateKeyFilePath.asRubyArgument(name: "import_certificate_private_key_file_path", type: nil)
+    let importProvisioningProfileFilePathArg = importProvisioningProfileFilePath.asRubyArgument(name: "import_provisioning_profile_file_path", type: nil)
     let forceLegacyEncryptionArg = forceLegacyEncryption.asRubyArgument(name: "force_legacy_encryption", type: nil)
     let offlineProfileArg = offlineProfile.asRubyArgument(name: "offline_profile", type: nil)
     let verboseArg = verbose.asRubyArgument(name: "verbose", type: nil)
@@ -7265,6 +7485,7 @@ public func matchNuke(type: String = "development",
                                           certificateIdArg,
                                           forceForNewCertificatesArg,
                                           renewExpiredCertsArg,
+                                          renewCertsDaysBeforeExpiryArg,
                                           skipConfirmationArg,
                                           safeRemoveCertsArg,
                                           skipDocsArg,
@@ -7276,6 +7497,9 @@ public func matchNuke(type: String = "development",
                                           skipCertificateMatchingArg,
                                           outputPathArg,
                                           skipSetPartitionListArg,
+                                          importCertificateFilePathArg,
+                                          importCertificatePrivateKeyFilePathArg,
+                                          importProvisioningProfileFilePathArg,
                                           forceLegacyEncryptionArg,
                                           offlineProfileArg,
                                           verboseArg]
@@ -7304,7 +7528,7 @@ public func minFastlaneVersion() {
  - parameters:
    - username: Your Apple ID Username
    - appIdentifier: App Identifier (Bundle ID, e.g. com.krausefx.app)
-   - services: Array with Spaceship App Services (e.g. access_wifi: (on|off)(:on|:off)(true|false), app_attest: (on|off)(:on|:off)(true|false), app_group: (on|off)(:on|:off)(true|false), apple_pay: (on|off)(:on|:off)(true|false), associated_domains: (on|off)(:on|:off)(true|false), auto_fill_credential: (on|off)(:on|:off)(true|false), class_kit: (on|off)(:on|:off)(true|false), declared_age_range: (on|off)(:on|:off)(true|false), icloud: (legacy|cloudkit)(:on|:off)(true|false), custom_network_protocol: (on|off)(:on|:off)(true|false), data_protection: (complete|unlessopen|untilfirstauth)(:on|:off)(true|false), extended_virtual_address_space: (on|off)(:on|:off)(true|false), family_controls: (on|off)(:on|:off)(true|false), file_provider_testing_mode: (on|off)(:on|:off)(true|false), fonts: (on|off)(:on|:off)(true|false), game_center: (ios|mac)(:on|:off)(true|false), health_kit: (on|off)(:on|:off)(true|false), hls_interstitial_preview: (on|off)(:on|:off)(true|false), home_kit: (on|off)(:on|:off)(true|false), hotspot: (on|off)(:on|:off)(true|false), in_app_purchase: (on|off)(:on|:off)(true|false), inter_app_audio: (on|off)(:on|:off)(true|false), low_latency_hls: (on|off)(:on|:off)(true|false), managed_associated_domains: (on|off)(:on|:off)(true|false), maps: (on|off)(:on|:off)(true|false), multipath: (on|off)(:on|:off)(true|false), network_extension: (on|off)(:on|:off)(true|false), nfc_tag_reading: (on|off)(:on|:off)(true|false), personal_vpn: (on|off)(:on|:off)(true|false), passbook: (on|off)(:on|:off)(true|false), push_notification: (on|off)(:on|:off)(true|false), sign_in_with_apple: (on)(:on|:off)(true|false), siri_kit: (on|off)(:on|:off)(true|false), system_extension: (on|off)(:on|:off)(true|false), user_management: (on|off)(:on|:off)(true|false), vpn_configuration: (on|off)(:on|:off)(true|false), wallet: (on|off)(:on|:off)(true|false), wireless_accessory: (on|off)(:on|:off)(true|false), car_play_audio_app: (on|off)(:on|:off)(true|false), car_play_messaging_app: (on|off)(:on|:off)(true|false), car_play_navigation_app: (on|off)(:on|:off)(true|false), car_play_voip_calling_app: (on|off)(:on|:off)(true|false), critical_alerts: (on|off)(:on|:off)(true|false), hotspot_helper: (on|off)(:on|:off)(true|false), driver_kit: (on|off)(:on|:off)(true|false), driver_kit_endpoint_security: (on|off)(:on|:off)(true|false), driver_kit_family_hid_device: (on|off)(:on|:off)(true|false), driver_kit_family_networking: (on|off)(:on|:off)(true|false), driver_kit_family_serial: (on|off)(:on|:off)(true|false), driver_kit_hid_event_service: (on|off)(:on|:off)(true|false), driver_kit_transport_hid: (on|off)(:on|:off)(true|false), multitasking_camera_access: (on|off)(:on|:off)(true|false), sf_universal_link_api: (on|off)(:on|:off)(true|false), vp9_decoder: (on|off)(:on|:off)(true|false), music_kit: (on|off)(:on|:off)(true|false), shazam_kit: (on|off)(:on|:off)(true|false), communication_notifications: (on|off)(:on|:off)(true|false), group_activities: (on|off)(:on|:off)(true|false), health_kit_estimate_recalibration: (on|off)(:on|:off)(true|false), time_sensitive_notifications: (on|off)(:on|:off)(true|false))
+   - services: Array with Spaceship App Services (e.g. access_wifi: (on|off)(:on|:off)(true|false), app_attest: (on|off)(:on|:off)(true|false), app_group: (on|off)(:on|:off)(true|false), apple_pay: (on|off)(:on|:off)(true|false), associated_domains: (on|off)(:on|:off)(true|false), auto_fill_credential: (on|off)(:on|:off)(true|false), class_kit: (on|off)(:on|:off)(true|false), declared_age_range: (on|off)(:on|:off)(true|false), icloud: (legacy|cloudkit)(:on|:off)(true|false), custom_network_protocol: (on|off)(:on|:off)(true|false), data_protection: (complete|unlessopen|untilfirstauth)(:on|:off)(true|false), extended_virtual_address_space: (on|off)(:on|:off)(true|false), increased_memory_limit: (on|off)(:on|:off)(true|false), increased_memory_limit_debugging: (on|off)(:on|:off)(true|false), family_controls: (on|off)(:on|:off)(true|false), file_provider_testing_mode: (on|off)(:on|:off)(true|false), fonts: (on|off)(:on|:off)(true|false), game_center: (ios|mac)(:on|:off)(true|false), health_kit: (on|off)(:on|:off)(true|false), hls_interstitial_preview: (on|off)(:on|:off)(true|false), home_kit: (on|off)(:on|:off)(true|false), hotspot: (on|off)(:on|:off)(true|false), in_app_purchase: (on|off)(:on|:off)(true|false), inter_app_audio: (on|off)(:on|:off)(true|false), low_latency_hls: (on|off)(:on|:off)(true|false), managed_associated_domains: (on|off)(:on|:off)(true|false), maps: (on|off)(:on|:off)(true|false), multipath: (on|off)(:on|:off)(true|false), network_extension: (on|off)(:on|:off)(true|false), nfc_tag_reading: (on|off)(:on|:off)(true|false), personal_vpn: (on|off)(:on|:off)(true|false), passbook: (on|off)(:on|:off)(true|false), push_notification: (on|off)(:on|:off)(true|false), sign_in_with_apple: (on)(:on|:off)(true|false), siri_kit: (on|off)(:on|:off)(true|false), system_extension: (on|off)(:on|:off)(true|false), user_management: (on|off)(:on|:off)(true|false), vpn_configuration: (on|off)(:on|:off)(true|false), wallet: (on|off)(:on|:off)(true|false), wireless_accessory: (on|off)(:on|:off)(true|false), car_play_audio_app: (on|off)(:on|:off)(true|false), car_play_messaging_app: (on|off)(:on|:off)(true|false), car_play_navigation_app: (on|off)(:on|:off)(true|false), car_play_voip_calling_app: (on|off)(:on|:off)(true|false), critical_alerts: (on|off)(:on|:off)(true|false), hotspot_helper: (on|off)(:on|:off)(true|false), driver_kit: (on|off)(:on|:off)(true|false), driver_kit_endpoint_security: (on|off)(:on|:off)(true|false), driver_kit_family_hid_device: (on|off)(:on|:off)(true|false), driver_kit_family_networking: (on|off)(:on|:off)(true|false), driver_kit_family_serial: (on|off)(:on|:off)(true|false), driver_kit_hid_event_service: (on|off)(:on|:off)(true|false), driver_kit_transport_hid: (on|off)(:on|:off)(true|false), multitasking_camera_access: (on|off)(:on|:off)(true|false), sf_universal_link_api: (on|off)(:on|:off)(true|false), vp9_decoder: (on|off)(:on|:off)(true|false), music_kit: (on|off)(:on|:off)(true|false), shazam_kit: (on|off)(:on|:off)(true|false), communication_notifications: (on|off)(:on|:off)(true|false), group_activities: (on|off)(:on|:off)(true|false), health_kit_estimate_recalibration: (on|off)(:on|:off)(true|false), time_sensitive_notifications: (on|off)(:on|:off)(true|false))
    - teamId: The ID of your Developer Portal team if you're in multiple teams
    - teamName: The name of your Developer Portal team if you're in multiple teams
 
@@ -7839,7 +8063,7 @@ public func pem(platform: String = "ios",
    - lastName: The tester's last name
    - email: The tester's email
    - testersFilePath: Path to a CSV file of testers
-   - groups: Associate tester to one group or more by group name / group id. E.g. `-g "Team 1","a06cf5b5-95a9-4beb-88c6-f22bd6b3f7a2"` This is required when `distribute_external` option is set to true or when we want to add a tester to one or more external testing groups
+   - groups: Groups, by name or id, to distribute the build to, or to add the tester to. E.g. `-g "Team 1","a06cf5b5-95a9-4beb-88c6-f22bd6b3f7a2"`. Required when `distribute_external` is true. A build still processing isn't distributed when `skip_waiting_for_build_processing` is used
    - teamId: The ID of your App Store Connect team if you're in multiple teams
    - teamName: The name of your App Store Connect team if you're in multiple teams
    - devPortalTeamId: The short ID of your team in the developer portal, if you're in multiple teams. Different from your iTC team ID!
@@ -8040,6 +8264,7 @@ public func pluginScores(outputPath: String,
    - skipImportValidation: Lint skips validating that the pod can be imported (available since cocoapods >= 1.3)
    - skipTests: Lint skips building and running tests during validation (available since cocoapods >= 1.3)
    - analyze: Validate with the Xcode Static Analysis tool (available since cocoapods >= 1.6.1)
+   - configuration: Build using the given configuration (if not provided, configuration defaults to Release) (available since cocoapods >= 1.10)
 
  Test the syntax of your Podfile by linting the pod against the files of its directory
  */
@@ -8062,7 +8287,8 @@ public func podLibLint(useBundleExec: OptionalConfigValue<Bool> = .fastlaneDefau
                        platforms: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                        skipImportValidation: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                        skipTests: OptionalConfigValue<Bool> = .fastlaneDefault(false),
-                       analyze: OptionalConfigValue<Bool> = .fastlaneDefault(false))
+                       analyze: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                       configuration: OptionalConfigValue<String?> = .fastlaneDefault(nil))
 {
     let useBundleExecArg = useBundleExec.asRubyArgument(name: "use_bundle_exec", type: nil)
     let podspecArg = podspec.asRubyArgument(name: "podspec", type: nil)
@@ -8084,6 +8310,7 @@ public func podLibLint(useBundleExec: OptionalConfigValue<Bool> = .fastlaneDefau
     let skipImportValidationArg = skipImportValidation.asRubyArgument(name: "skip_import_validation", type: nil)
     let skipTestsArg = skipTests.asRubyArgument(name: "skip_tests", type: nil)
     let analyzeArg = analyze.asRubyArgument(name: "analyze", type: nil)
+    let configurationArg = configuration.asRubyArgument(name: "configuration", type: nil)
     let array: [RubyCommand.Argument?] = [useBundleExecArg,
                                           podspecArg,
                                           verboseArg,
@@ -8103,7 +8330,8 @@ public func podLibLint(useBundleExec: OptionalConfigValue<Bool> = .fastlaneDefau
                                           platformsArg,
                                           skipImportValidationArg,
                                           skipTestsArg,
-                                          analyzeArg]
+                                          analyzeArg,
+                                          configurationArg]
     let args: [RubyCommand.Argument] = array
         .filter { $0?.value != nil }
         .compactMap { $0 }
@@ -8310,6 +8538,8 @@ public func println(message: OptionalConfigValue<String?> = .fastlaneDefault(nil
 
  - parameters:
    - username: Your Apple ID Username
+   - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
+   - apiKey: Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)
    - appIdentifier: App Identifier (Bundle ID, e.g. com.krausefx.app)
    - bundleIdentifierSuffix: App Identifier Suffix (Ignored if App Identifier does not end with .*)
    - appName: App Name
@@ -8322,7 +8552,7 @@ public func println(message: OptionalConfigValue<String?> = .fastlaneDefault(nil
    - skipItc: Skip the creation of the app on App Store Connect
    - itcUsers: Array of App Store Connect users. If provided, you can limit access to this newly created app for users with the App Manager, Developer, Marketer or Sales roles
    - enabledFeatures: **DEPRECATED!** Please use `enable_services` instead - Array with Spaceship App Services
-   - enableServices: Array with Spaceship App Services (e.g. access_wifi: (on|off), app_attest: (on|off), app_group: (on|off), apple_pay: (on|off), associated_domains: (on|off), auto_fill_credential: (on|off), class_kit: (on|off), declared_age_range: (on|off), icloud: (legacy|cloudkit), custom_network_protocol: (on|off), data_protection: (complete|unlessopen|untilfirstauth), extended_virtual_address_space: (on|off), family_controls: (on|off), file_provider_testing_mode: (on|off), fonts: (on|off), game_center: (ios|mac), health_kit: (on|off), hls_interstitial_preview: (on|off), home_kit: (on|off), hotspot: (on|off), in_app_purchase: (on|off), inter_app_audio: (on|off), low_latency_hls: (on|off), managed_associated_domains: (on|off), maps: (on|off), multipath: (on|off), network_extension: (on|off), nfc_tag_reading: (on|off), personal_vpn: (on|off), passbook: (on|off), push_notification: (on|off), sign_in_with_apple: (on), siri_kit: (on|off), system_extension: (on|off), user_management: (on|off), vpn_configuration: (on|off), wallet: (on|off), wireless_accessory: (on|off), car_play_audio_app: (on|off), car_play_messaging_app: (on|off), car_play_navigation_app: (on|off), car_play_voip_calling_app: (on|off), critical_alerts: (on|off), hotspot_helper: (on|off), driver_kit: (on|off), driver_kit_endpoint_security: (on|off), driver_kit_family_hid_device: (on|off), driver_kit_family_networking: (on|off), driver_kit_family_serial: (on|off), driver_kit_hid_event_service: (on|off), driver_kit_transport_hid: (on|off), multitasking_camera_access: (on|off), sf_universal_link_api: (on|off), vp9_decoder: (on|off), music_kit: (on|off), shazam_kit: (on|off), communication_notifications: (on|off), group_activities: (on|off), health_kit_estimate_recalibration: (on|off), time_sensitive_notifications: (on|off))
+   - enableServices: Array with Spaceship App Services (e.g. access_wifi: (on|off), app_attest: (on|off), app_group: (on|off), apple_pay: (on|off), associated_domains: (on|off), auto_fill_credential: (on|off), class_kit: (on|off), declared_age_range: (on|off), icloud: (legacy|cloudkit), custom_network_protocol: (on|off), data_protection: (complete|unlessopen|untilfirstauth), extended_virtual_address_space: (on|off), increased_memory_limit: (on|off), increased_memory_limit_debugging: (on|off), family_controls: (on|off), file_provider_testing_mode: (on|off), fonts: (on|off), game_center: (ios|mac), health_kit: (on|off), hls_interstitial_preview: (on|off), home_kit: (on|off), hotspot: (on|off), in_app_purchase: (on|off), inter_app_audio: (on|off), low_latency_hls: (on|off), managed_associated_domains: (on|off), maps: (on|off), multipath: (on|off), network_extension: (on|off), nfc_tag_reading: (on|off), personal_vpn: (on|off), passbook: (on|off), push_notification: (on|off), sign_in_with_apple: (on), siri_kit: (on|off), system_extension: (on|off), user_management: (on|off), vpn_configuration: (on|off), wallet: (on|off), wireless_accessory: (on|off), car_play_audio_app: (on|off), car_play_messaging_app: (on|off), car_play_navigation_app: (on|off), car_play_voip_calling_app: (on|off), critical_alerts: (on|off), hotspot_helper: (on|off), driver_kit: (on|off), driver_kit_endpoint_security: (on|off), driver_kit_family_hid_device: (on|off), driver_kit_family_networking: (on|off), driver_kit_family_serial: (on|off), driver_kit_hid_event_service: (on|off), driver_kit_transport_hid: (on|off), multitasking_camera_access: (on|off), sf_universal_link_api: (on|off), vp9_decoder: (on|off), music_kit: (on|off), shazam_kit: (on|off), communication_notifications: (on|off), group_activities: (on|off), health_kit_estimate_recalibration: (on|off), time_sensitive_notifications: (on|off))
    - skipDevcenter: Skip the creation of the app on the Apple Developer Portal
    - teamId: The ID of your Developer Portal team if you're in multiple teams
    - teamName: The name of your Developer Portal team if you're in multiple teams
@@ -8334,6 +8564,8 @@ public func println(message: OptionalConfigValue<String?> = .fastlaneDefault(nil
  For more information about _produce_, visit its documentation page: [https://docs.fastlane.tools/actions/produce/](https://docs.fastlane.tools/actions/produce/).
  */
 public func produce(username: String,
+                    apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                    apiKey: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
                     appIdentifier: String,
                     bundleIdentifierSuffix: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                     appName: String,
@@ -8354,6 +8586,8 @@ public func produce(username: String,
                     itcTeamName: OptionalConfigValue<String?> = .fastlaneDefault(nil))
 {
     let usernameArg = RubyCommand.Argument(name: "username", value: username, type: nil)
+    let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
+    let apiKeyArg = apiKey.asRubyArgument(name: "api_key", type: nil)
     let appIdentifierArg = RubyCommand.Argument(name: "app_identifier", value: appIdentifier, type: nil)
     let bundleIdentifierSuffixArg = bundleIdentifierSuffix.asRubyArgument(name: "bundle_identifier_suffix", type: nil)
     let appNameArg = RubyCommand.Argument(name: "app_name", value: appName, type: nil)
@@ -8373,6 +8607,8 @@ public func produce(username: String,
     let itcTeamIdArg = RubyCommand.Argument(name: "itc_team_id", value: itcTeamId, type: nil)
     let itcTeamNameArg = itcTeamName.asRubyArgument(name: "itc_team_name", type: nil)
     let array: [RubyCommand.Argument?] = [usernameArg,
+                                          apiKeyPathArg,
+                                          apiKeyArg,
                                           appIdentifierArg,
                                           bundleIdentifierSuffixArg,
                                           appNameArg,
@@ -8730,7 +8966,7 @@ public func resetSimulatorContents(ios: OptionalConfigValue<[String]?> = .fastla
  - parameters:
    - ipa: Path to the ipa file to resign. Optional if you use the _gym_ or _xcodebuild_ action
    - signingIdentity: Code signing identity to use. e.g. `iPhone Distribution: Luka Mirosevic (0123456789)`
-   - entitlements: Path to the entitlement file to use, e.g. `myApp/MyApp.entitlements`
+   - entitlements: Path to the entitlement file to use, e.g. `myApp/MyApp.entitlements`. A hash associating entitlement files to bundle identifiers gives nested applications and app extensions their own
    - provisioningProfile: Path to your provisioning_profile. Optional if you use _sigh_
    - version: Version number to force resigned ipa to use. Updates both `CFBundleShortVersionString` and `CFBundleVersion` values in `Info.plist`. Applies for main app and all nested apps or extensions
    - displayName: Display name to force resigned ipa to use
@@ -8904,11 +9140,12 @@ public func rubyVersion() {
    - outputTypes: Comma separated list of the output types (e.g. html, junit, json-compilation-database)
    - outputFiles: Comma separated list of the output files, corresponding to the types provided by :output_types (order should match). If specifying an output type of json-compilation-database with :use_clang_report_name enabled, that option will take precedence
    - buildlogPath: The directory where to store the raw log
-   - includeSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory
+   - includeSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory. Valid values are: true, on-failure to write them only when the tests fail, and false
    - suppressXcodeOutput: Suppress the output of xcodebuild to stdout. Output is still saved in buildlog_path
    - xcodebuildFormatter: xcodebuild formatter to use (ex: 'xcbeautify', 'xcbeautify --quieter', 'xcpretty', 'xcpretty -test'). Use empty string (ex: '') to disable any formatter (More information: https://docs.fastlane.tools/best-practices/xcodebuild-formatters/)
    - outputRemoveRetryAttempts: Remove retry attempts from test results table and the JUnit report (if not using xcpretty)
    - forceLegacyXcresulttool: Force the use of the '--legacy' flag for xcresulttool instead of using the new commands
+   - flattenNestedTestsuites: Write each test target as one <testsuite> in the JUnit report (if not using xcpretty), not nested ones per test suite; the nesting stays in each test case's classname, as the path of Swift type names (e.g. UserTests.RegistrationTests.EmailTests). No effect with force_legacy_xcresulttool, whose report is already flat
    - disableXcpretty: **DEPRECATED!** Use `output_style: 'raw'` instead - Disable xcpretty formatting of build, similar to `output_style='raw'` but this will also skip the test results table
    - formatter: **DEPRECATED!** Use 'xcpretty_formatter' instead - A custom xcpretty formatter to use
    - xcprettyFormatter: A custom xcpretty formatter to use
@@ -8949,7 +9186,7 @@ public func rubyVersion() {
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - useSystemScm: Lets xcodebuild use system's scm configuration
@@ -8972,7 +9209,7 @@ public func rubyVersion() {
                                         forceQuitSimulator: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                         resetSimulator: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                         disableSlideToType: OptionalConfigValue<Bool> = .fastlaneDefault(true),
-                                        prelaunchSimulator: OptionalConfigValue<Bool?> = .fastlaneDefault(nil),
+                                        prelaunchSimulator: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                         reinstallApp: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                         appIdentifier: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                         onlyTesting: Any? = nil,
@@ -8998,6 +9235,7 @@ public func rubyVersion() {
                                         xcodebuildFormatter: String = "xcbeautify",
                                         outputRemoveRetryAttempts: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                         forceLegacyXcresulttool: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                                        flattenNestedTestsuites: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                                         disableXcpretty: OptionalConfigValue<Bool?> = .fastlaneDefault(nil),
                                         formatter: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                         xcprettyFormatter: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -9083,6 +9321,7 @@ public func rubyVersion() {
     let xcodebuildFormatterArg = RubyCommand.Argument(name: "xcodebuild_formatter", value: xcodebuildFormatter, type: nil)
     let outputRemoveRetryAttemptsArg = outputRemoveRetryAttempts.asRubyArgument(name: "output_remove_retry_attempts", type: nil)
     let forceLegacyXcresulttoolArg = forceLegacyXcresulttool.asRubyArgument(name: "force_legacy_xcresulttool", type: nil)
+    let flattenNestedTestsuitesArg = flattenNestedTestsuites.asRubyArgument(name: "flatten_nested_testsuites", type: nil)
     let disableXcprettyArg = disableXcpretty.asRubyArgument(name: "disable_xcpretty", type: nil)
     let formatterArg = formatter.asRubyArgument(name: "formatter", type: nil)
     let xcprettyFormatterArg = xcprettyFormatter.asRubyArgument(name: "xcpretty_formatter", type: nil)
@@ -9167,6 +9406,7 @@ public func rubyVersion() {
                                           xcodebuildFormatterArg,
                                           outputRemoveRetryAttemptsArg,
                                           forceLegacyXcresulttoolArg,
+                                          flattenNestedTestsuitesArg,
                                           disableXcprettyArg,
                                           formatterArg,
                                           xcprettyFormatterArg,
@@ -9359,11 +9599,12 @@ public func say(text: [String],
    - outputTypes: Comma separated list of the output types (e.g. html, junit, json-compilation-database)
    - outputFiles: Comma separated list of the output files, corresponding to the types provided by :output_types (order should match). If specifying an output type of json-compilation-database with :use_clang_report_name enabled, that option will take precedence
    - buildlogPath: The directory where to store the raw log
-   - includeSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory
+   - includeSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory. Valid values are: true, on-failure to write them only when the tests fail, and false
    - suppressXcodeOutput: Suppress the output of xcodebuild to stdout. Output is still saved in buildlog_path
    - xcodebuildFormatter: xcodebuild formatter to use (ex: 'xcbeautify', 'xcbeautify --quieter', 'xcpretty', 'xcpretty -test'). Use empty string (ex: '') to disable any formatter (More information: https://docs.fastlane.tools/best-practices/xcodebuild-formatters/)
    - outputRemoveRetryAttempts: Remove retry attempts from test results table and the JUnit report (if not using xcpretty)
    - forceLegacyXcresulttool: Force the use of the '--legacy' flag for xcresulttool instead of using the new commands
+   - flattenNestedTestsuites: Write each test target as one <testsuite> in the JUnit report (if not using xcpretty), not nested ones per test suite; the nesting stays in each test case's classname, as the path of Swift type names (e.g. UserTests.RegistrationTests.EmailTests). No effect with force_legacy_xcresulttool, whose report is already flat
    - disableXcpretty: **DEPRECATED!** Use `output_style: 'raw'` instead - Disable xcpretty formatting of build, similar to `output_style='raw'` but this will also skip the test results table
    - formatter: **DEPRECATED!** Use 'xcpretty_formatter' instead - A custom xcpretty formatter to use
    - xcprettyFormatter: A custom xcpretty formatter to use
@@ -9404,7 +9645,7 @@ public func say(text: [String],
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - useSystemScm: Lets xcodebuild use system's scm configuration
@@ -9427,7 +9668,7 @@ public func say(text: [String],
                                     forceQuitSimulator: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.forceQuitSimulator),
                                     resetSimulator: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.resetSimulator),
                                     disableSlideToType: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.disableSlideToType),
-                                    prelaunchSimulator: OptionalConfigValue<Bool?> = .fastlaneDefault(scanfile.prelaunchSimulator),
+                                    prelaunchSimulator: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.prelaunchSimulator),
                                     reinstallApp: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.reinstallApp),
                                     appIdentifier: OptionalConfigValue<String?> = .fastlaneDefault(scanfile.appIdentifier),
                                     onlyTesting: Any? = scanfile.onlyTesting,
@@ -9453,6 +9694,7 @@ public func say(text: [String],
                                     xcodebuildFormatter: String = scanfile.xcodebuildFormatter,
                                     outputRemoveRetryAttempts: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.outputRemoveRetryAttempts),
                                     forceLegacyXcresulttool: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.forceLegacyXcresulttool),
+                                    flattenNestedTestsuites: OptionalConfigValue<Bool> = .fastlaneDefault(scanfile.flattenNestedTestsuites),
                                     disableXcpretty: OptionalConfigValue<Bool?> = .fastlaneDefault(scanfile.disableXcpretty),
                                     formatter: OptionalConfigValue<String?> = .fastlaneDefault(scanfile.formatter),
                                     xcprettyFormatter: OptionalConfigValue<String?> = .fastlaneDefault(scanfile.xcprettyFormatter),
@@ -9538,6 +9780,7 @@ public func say(text: [String],
     let xcodebuildFormatterArg = RubyCommand.Argument(name: "xcodebuild_formatter", value: xcodebuildFormatter, type: nil)
     let outputRemoveRetryAttemptsArg = outputRemoveRetryAttempts.asRubyArgument(name: "output_remove_retry_attempts", type: nil)
     let forceLegacyXcresulttoolArg = forceLegacyXcresulttool.asRubyArgument(name: "force_legacy_xcresulttool", type: nil)
+    let flattenNestedTestsuitesArg = flattenNestedTestsuites.asRubyArgument(name: "flatten_nested_testsuites", type: nil)
     let disableXcprettyArg = disableXcpretty.asRubyArgument(name: "disable_xcpretty", type: nil)
     let formatterArg = formatter.asRubyArgument(name: "formatter", type: nil)
     let xcprettyFormatterArg = xcprettyFormatter.asRubyArgument(name: "xcpretty_formatter", type: nil)
@@ -9622,6 +9865,7 @@ public func say(text: [String],
                                           xcodebuildFormatterArg,
                                           outputRemoveRetryAttemptsArg,
                                           forceLegacyXcresulttoolArg,
+                                          flattenNestedTestsuitesArg,
                                           disableXcprettyArg,
                                           formatterArg,
                                           xcprettyFormatterArg,
@@ -9723,6 +9967,7 @@ public func scp(username: String,
    - clearPreviousScreenshots: Enabling this option will automatically clear previously generated screenshots before running screengrab
    - outputDirectory: The directory where to store the screenshots
    - skipOpenSummary: Don't open the summary after running _screengrab_
+   - reportOnly: Only generate the HTML summary from the screenshots in output_directory, without running the tests
    - appPackageName: The package name of the app under test (e.g. com.yourcompany.yourapp)
    - testsPackageName: The package name of the tests bundle (e.g. com.yourcompany.yourapp.test)
    - useTestsInPackages: Only run tests in these Java packages
@@ -9734,7 +9979,7 @@ public func scp(username: String,
    - appApkPath: The path to the APK for the app under test
    - testsApkPath: The path to the APK for the tests bundle
    - specificDevice: Use the device or emulator with the given serial number or qualifier
-   - deviceType: Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear)
+   - deviceType: Type of device used for screenshots. Matches Google Play Types (phone, sevenInch, tenInch, tv, wear); inferred from the device when not explicitly set
    - exitOnTestFailure: Whether or not to exit Screengrab on test failure. Exiting on failure will not copy screenshots to local machine nor open screenshots summary
    - reinstallApp: Enabling this option will automatically uninstall the application before running it
    - useTimestampSuffix: Add timestamp suffix to screenshot filename
@@ -9746,6 +9991,7 @@ public func screengrab(androidHome: OptionalConfigValue<String?> = .fastlaneDefa
                        clearPreviousScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(screengrabfile.clearPreviousScreenshots),
                        outputDirectory: String = screengrabfile.outputDirectory,
                        skipOpenSummary: OptionalConfigValue<Bool> = .fastlaneDefault(screengrabfile.skipOpenSummary),
+                       reportOnly: OptionalConfigValue<Bool> = .fastlaneDefault(screengrabfile.reportOnly),
                        appPackageName: String = screengrabfile.appPackageName,
                        testsPackageName: OptionalConfigValue<String?> = .fastlaneDefault(screengrabfile.testsPackageName),
                        useTestsInPackages: OptionalConfigValue<[String]?> = .fastlaneDefault(screengrabfile.useTestsInPackages),
@@ -9769,6 +10015,7 @@ public func screengrab(androidHome: OptionalConfigValue<String?> = .fastlaneDefa
     let clearPreviousScreenshotsArg = clearPreviousScreenshots.asRubyArgument(name: "clear_previous_screenshots", type: nil)
     let outputDirectoryArg = RubyCommand.Argument(name: "output_directory", value: outputDirectory, type: nil)
     let skipOpenSummaryArg = skipOpenSummary.asRubyArgument(name: "skip_open_summary", type: nil)
+    let reportOnlyArg = reportOnly.asRubyArgument(name: "report_only", type: nil)
     let appPackageNameArg = RubyCommand.Argument(name: "app_package_name", value: appPackageName, type: nil)
     let testsPackageNameArg = testsPackageName.asRubyArgument(name: "tests_package_name", type: nil)
     let useTestsInPackagesArg = useTestsInPackages.asRubyArgument(name: "use_tests_in_packages", type: nil)
@@ -9791,6 +10038,7 @@ public func screengrab(androidHome: OptionalConfigValue<String?> = .fastlaneDefa
                                           clearPreviousScreenshotsArg,
                                           outputDirectoryArg,
                                           skipOpenSummaryArg,
+                                          reportOnlyArg,
                                           appPackageNameArg,
                                           testsPackageNameArg,
                                           useTestsInPackagesArg,
@@ -10443,7 +10691,7 @@ public func slack(message: OptionalConfigValue<String?> = .fastlaneDefault(nil),
 
  - parameters:
    - buildDirectory: The location of the build output
-   - proj: The project file that slather looks at
+   - proj: The project file that slather looks at. Leave it out for a Swift package (since slather 2.8.6)
    - workspace: The workspace that slather looks at
    - scheme: Scheme to use when calling slather
    - configuration: Configuration to use when calling slather (since slather-2.4.1)
@@ -10601,6 +10849,7 @@ public func slather(buildDirectory: OptionalConfigValue<String?> = .fastlaneDefa
    - outputSimulatorLogs: If the logs generated by the app (e.g. using NSLog, perror, etc.) in the Simulator should be written to the output_directory
    - iosVersion: By default, the latest version should be used automatically. If you want to change it, do it here
    - skipOpenSummary: Don't open the HTML summary after running _snapshot_
+   - reportOnly: Only generate the HTML summary from the screenshots in output_directory, without running the UI tests
    - skipHelperVersionCheck: Do not check for most recent SnapshotHelper code
    - clearPreviousScreenshots: Enabling this option will automatically clear previously generated screenshots before running snapshot
    - reinstallApp: Enabling this option will automatically uninstall the application before running it
@@ -10623,15 +10872,15 @@ public func slather(buildDirectory: OptionalConfigValue<String?> = .fastlaneDefa
    - numberOfRetries: The number of times a test can fail before snapshot should stop retrying
    - stopAfterFirstError: Should snapshot stop immediately after the tests completely failed on one device?
    - derivedDataPath: The directory where build products and other derived data will go
-   - resultBundle: Should an Xcode result bundle be generated in the output directory
+   - resultBundle: Should an Xcode result bundle be generated in the output directory (always on macOS, where the screenshots come from it)
    - testTargetName: The name of the target you want to test (if you desire to override the Target Application from Xcode)
    - namespaceLogFiles: Separate the log files per device and per language
-   - concurrentSimulators: Take snapshots on multiple simulators concurrently. Note: This option is only applicable when running against Xcode 9
+   - concurrentSimulators: Take snapshots on multiple simulators concurrently
    - disableSlideToType: Disable the simulator from showing the 'Slide to type' prompt
    - clonedSourcePackagesPath: Sets a custom path for Swift Package Manager dependencies
    - packageCachePath: Sets a custom package cache path for Swift Package Manager dependencies
    - skipPackageDependenciesResolution: Skips resolution of Swift Package Manager dependencies
-   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+   - disallowXcodebuildSettingsLookup: Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
    - disablePackageAutomaticUpdates: Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
    - skipPackageRepositoryFetches: Skips updating package dependencies from their remote. This translates in the option `-skipPackageUpdates` being passed to xcodebuild
    - packageAuthorizationProvider: Lets xcodebuild use a specified package authorization provider (keychain|netrc)
@@ -10656,6 +10905,7 @@ public func snapshot(workspace: OptionalConfigValue<String?> = .fastlaneDefault(
                      outputSimulatorLogs: OptionalConfigValue<Bool> = .fastlaneDefault(snapshotfile.outputSimulatorLogs),
                      iosVersion: OptionalConfigValue<String?> = .fastlaneDefault(snapshotfile.iosVersion),
                      skipOpenSummary: OptionalConfigValue<Bool> = .fastlaneDefault(snapshotfile.skipOpenSummary),
+                     reportOnly: OptionalConfigValue<Bool> = .fastlaneDefault(snapshotfile.reportOnly),
                      skipHelperVersionCheck: OptionalConfigValue<Bool> = .fastlaneDefault(snapshotfile.skipHelperVersionCheck),
                      clearPreviousScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(snapshotfile.clearPreviousScreenshots),
                      reinstallApp: OptionalConfigValue<Bool> = .fastlaneDefault(snapshotfile.reinstallApp),
@@ -10711,6 +10961,7 @@ public func snapshot(workspace: OptionalConfigValue<String?> = .fastlaneDefault(
     let outputSimulatorLogsArg = outputSimulatorLogs.asRubyArgument(name: "output_simulator_logs", type: nil)
     let iosVersionArg = iosVersion.asRubyArgument(name: "ios_version", type: nil)
     let skipOpenSummaryArg = skipOpenSummary.asRubyArgument(name: "skip_open_summary", type: nil)
+    let reportOnlyArg = reportOnly.asRubyArgument(name: "report_only", type: nil)
     let skipHelperVersionCheckArg = skipHelperVersionCheck.asRubyArgument(name: "skip_helper_version_check", type: nil)
     let clearPreviousScreenshotsArg = clearPreviousScreenshots.asRubyArgument(name: "clear_previous_screenshots", type: nil)
     let reinstallAppArg = reinstallApp.asRubyArgument(name: "reinstall_app", type: nil)
@@ -10765,6 +11016,7 @@ public func snapshot(workspace: OptionalConfigValue<String?> = .fastlaneDefault(
                                           outputSimulatorLogsArg,
                                           iosVersionArg,
                                           skipOpenSummaryArg,
+                                          reportOnlyArg,
                                           skipHelperVersionCheckArg,
                                           clearPreviousScreenshotsArg,
                                           reinstallAppArg,
@@ -11211,6 +11463,7 @@ public func ssh(username: String,
    - skipUploadImages: Whether to skip uploading images, screenshots not included
    - skipUploadScreenshots: Whether to skip uploading SCREENSHOTS
    - syncImageUpload: Whether to use sha256 comparison to skip upload of images and screenshots that are already in Play Store
+   - clearMissingScreenshotTypes: Screenshot types to delete from Google Play for a language that has no local screenshots of that type (phoneScreenshots, sevenInchScreenshots, tenInchScreenshots, tvScreenshots, wearScreenshots)
    - trackPromoteTo: The track to promote to. The default available tracks are: production, beta, alpha, internal
    - trackPromoteReleaseStatus: Promoted track release status (used when promoting a track) - valid values are completed, draft, halted, inProgress
    - trackPromoteForce: Force the promotion of a version code that is no longer returned for the source track (:version_code and :version_name are required)
@@ -11255,6 +11508,7 @@ public func supply(packageName: String,
                    skipUploadImages: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                    skipUploadScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                    syncImageUpload: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                   clearMissingScreenshotTypes: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
                    trackPromoteTo: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                    trackPromoteReleaseStatus: String = "completed",
                    trackPromoteForce: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -11297,6 +11551,7 @@ public func supply(packageName: String,
     let skipUploadImagesArg = skipUploadImages.asRubyArgument(name: "skip_upload_images", type: nil)
     let skipUploadScreenshotsArg = skipUploadScreenshots.asRubyArgument(name: "skip_upload_screenshots", type: nil)
     let syncImageUploadArg = syncImageUpload.asRubyArgument(name: "sync_image_upload", type: nil)
+    let clearMissingScreenshotTypesArg = clearMissingScreenshotTypes.asRubyArgument(name: "clear_missing_screenshot_types", type: nil)
     let trackPromoteToArg = trackPromoteTo.asRubyArgument(name: "track_promote_to", type: nil)
     let trackPromoteReleaseStatusArg = RubyCommand.Argument(name: "track_promote_release_status", value: trackPromoteReleaseStatus, type: nil)
     let trackPromoteForceArg = trackPromoteForce.asRubyArgument(name: "track_promote_force", type: nil)
@@ -11338,6 +11593,7 @@ public func supply(packageName: String,
                                           skipUploadImagesArg,
                                           skipUploadScreenshotsArg,
                                           syncImageUploadArg,
+                                          clearMissingScreenshotTypesArg,
                                           trackPromoteToArg,
                                           trackPromoteReleaseStatusArg,
                                           trackPromoteForceArg,
@@ -11441,7 +11697,7 @@ public func swiftlint(mode: String = "lint",
  Easily sync your certificates and profiles across your team (via _match_)
 
  - parameters:
-   - type: Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer
+   - type: Define the profile type, can be appstore, adhoc, development, enterprise, developer_id, mac_installer_distribution, developer_id_installer, pass_type_id
    - additionalCertTypes: Create additional cert types needed for macOS installers (valid values: mac_installer_distribution, developer_id_installer)
    - readonly: Only fetch existing certificates and profiles, don't generate new ones
    - generateAppleCerts: Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)
@@ -11486,6 +11742,7 @@ public func swiftlint(mode: String = "lint",
    - certificateId: Select certificate by id. Useful if multiple certificates are stored in one place
    - forceForNewCertificates: Renew the provisioning profiles if the certificate count on the developer portal has changed. Works only for the 'development' provisioning profile type. Requires 'include_all_certificates' option to be 'true'
    - renewExpiredCerts: Automatically renew expired certificates. Note: to renew `developer_id` and `developer_id_installer` certificates you must log in with the Account Holder account by using username and password; App Store Connect API key doesn't work in this case. The expired certificate is removed from the match storage and a new one is created, but the old certificate is not revoked on the Apple Developer Portal — run `fastlane match nuke` if you need to free up certificate slots
+   - renewCertsDaysBeforeExpiry: With `renew_expired_certs`, also renew a certificate that expires within this many days
    - skipConfirmation: Disables confirmation prompts during nuke, answering them with yes
    - safeRemoveCerts: Remove certs from repository during nuke without revoking them on the developer portal
    - skipDocs: Skip generation of a README.md for the created git repository
@@ -11497,6 +11754,9 @@ public func swiftlint(mode: String = "lint",
    - skipCertificateMatching: Set to true if there is no access to Apple developer portal but there are certificates, keys and profiles provided. Only works with match import action
    - outputPath: Path in which to export certificates, key and profile
    - skipSetPartitionList: Skips setting the partition list (which can sometimes take a long time). Setting the partition list is usually needed to prevent Xcode from prompting to allow a cert to be used for signing
+   - importCertificateFilePath: File path of the certificate (.cer) to be imported. Only works with match import action
+   - importCertificatePrivateKeyFilePath: File path of the certificate's private key (.p12) to be imported. Only works with match import action
+   - importProvisioningProfileFilePath: File path of the provisioning profile (.mobileprovision or .provisionprofile) to be imported. Only works with match import action
    - forceLegacyEncryption: Force encryption to use legacy cbc algorithm for backwards compatibility with older match versions
    - offlineProfile: Enable profile with 'Offline Support' (7 day validity). Requires Apple ID login, not supported with App Store Connect API key authentication
    - verbose: Print out extra information and all commands
@@ -11548,6 +11808,7 @@ public func syncCodeSigning(type: String = "development",
                             certificateId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                             forceForNewCertificates: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             renewExpiredCerts: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                            renewCertsDaysBeforeExpiry: Int = 0,
                             skipConfirmation: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             safeRemoveCerts: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             skipDocs: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -11559,6 +11820,9 @@ public func syncCodeSigning(type: String = "development",
                             skipCertificateMatching: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             outputPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                             skipSetPartitionList: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                            importCertificateFilePath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                            importCertificatePrivateKeyFilePath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                            importProvisioningProfileFilePath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                             forceLegacyEncryption: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             offlineProfile: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                             verbose: OptionalConfigValue<Bool> = .fastlaneDefault(false))
@@ -11608,6 +11872,7 @@ public func syncCodeSigning(type: String = "development",
     let certificateIdArg = certificateId.asRubyArgument(name: "certificate_id", type: nil)
     let forceForNewCertificatesArg = forceForNewCertificates.asRubyArgument(name: "force_for_new_certificates", type: nil)
     let renewExpiredCertsArg = renewExpiredCerts.asRubyArgument(name: "renew_expired_certs", type: nil)
+    let renewCertsDaysBeforeExpiryArg = RubyCommand.Argument(name: "renew_certs_days_before_expiry", value: renewCertsDaysBeforeExpiry, type: nil)
     let skipConfirmationArg = skipConfirmation.asRubyArgument(name: "skip_confirmation", type: nil)
     let safeRemoveCertsArg = safeRemoveCerts.asRubyArgument(name: "safe_remove_certs", type: nil)
     let skipDocsArg = skipDocs.asRubyArgument(name: "skip_docs", type: nil)
@@ -11619,6 +11884,9 @@ public func syncCodeSigning(type: String = "development",
     let skipCertificateMatchingArg = skipCertificateMatching.asRubyArgument(name: "skip_certificate_matching", type: nil)
     let outputPathArg = outputPath.asRubyArgument(name: "output_path", type: nil)
     let skipSetPartitionListArg = skipSetPartitionList.asRubyArgument(name: "skip_set_partition_list", type: nil)
+    let importCertificateFilePathArg = importCertificateFilePath.asRubyArgument(name: "import_certificate_file_path", type: nil)
+    let importCertificatePrivateKeyFilePathArg = importCertificatePrivateKeyFilePath.asRubyArgument(name: "import_certificate_private_key_file_path", type: nil)
+    let importProvisioningProfileFilePathArg = importProvisioningProfileFilePath.asRubyArgument(name: "import_provisioning_profile_file_path", type: nil)
     let forceLegacyEncryptionArg = forceLegacyEncryption.asRubyArgument(name: "force_legacy_encryption", type: nil)
     let offlineProfileArg = offlineProfile.asRubyArgument(name: "offline_profile", type: nil)
     let verboseArg = verbose.asRubyArgument(name: "verbose", type: nil)
@@ -11667,6 +11935,7 @@ public func syncCodeSigning(type: String = "development",
                                           certificateIdArg,
                                           forceForNewCertificatesArg,
                                           renewExpiredCertsArg,
+                                          renewCertsDaysBeforeExpiryArg,
                                           skipConfirmationArg,
                                           safeRemoveCertsArg,
                                           skipDocsArg,
@@ -11678,6 +11947,9 @@ public func syncCodeSigning(type: String = "development",
                                           skipCertificateMatchingArg,
                                           outputPathArg,
                                           skipSetPartitionListArg,
+                                          importCertificateFilePathArg,
+                                          importCertificatePrivateKeyFilePathArg,
+                                          importProvisioningProfileFilePathArg,
                                           forceLegacyEncryptionArg,
                                           offlineProfileArg,
                                           verboseArg]
@@ -11713,6 +11985,7 @@ public func teamName() {
    - apiKey: API Key for TestFairy
    - ipa: Path to your IPA file for iOS
    - apk: Path to your APK file for Android
+   - aab: Path to your AAB file for Android
    - symbolsFile: Symbols mapping file
    - uploadUrl: API URL for TestFairy
    - testersGroups: Array of tester groups to be notified
@@ -11736,6 +12009,7 @@ public func teamName() {
 public func testfairy(apiKey: String,
                       ipa: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                       apk: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                      aab: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                       symbolsFile: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                       uploadUrl: String = "https://upload.testfairy.com",
                       testersGroups: [String] = [],
@@ -11755,6 +12029,7 @@ public func testfairy(apiKey: String,
     let apiKeyArg = RubyCommand.Argument(name: "api_key", value: apiKey, type: nil)
     let ipaArg = ipa.asRubyArgument(name: "ipa", type: nil)
     let apkArg = apk.asRubyArgument(name: "apk", type: nil)
+    let aabArg = aab.asRubyArgument(name: "aab", type: nil)
     let symbolsFileArg = symbolsFile.asRubyArgument(name: "symbols_file", type: nil)
     let uploadUrlArg = RubyCommand.Argument(name: "upload_url", value: uploadUrl, type: nil)
     let testersGroupsArg = RubyCommand.Argument(name: "testers_groups", value: testersGroups, type: nil)
@@ -11773,6 +12048,7 @@ public func testfairy(apiKey: String,
     let array: [RubyCommand.Argument?] = [apiKeyArg,
                                           ipaArg,
                                           apkArg,
+                                          aabArg,
                                           symbolsFileArg,
                                           uploadUrlArg,
                                           testersGroupsArg,
@@ -11831,7 +12107,7 @@ public func testfairy(apiKey: String,
    - lastName: The tester's last name
    - email: The tester's email
    - testersFilePath: Path to a CSV file of testers
-   - groups: Associate tester to one group or more by group name / group id. E.g. `-g "Team 1","a06cf5b5-95a9-4beb-88c6-f22bd6b3f7a2"` This is required when `distribute_external` option is set to true or when we want to add a tester to one or more external testing groups
+   - groups: Groups, by name or id, to distribute the build to, or to add the tester to. E.g. `-g "Team 1","a06cf5b5-95a9-4beb-88c6-f22bd6b3f7a2"`. Required when `distribute_external` is true. A build still processing isn't distributed when `skip_waiting_for_build_processing` is used
    - teamId: The ID of your App Store Connect team if you're in multiple teams
    - teamName: The name of your App Store Connect team if you're in multiple teams
    - devPortalTeamId: The short ID of your team in the developer portal, if you're in multiple teams. Different from your iTC team ID!
@@ -11996,6 +12272,7 @@ public func testflight(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefau
    - forceLegacyXcresulttool: Force the use of the '--legacy' flag for xcresulttool instead of using the new commands
    - silent: Silences all output
    - outputRemoveRetryAttempts: Doesn't include retry attempts in the output
+   - flattenNestedTestsuites: Write each test target as one <testsuite> instead of nesting a <testsuite> per test suite; the nesting stays in each test case's classname, as the path of Swift type names (e.g. UserTests.RegistrationTests.EmailTests). No effect with force_legacy_xcresulttool, whose report is already flat
 
  - returns: A hash with the key being the path of the generated file, the value being if the tests were successful
  */
@@ -12007,7 +12284,8 @@ public func trainer(path: String = ".",
                     xcprettyNaming: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                     forceLegacyXcresulttool: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                     silent: OptionalConfigValue<Bool> = .fastlaneDefault(false),
-                    outputRemoveRetryAttempts: OptionalConfigValue<Bool> = .fastlaneDefault(false))
+                    outputRemoveRetryAttempts: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                    flattenNestedTestsuites: OptionalConfigValue<Bool> = .fastlaneDefault(false))
 {
     let pathArg = RubyCommand.Argument(name: "path", value: path, type: nil)
     let extensionArg = RubyCommand.Argument(name: "extension", value: `extension`, type: nil)
@@ -12018,6 +12296,7 @@ public func trainer(path: String = ".",
     let forceLegacyXcresulttoolArg = forceLegacyXcresulttool.asRubyArgument(name: "force_legacy_xcresulttool", type: nil)
     let silentArg = silent.asRubyArgument(name: "silent", type: nil)
     let outputRemoveRetryAttemptsArg = outputRemoveRetryAttempts.asRubyArgument(name: "output_remove_retry_attempts", type: nil)
+    let flattenNestedTestsuitesArg = flattenNestedTestsuites.asRubyArgument(name: "flatten_nested_testsuites", type: nil)
     let array: [RubyCommand.Argument?] = [pathArg,
                                           extensionArg,
                                           outputDirectoryArg,
@@ -12026,7 +12305,8 @@ public func trainer(path: String = ".",
                                           xcprettyNamingArg,
                                           forceLegacyXcresulttoolArg,
                                           silentArg,
-                                          outputRemoveRetryAttemptsArg]
+                                          outputRemoveRetryAttemptsArg,
+                                          flattenNestedTestsuitesArg]
     let args: [RubyCommand.Argument] = array
         .filter { $0?.value != nil }
         .compactMap { $0 }
@@ -12674,6 +12954,7 @@ public func uploadAppPrivacyDetailsToAppStore(username: String,
    - gspPath: Path to GoogleService-Info.plist
    - appId: Firebase Crashlytics APP ID
    - binaryPath: The path to the upload-symbols file of the Fabric app
+   - derivedDataPath: The derived data folder to look for upload-symbols in when Crashlytics comes from Swift Package Manager, if not Xcode's
    - platform: The platform of the app (ios, appletvos, mac)
    - dsymWorkerThreads: The number of threads to use for simultaneous dSYM upload
    - failOnError: Should the action fail when an upload fails?
@@ -12688,6 +12969,7 @@ public func uploadSymbolsToCrashlytics(dsymPath: OptionalConfigValue<String?> = 
                                        gspPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                        appId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                        binaryPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                                       derivedDataPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                                        platform: String = "ios",
                                        dsymWorkerThreads: Int = 1,
                                        failOnError: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -12699,6 +12981,7 @@ public func uploadSymbolsToCrashlytics(dsymPath: OptionalConfigValue<String?> = 
     let gspPathArg = gspPath.asRubyArgument(name: "gsp_path", type: nil)
     let appIdArg = appId.asRubyArgument(name: "app_id", type: nil)
     let binaryPathArg = binaryPath.asRubyArgument(name: "binary_path", type: nil)
+    let derivedDataPathArg = derivedDataPath.asRubyArgument(name: "derived_data_path", type: nil)
     let platformArg = RubyCommand.Argument(name: "platform", value: platform, type: nil)
     let dsymWorkerThreadsArg = RubyCommand.Argument(name: "dsym_worker_threads", value: dsymWorkerThreads, type: nil)
     let failOnErrorArg = failOnError.asRubyArgument(name: "fail_on_error", type: nil)
@@ -12709,6 +12992,7 @@ public func uploadSymbolsToCrashlytics(dsymPath: OptionalConfigValue<String?> = 
                                           gspPathArg,
                                           appIdArg,
                                           binaryPathArg,
+                                          derivedDataPathArg,
                                           platformArg,
                                           dsymWorkerThreadsArg,
                                           failOnErrorArg,
@@ -12772,6 +13056,7 @@ public func uploadSymbolsToSentry(apiHost: String = "https://app.getsentry.com/a
    - apiKeyPath: Path to your App Store Connect API Key JSON file (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-json-file)
    - apiKey: Your App Store Connect API Key information (https://docs.fastlane.tools/app-store-connect-api/#using-fastlane-api-key-hash-option)
    - username: Your Apple ID Username
+   - customProductPageId: The ID of a Custom Product Page ('Product Page ID' in App Store Connect) to upload the screenshots to. Only the screenshots are uploaded: metadata, binary and submission are skipped
    - appIdentifier: The bundle identifier of your app
    - appVersion: The version that should be edited or created
    - ipa: Path to your ipa file
@@ -12784,6 +13069,8 @@ public func uploadSymbolsToSentry(apiHost: String = "https://app.getsentry.com/a
    - screenshotsPath: Path to the folder containing the screenshots
    - appClipHeaderImagesPath: Path to the folder containing the app clip header images
    - appClipDefaultExperienceMetadataPath: Path to the folder containing the app clip default experience metadata
+   - creativeAssets: Creative image placements, each with locale, path, placement_type and placement_group
+   - overwriteCreativeAssets: Replace existing creative asset placements for the explicitly configured targets
    - appPreviewsPath: Path to the folder containing localized App Preview videos
    - previewFrameTimeCode: Time code for the App Preview still frame written as hour:minute:second:centisecond (e.g. 00:00:00:01)
    - overwritePreviewVideos: Clear all previously uploaded App Preview videos before uploading the new ones
@@ -12791,7 +13078,7 @@ public func uploadSymbolsToSentry(apiHost: String = "https://app.getsentry.com/a
    - skipScreenshots: Don't upload the screenshots
    - skipMetadata: Don't upload the metadata (e.g. title, description). This will still upload screenshots
    - skipAppVersionUpdate: Don’t create or update the app version that is being prepared for submission
-   - force: Skip verification of HTML preview file
+   - force: Skip verification of HTML preview file or overwrite existing metadata without prompt (download_metadata)
    - overwriteScreenshots: Clear all previously uploaded screenshots before uploading the new ones
    - screenshotProcessingTimeout: Timeout in seconds to wait before considering screenshot processing as failed, used to handle cases where uploads to the App Store are stuck in processing
    - syncScreenshots: Sync screenshots with local ones. This is currently beta option so set true to 'FASTLANE_ENABLE_BETA_DELIVER_SYNC_SCREENSHOTS' environment variable as well
@@ -12803,7 +13090,11 @@ public func uploadSymbolsToSentry(apiHost: String = "https://app.getsentry.com/a
    - autoReleaseDate: Date in milliseconds for automatically releasing on pending approval (Cannot be used together with `automatic_release`)
    - phasedRelease: Enable the phased release feature of iTC
    - resetRatings: Reset the summary rating when you release a new version of the application
-   - priceTier: The price tier of this application
+   - priceTier: Set 0 for a free app. For paid apps use price or price_point_id
+   - price: Immediate customer price as a decimal string in the base territory's currency, such as '0.99' for USA
+   - pricePointId: App-specific App Store Connect price point ID in the base territory
+   - priceBaseTerritory: Pricing base territory ID, such as USA. Uses the existing base territory, or USA for initial pricing
+   - initialAvailabilityTerritories: Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability
    - appRatingConfigPath: Path to the app rating's config
    - submissionInformation: Extra information for the submission (e.g. compliance specifications)
    - teamId: The ID of your App Store Connect team if you're in multiple teams
@@ -12856,6 +13147,7 @@ public func uploadSymbolsToSentry(apiHost: String = "https://app.getsentry.com/a
 public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              apiKey: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
                              username: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                             customProductPageId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              appIdentifier: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              appVersion: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              ipa: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -12868,6 +13160,8 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
                              screenshotsPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              appClipHeaderImagesPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              appClipDefaultExperienceMetadataPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                             creativeAssets: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
+                             overwriteCreativeAssets: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                              appPreviewsPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              previewFrameTimeCode: String = "00:00:05:00",
                              overwritePreviewVideos: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -12888,6 +13182,10 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
                              phasedRelease: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                              resetRatings: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                              priceTier: OptionalConfigValue<Int?> = .fastlaneDefault(nil),
+                             price: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                             pricePointId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                             priceBaseTerritory: OptionalConfigValue<String?> = .fastlaneDefault(nil),
+                             initialAvailabilityTerritories: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
                              appRatingConfigPath: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                              submissionInformation: OptionalConfigValue<[String: Any]?> = .fastlaneDefault(nil),
                              teamId: OptionalConfigValue<String?> = .fastlaneDefault(nil),
@@ -12933,6 +13231,7 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
     let apiKeyPathArg = apiKeyPath.asRubyArgument(name: "api_key_path", type: nil)
     let apiKeyArg = apiKey.asRubyArgument(name: "api_key", type: nil)
     let usernameArg = username.asRubyArgument(name: "username", type: nil)
+    let customProductPageIdArg = customProductPageId.asRubyArgument(name: "custom_product_page_id", type: nil)
     let appIdentifierArg = appIdentifier.asRubyArgument(name: "app_identifier", type: nil)
     let appVersionArg = appVersion.asRubyArgument(name: "app_version", type: nil)
     let ipaArg = ipa.asRubyArgument(name: "ipa", type: nil)
@@ -12945,6 +13244,8 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
     let screenshotsPathArg = screenshotsPath.asRubyArgument(name: "screenshots_path", type: nil)
     let appClipHeaderImagesPathArg = appClipHeaderImagesPath.asRubyArgument(name: "app_clip_header_images_path", type: nil)
     let appClipDefaultExperienceMetadataPathArg = appClipDefaultExperienceMetadataPath.asRubyArgument(name: "app_clip_default_experience_metadata_path", type: nil)
+    let creativeAssetsArg = creativeAssets.asRubyArgument(name: "creative_assets", type: nil)
+    let overwriteCreativeAssetsArg = overwriteCreativeAssets.asRubyArgument(name: "overwrite_creative_assets", type: nil)
     let appPreviewsPathArg = appPreviewsPath.asRubyArgument(name: "app_previews_path", type: nil)
     let previewFrameTimeCodeArg = RubyCommand.Argument(name: "preview_frame_time_code", value: previewFrameTimeCode, type: nil)
     let overwritePreviewVideosArg = overwritePreviewVideos.asRubyArgument(name: "overwrite_preview_videos", type: nil)
@@ -12965,6 +13266,10 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
     let phasedReleaseArg = phasedRelease.asRubyArgument(name: "phased_release", type: nil)
     let resetRatingsArg = resetRatings.asRubyArgument(name: "reset_ratings", type: nil)
     let priceTierArg = priceTier.asRubyArgument(name: "price_tier", type: nil)
+    let priceArg = price.asRubyArgument(name: "price", type: nil)
+    let pricePointIdArg = pricePointId.asRubyArgument(name: "price_point_id", type: nil)
+    let priceBaseTerritoryArg = priceBaseTerritory.asRubyArgument(name: "price_base_territory", type: nil)
+    let initialAvailabilityTerritoriesArg = initialAvailabilityTerritories.asRubyArgument(name: "initial_availability_territories", type: nil)
     let appRatingConfigPathArg = appRatingConfigPath.asRubyArgument(name: "app_rating_config_path", type: nil)
     let submissionInformationArg = submissionInformation.asRubyArgument(name: "submission_information", type: nil)
     let teamIdArg = teamId.asRubyArgument(name: "team_id", type: nil)
@@ -13009,6 +13314,7 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
     let array: [RubyCommand.Argument?] = [apiKeyPathArg,
                                           apiKeyArg,
                                           usernameArg,
+                                          customProductPageIdArg,
                                           appIdentifierArg,
                                           appVersionArg,
                                           ipaArg,
@@ -13021,6 +13327,8 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
                                           screenshotsPathArg,
                                           appClipHeaderImagesPathArg,
                                           appClipDefaultExperienceMetadataPathArg,
+                                          creativeAssetsArg,
+                                          overwriteCreativeAssetsArg,
                                           appPreviewsPathArg,
                                           previewFrameTimeCodeArg,
                                           overwritePreviewVideosArg,
@@ -13041,6 +13349,10 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
                                           phasedReleaseArg,
                                           resetRatingsArg,
                                           priceTierArg,
+                                          priceArg,
+                                          pricePointIdArg,
+                                          priceBaseTerritoryArg,
+                                          initialAvailabilityTerritoriesArg,
                                           appRatingConfigPathArg,
                                           submissionInformationArg,
                                           teamIdArg,
@@ -13115,6 +13427,7 @@ public func uploadToAppStore(apiKeyPath: OptionalConfigValue<String?> = .fastlan
    - skipUploadImages: Whether to skip uploading images, screenshots not included
    - skipUploadScreenshots: Whether to skip uploading SCREENSHOTS
    - syncImageUpload: Whether to use sha256 comparison to skip upload of images and screenshots that are already in Play Store
+   - clearMissingScreenshotTypes: Screenshot types to delete from Google Play for a language that has no local screenshots of that type (phoneScreenshots, sevenInchScreenshots, tenInchScreenshots, tvScreenshots, wearScreenshots)
    - trackPromoteTo: The track to promote to. The default available tracks are: production, beta, alpha, internal
    - trackPromoteReleaseStatus: Promoted track release status (used when promoting a track) - valid values are completed, draft, halted, inProgress
    - trackPromoteForce: Force the promotion of a version code that is no longer returned for the source track (:version_code and :version_name are required)
@@ -13159,6 +13472,7 @@ public func uploadToPlayStore(packageName: String,
                               skipUploadImages: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                               skipUploadScreenshots: OptionalConfigValue<Bool> = .fastlaneDefault(false),
                               syncImageUpload: OptionalConfigValue<Bool> = .fastlaneDefault(false),
+                              clearMissingScreenshotTypes: OptionalConfigValue<[String]?> = .fastlaneDefault(nil),
                               trackPromoteTo: OptionalConfigValue<String?> = .fastlaneDefault(nil),
                               trackPromoteReleaseStatus: String = "completed",
                               trackPromoteForce: OptionalConfigValue<Bool> = .fastlaneDefault(false),
@@ -13201,6 +13515,7 @@ public func uploadToPlayStore(packageName: String,
     let skipUploadImagesArg = skipUploadImages.asRubyArgument(name: "skip_upload_images", type: nil)
     let skipUploadScreenshotsArg = skipUploadScreenshots.asRubyArgument(name: "skip_upload_screenshots", type: nil)
     let syncImageUploadArg = syncImageUpload.asRubyArgument(name: "sync_image_upload", type: nil)
+    let clearMissingScreenshotTypesArg = clearMissingScreenshotTypes.asRubyArgument(name: "clear_missing_screenshot_types", type: nil)
     let trackPromoteToArg = trackPromoteTo.asRubyArgument(name: "track_promote_to", type: nil)
     let trackPromoteReleaseStatusArg = RubyCommand.Argument(name: "track_promote_release_status", value: trackPromoteReleaseStatus, type: nil)
     let trackPromoteForceArg = trackPromoteForce.asRubyArgument(name: "track_promote_force", type: nil)
@@ -13242,6 +13557,7 @@ public func uploadToPlayStore(packageName: String,
                                           skipUploadImagesArg,
                                           skipUploadScreenshotsArg,
                                           syncImageUploadArg,
+                                          clearMissingScreenshotTypesArg,
                                           trackPromoteToArg,
                                           trackPromoteReleaseStatusArg,
                                           trackPromoteForceArg,
@@ -13357,7 +13673,7 @@ public func uploadToPlayStoreInternalAppSharing(packageName: String,
    - lastName: The tester's last name
    - email: The tester's email
    - testersFilePath: Path to a CSV file of testers
-   - groups: Associate tester to one group or more by group name / group id. E.g. `-g "Team 1","a06cf5b5-95a9-4beb-88c6-f22bd6b3f7a2"` This is required when `distribute_external` option is set to true or when we want to add a tester to one or more external testing groups
+   - groups: Groups, by name or id, to distribute the build to, or to add the tester to. E.g. `-g "Team 1","a06cf5b5-95a9-4beb-88c6-f22bd6b3f7a2"`. Required when `distribute_external` is true. A build still processing isn't distributed when `skip_waiting_for_build_processing` is used
    - teamId: The ID of your App Store Connect team if you're in multiple teams
    - teamName: The name of your App Store Connect team if you're in multiple teams
    - devPortalTeamId: The short ID of your team in the developer portal, if you're in multiple teams. Different from your iTC team ID!
@@ -14088,7 +14404,7 @@ public func xcversion(version: String) {
 }
 
 /// These are all the parsing functions needed to transform our data into the expected types
-func parseArray(fromString: String, function: String = #function) -> [String] {
+public func parseArray(fromString: String, function: String = #function) -> [String] {
     verbose(message: "parsing an Array from data: \(fromString), from function: \(function)")
     let potentialArray: String
     if fromString.count < 2 {
@@ -14099,11 +14415,11 @@ func parseArray(fromString: String, function: String = #function) -> [String] {
     return try! JSONSerialization.jsonObject(with: potentialArray.data(using: .utf8)!, options: []) as! [String]
 }
 
-func parseDictionary(fromString: String, function: String = #function) -> [String: String] {
+public func parseDictionary(fromString: String, function: String = #function) -> [String: String] {
     return parseDictionaryHelper(fromString: fromString, function: function) as! [String: String]
 }
 
-func parseDictionary(fromString: String, function: String = #function) -> [String: Any] {
+public func parseDictionary(fromString: String, function: String = #function) -> [String: Any] {
     return parseDictionaryHelper(fromString: fromString, function: function)
 }
 
@@ -14119,12 +14435,12 @@ func parseDictionaryHelper(fromString: String, function: String = #function) -> 
     return try! JSONSerialization.jsonObject(with: potentialDictionary.data(using: .utf8)!, options: []) as! [String: Any]
 }
 
-func parseBool(fromString: String, function: String = #function) -> Bool {
+public func parseBool(fromString: String, function: String = #function) -> Bool {
     verbose(message: "parsing a Bool from data: \(fromString), from function: \(function)")
     return NSString(string: fromString.trimmingCharacters(in: .punctuationCharacters)).boolValue
 }
 
-func parseInt(fromString: String, function: String = #function) -> Int {
+public func parseInt(fromString: String, function: String = #function) -> Int {
     verbose(message: "parsing an Int from data: \(fromString), from function: \(function)")
     return NSString(string: fromString.trimmingCharacters(in: .punctuationCharacters)).integerValue
 }
@@ -14139,4 +14455,4 @@ public let snapshotfile: Snapshotfile = .init()
 
 // Please don't remove the lines below
 // They are used to detect outdated files
-// FastlaneRunnerAPIVersion [0.9.212]
+// FastlaneRunnerAPIVersion [0.9.213]

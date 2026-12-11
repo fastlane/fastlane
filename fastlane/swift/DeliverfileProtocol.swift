@@ -11,6 +11,9 @@ public protocol DeliverfileProtocol: AnyObject {
     /// Your Apple ID Username
     var username: String? { get }
 
+    /// The ID of a Custom Product Page ('Product Page ID' in App Store Connect) to upload the screenshots to. Only the screenshots are uploaded: metadata, binary and submission are skipped
+    var customProductPageId: String? { get }
+
     /// The bundle identifier of your app
     var appIdentifier: String? { get }
 
@@ -47,6 +50,12 @@ public protocol DeliverfileProtocol: AnyObject {
     /// Path to the folder containing the app clip default experience metadata
     var appClipDefaultExperienceMetadataPath: String? { get }
 
+    /// Creative image placements, each with locale, path, placement_type and placement_group
+    var creativeAssets: [String]? { get }
+
+    /// Replace existing creative asset placements for the explicitly configured targets
+    var overwriteCreativeAssets: Bool { get }
+
     /// Path to the folder containing localized App Preview videos
     var appPreviewsPath: String? { get }
 
@@ -68,7 +77,7 @@ public protocol DeliverfileProtocol: AnyObject {
     /// Don’t create or update the app version that is being prepared for submission
     var skipAppVersionUpdate: Bool { get }
 
-    /// Skip verification of HTML preview file
+    /// Skip verification of HTML preview file or overwrite existing metadata without prompt (download_metadata)
     var force: Bool { get }
 
     /// Clear all previously uploaded screenshots before uploading the new ones
@@ -104,8 +113,20 @@ public protocol DeliverfileProtocol: AnyObject {
     /// Reset the summary rating when you release a new version of the application
     var resetRatings: Bool { get }
 
-    /// The price tier of this application
+    /// Set 0 for a free app. For paid apps use price or price_point_id
     var priceTier: Int? { get }
+
+    /// Immediate customer price as a decimal string in the base territory's currency, such as '0.99' for USA
+    var price: String? { get }
+
+    /// App-specific App Store Connect price point ID in the base territory
+    var pricePointId: String? { get }
+
+    /// Pricing base territory ID, such as USA. Uses the existing base territory, or USA for initial pricing
+    var priceBaseTerritory: String? { get }
+
+    /// Storefront IDs (such as USA) to enable on an app with no availability configured. Does not edit existing availability
+    var initialAvailabilityTerritories: [String]? { get }
 
     /// Path to the app rating's config
     var appRatingConfigPath: String? { get }
@@ -244,6 +265,10 @@ public extension DeliverfileProtocol {
         return nil
     }
 
+    var customProductPageId: String? {
+        return nil
+    }
+
     var appIdentifier: String? {
         return nil
     }
@@ -290,6 +315,14 @@ public extension DeliverfileProtocol {
 
     var appClipDefaultExperienceMetadataPath: String? {
         return nil
+    }
+
+    var creativeAssets: [String]? {
+        return nil
+    }
+
+    var overwriteCreativeAssets: Bool {
+        return false
     }
 
     var appPreviewsPath: String? {
@@ -369,6 +402,22 @@ public extension DeliverfileProtocol {
     }
 
     var priceTier: Int? {
+        return nil
+    }
+
+    var price: String? {
+        return nil
+    }
+
+    var pricePointId: String? {
+        return nil
+    }
+
+    var priceBaseTerritory: String? {
+        return nil
+    }
+
+    var initialAvailabilityTerritories: [String]? {
         return nil
     }
 
@@ -539,4 +588,4 @@ public extension DeliverfileProtocol {
 
 // Please don't remove the lines below
 // They are used to detect outdated files
-// FastlaneRunnerAPIVersion [0.9.159]
+// FastlaneRunnerAPIVersion [0.9.160]
