@@ -937,9 +937,9 @@ different, [Apple explains this here](https://developer.apple.com/documentation/
 
 ## Creative assets (product page header and search results)
 
-Use `creative_assets` to upload PNG or JPEG images to Apple's App Asset Library and place them on an editable App Store version. Each entry specifies a locale, a file, a placement type, and a placement group. Supported types are `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` (organic search results).
+Use `creative_assets` to upload PNG/JPEG images or MP4/M4V/MOV videos to Apple's App Asset Library and place them on an editable App Store version. Each entry specifies a locale, a file, a placement type, and a placement group. Supported types are `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` (organic search results).
 
-Placement groups and image requirements come from Apple's current reference data, not from screenshot display types. Authenticate with an App Store Connect API key, then inspect the catalog:
+Placement groups and media requirements come from Apple's current reference data, not from screenshot display types. Authenticate with an App Store Connect API key, then inspect the catalog:
 
 ```ruby
 app_store_connect_api_key(key_id: ENV['ASC_KEY_ID'], issuer_id: ENV['ASC_ISSUER_ID'], key_filepath: ENV['ASC_KEY_FILEPATH'])
@@ -947,10 +947,11 @@ reference = Spaceship::ConnectAPI::AppAssetLibraryRefDatum.all.first
 header = reference.placement_types.find { |item| item['placementTypeId'] == 'PRODUCT_PAGE_HEADER_ASSET' }
 puts header['specMappings'] # placementGroupId and accepted image/video specification IDs
 puts reference.image_specs # image dimensions, file formats and other requirements
+puts reference.video_specs # video dimensions, duration, frame rates, audio and file size requirements
 puts reference.features # placement policies and limits for APP_STORE_VERSIONS
 ```
 
-Choose a supported group from that catalog and export an image matching one of its image specifications:
+Choose a supported group from that catalog and export media matching one of its specifications:
 
 ```ruby
 deliver(
@@ -965,7 +966,8 @@ deliver(
     },
     {
       locale: 'en-US',
-      path: './fastlane/creative-assets/search.png',
+      path: './fastlane/creative-assets/search.mp4',
+      preview_frame_time_code: '00:00:01:00',
       placement_type: 'APP_STORE_SEARCH_RESULTS_ASSET',
       placement_group: ENV.fetch('ASC_SEARCH_PLACEMENT_GROUP')
     }
@@ -975,11 +977,12 @@ deliver(
 
 - `skip_screenshots` and `overwrite_screenshots` do not affect creative assets. No creative assets are uploaded unless `creative_assets` is provided.
 - Before uploading metadata or screenshots, _deliver_ checks each target against Apple's catalog and checks existing localizations for occupied placements. Set `overwrite_creative_assets: true` to replace an occupied placement for the configured locale, type, and group. Source assets in Asset Library are retained.
-- The uploader checks all targets against the current catalog, uploads and processes every unique image (waiting up to 300 seconds per image), and checks every target's returned `specId` before deleting or creating any placements. If preparation fails, existing placements are preserved; already uploaded source images remain in Asset Library.
-- Apple requires delete/create to replace a placement; replacement and multi-target runs are not atomic. A later placement failure can leave earlier targets updated or a target without its old placement. On deletion or creation failure, the uploader reads back that target once and stops with its locale/type/group, old placement IDs, new image ID, and observed state. Readback can be stale or fail, so it does not establish whether the failed request took effect. After the API client reports a placement failure, the uploader stops. The API client handles HTTP 429 backoff and can retry a POST if the connection failed before the request was sent. Check the current placements and exact image IDs in App Store Connect before deciding whether to retry or restore a placement. Rerunning uploads new source images and can replace placements again.
-- Use the same path in multiple entries to upload a universal image once and reuse it within that run. Each placement must accept the image's specification. Subsequent runs upload a new asset; there is no checksum-based synchronization.
-- The metadata upload can create missing localizations. Before uploading any creative images, _deliver_ checks the targets again and requires every configured locale to exist. Creative assets require an editable version. Passing `edit_live` or `use_live_version` alongside `creative_assets` as parameters raises a configuration error. Enabling either live option through the environment or a Deliverfile also stops the run before any uploads. The supported version states are `PREPARE_FOR_SUBMISSION`, `DEVELOPER_REJECTED`, `REJECTED`, `METADATA_REJECTED`, and `INVALID_BINARY`.
-- Creative images are not included in the generated HTML screenshot preview. Check their appearance in App Store Connect before submission.
-- Placement submission follows the parent App Store version via `submit_for_review`. Standalone asset review, video creative assets, custom product pages, and product page optimization are not implemented by this option.
+- The uploader checks all targets against the current catalog, uploads and processes every unique image or video (waiting up to 300 seconds per image or 600 seconds per video), and checks every target's returned `specId` before deleting or creating any placements. If preparation fails, existing placements are preserved; already uploaded source assets remain in Asset Library.
+- Apple requires delete/create to replace a placement; replacement and multi-target runs are not atomic. A later placement failure can leave earlier targets updated or a target without its old placement. On deletion or creation failure, the uploader reads back that target once and stops with its locale/type/group, old placement IDs, new asset ID, and observed state. Readback can be stale or fail, so it does not establish whether the failed request took effect. After the API client reports a placement failure, the uploader stops. The API client handles HTTP 429 backoff and can retry a POST if the connection failed before the request was sent. Check the current placements and exact asset IDs in App Store Connect before deciding whether to retry or restore a placement. Rerunning uploads new source assets and can replace placements again.
+- Use the same path (and, for videos, the same `preview_frame_time_code`) in multiple entries to upload an asset once and reuse it within that run. Different frame choices create separate video assets because the preview frame belongs to the asset. Each placement must accept the asset's specification. Subsequent runs upload a new asset; there is no checksum-based synchronization.
+- For videos, `preview_frame_time_code` is optional and is a time-code string such as `00:00:01:00` (`HH:MM:SS:FF`). Choose a frame within the video duration and frame rate. The uploader waits for both video processing and preview-frame generation to finish; a failed frame prevents replacement. Without a time code, Apple chooses the preview frame. Videos must match the current catalog's duration, frame-rate, audio, size and format requirements; processing failures include the reserved asset ID for inspection.
+- The metadata upload can create missing localizations. Before uploading any creative assets, _deliver_ checks the targets again and requires every configured locale to exist. Creative assets require an editable version. Passing `edit_live` or `use_live_version` alongside `creative_assets` as parameters raises a configuration error. Enabling either live option through the environment or a Deliverfile also stops the run before any uploads. The supported version states are `PREPARE_FOR_SUBMISSION`, `DEVELOPER_REJECTED`, `REJECTED`, `METADATA_REJECTED`, and `INVALID_BINARY`.
+- Creative images and videos are not included in the generated HTML screenshot preview. Check their appearance in App Store Connect before submission.
+- Placement submission follows the parent App Store version via `submit_for_review`. Standalone asset review, custom product pages, and product page optimization are not implemented by this option.
 
-See Apple's [asset management guide](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-your-app-store-assets), [image upload workflow](https://developer.apple.com/documentation/appstoreconnectapi/uploading-and-managing-image-assets), and [placement workflow](https://developer.apple.com/documentation/appstoreconnectapi/placing-assets-on-your-app-store-surfaces).
+See Apple's [asset management guide](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-your-app-store-assets), [image upload workflow](https://developer.apple.com/documentation/appstoreconnectapi/uploading-and-managing-image-assets), [video upload workflow](https://developer.apple.com/documentation/appstoreconnectapi/uploading-and-managing-video-assets), and [placement workflow](https://developer.apple.com/documentation/appstoreconnectapi/placing-assets-on-your-app-store-surfaces).
