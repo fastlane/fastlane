@@ -87,6 +87,70 @@ describe Deliver::Runner do
       end
     end
 
+    context 'with localized creative images on disk' do
+      around do |example|
+        Dir.mktmpdir do |root|
+          @root = root
+          %w[en-US/creative_assets/header.png ja/creative_assets/search_results.JPEG
+             en-US/creative_assets/unused.png default/creative_assets/header.png].each do |file|
+            path = File.join(root, file)
+            FileUtils.mkdir_p(File.dirname(path))
+            File.write(path, 'image')
+          end
+          example.run
+        end
+      end
+
+      def run_with_images(**values)
+        runner.options = FastlaneCore::Configuration.create(
+          Deliver::Options.available_options, { metadata_path: @root, skip_binary_upload: true }.merge(values)
+        )
+        allow(runner).to receive(:precheck_app)
+        runner.run
+      end
+
+      it 'uses the default creative profile for recognized images in locale directories' do
+        expect(runner).to receive(:upload_metadata) do
+          expect(runner.options[:creative_assets]).to contain_exactly(
+            { locale: 'en-US', path: File.join(@root, 'en-US/creative_assets/header.png'), placement_type: 'PRODUCT_PAGE_HEADER_ASSET', placement_group: 'DEFAULT_PROFILE' },
+            { locale: 'ja', path: File.join(@root, 'ja/creative_assets/search_results.JPEG'), placement_type: 'APP_STORE_SEARCH_RESULTS_ASSET', placement_group: 'DEFAULT_PROFILE' }
+          )
+        end
+        run_with_images(discover_creative_assets: true)
+      end
+
+      it 'keeps discovery opt-in' do
+        expect(Deliver::Loader).not_to receive(:load_creative_assets)
+        expect(runner).to receive(:upload_metadata) { expect(runner.options[:creative_assets]).to be_nil }
+        run_with_images
+      end
+
+      it 'uses an explicit empty list to skip all discovered files' do
+        expect(Deliver::Loader).not_to receive(:load_creative_assets)
+        expect(runner).to receive(:upload_metadata) { expect(runner.options[:creative_assets]).to eq([]) }
+        run_with_images(discover_creative_assets: true, creative_assets: [])
+      end
+
+      it 'skips discovery for custom product pages even when enabled' do
+        expect(Deliver::Loader).not_to receive(:load_creative_assets)
+        expect(runner).to receive(:upload_custom_product_page_screenshots) { expect(runner.options[:creative_assets]).to be_nil }
+        expect(runner).not_to receive(:upload_metadata)
+
+        run_with_images(discover_creative_assets: true, custom_product_page_id: 'cpp-123')
+      end
+
+      it 'rejects ambiguous filenames before writing' do
+        File.write(File.join(@root, 'en-US/creative_assets/header.jpg'), 'another image')
+        expect(runner).not_to receive(:upload_metadata)
+        expect { run_with_images(discover_creative_assets: true) }.to raise_error(/Duplicate creative asset target: en-US/)
+      end
+
+      it 'applies the live-version guard to discovered images before writes' do
+        expect(runner).not_to receive(:upload_metadata)
+        expect { run_with_images(discover_creative_assets: true, use_live_version: true) }.to raise_error(/creative_assets.*editable version/)
+      end
+    end
+
     it 'allows live metadata updates without creative assets' do
       options[:edit_live] = true
       expect(runner).to receive(:verify_version)
@@ -129,7 +193,7 @@ describe Deliver::Runner do
     end
 
     it 'keeps verify_only limited to binary validation' do
-      options.merge!(verify_only: true, edit_live: true, creative_assets: [{ locale: 'en-US' }])
+      options.merge!(verify_only: true, edit_live: true, discover_creative_assets: true, creative_assets: [{ locale: 'en-US' }])
       expect(runner).to receive(:verify_binary)
       expect(runner).not_to receive(:upload_metadata)
 
