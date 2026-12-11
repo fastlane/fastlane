@@ -111,6 +111,20 @@ describe Fastlane do
         end
       end
 
+      context 'with an API key and no username' do
+        it 'says which app could not be found' do
+          allow(Spaceship::ConnectAPI::Token).to receive(:from).and_return(double('token'))
+          allow(Spaceship::ConnectAPI).to receive(:token=)
+          allow(Spaceship::ConnectAPI::App).to receive(:find).and_return(nil)
+
+          expect do
+            Fastlane::FastFile.new.parse("lane :test do
+              download_dsyms(api_key: { key_id: 'KEYID' }, app_identifier: 'tools.fastlane.missing')
+            end").runner.execute(:test)
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, "Could not find app with bundle identifier 'tools.fastlane.missing'")
+        end
+      end
+
       context 'with wait_for_dsym_processing' do
         it 'downloads all dsyms of all builds in all trains' do
           expect(build_resp).to receive(:all_pages_each).and_yield(not_processed_build)
@@ -136,6 +150,23 @@ describe Fastlane do
           Fastlane::FastFile.new.parse("lane :test do
               download_dsyms(username: 'user@fastlane.tools', app_identifier: 'tools.fastlane.myapp', wait_for_dsym_processing: true)
           end").runner.execute(:test)
+        end
+
+        it 'measures the wait timeout with the monotonic clock when the wall clock jumps' do
+          allow(not_processed_build).to receive(:id).and_return(1)
+          allow(not_processed_build).to receive(:version).and_return('5')
+          allow(not_processed_build).to receive(:app_version).and_return('2.0.0')
+          allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
+          allow(Time).to receive(:now).and_return(Time.at(1000), Time.at(5000))
+          expect(Spaceship::ConnectAPI::Build).to receive(:get).with(build_id: 1).and_return(build1)
+          expect(Fastlane::Actions::DownloadDsymsAction).to receive(:download).with(download_url, build1, app, nil)
+
+          Fastlane::Actions::DownloadDsymsAction.download_dsym(
+            build: not_processed_build,
+            app: app,
+            wait_for_dsym_processing: true,
+            wait_timeout: 30
+          )
         end
       end
 

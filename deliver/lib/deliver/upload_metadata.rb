@@ -113,6 +113,8 @@ module Deliver
         if version.nil?
           UI.message("Couldn't find live version, editing the current version on App Store Connect instead")
           version = fetch_edit_app_store_version(app, platform)
+          UI.user_error!("Cannot update metadata - could not find a live or editable version for '#{platform}'") unless version
+          UI.message("Found current version")
           # we don't want to update the localised_options and non_localised_options
           # as we also check for `options[:edit_live]` at other areas in the code
           # by not touching those 2 variables, deliver is more consistent with what the option says
@@ -120,6 +122,9 @@ module Deliver
         else
           UI.message("Found live version")
         end
+
+        # Languages are not enabled on the live version, so only its existing localizations are updated
+        app_store_version_localizations = version.get_app_store_version_localizations
       else
         version = fetch_edit_app_store_version(app, platform)
         localised_options = (LOCALISED_VERSION_VALUES.keys + LOCALISED_APP_VALUES.keys)
@@ -357,6 +362,7 @@ module Deliver
       review_information(version)
       app_clip_review_information(version)
       review_attachment_file(version)
+      routing_app_coverage_file(version)
       app_rating(app_info)
     end
 
@@ -370,6 +376,24 @@ module Deliver
       time_in_s_to_hour = (time_in_s / seconds_in_hour).to_i * seconds_in_hour
 
       return Time.at(time_in_s_to_hour).utc.strftime("%Y-%m-%dT%H:%M:%S%:z")
+    end
+
+    # Locales present only on App Store Connect that still need default values.
+    def app_store_locales
+      app = Deliver.cache[:app]
+      return [] unless app
+
+      platform = Spaceship::ConnectAPI::Platform.map(options[:platform])
+      version = if options[:edit_live]
+                  app.get_live_app_store_version(platform: platform) || fetch_edit_app_store_version(app, platform)
+                else
+                  fetch_edit_app_store_version(app, platform)
+                end
+      app_info = options[:edit_live] ? fetch_live_app_info(app) : fetch_edit_app_info(app)
+
+      locales = version&.get_app_store_version_localizations&.map(&:locale) || []
+      locales += app_info&.get_app_info_localizations&.map(&:locale) || []
+      locales.compact
     end
 
     # If the user is using the 'default' language, then assign values where they are needed
@@ -395,8 +419,15 @@ module Deliver
         enabled_languages << lang_folder.basename unless enabled_languages.include?(lang_folder.basename)
       end
 
-      return unless enabled_languages.include?("default")
+      return if options[:skip_metadata] || !enabled_languages.include?("default")
       UI.message("Detected languages: " + enabled_languages.to_s)
+
+      # Locales that exist only on App Store Connect also need the default values.
+      # Query only when "default" is actually in use, so screenshot-only and other
+      # non-default runs do not wait on an App Store Connect fetch and retry.
+      app_store_locales.each do |locale|
+        enabled_languages << locale unless enabled_languages.include?(locale)
+      end
 
       (LOCALISED_VERSION_VALUES.keys + LOCALISED_APP_VALUES.keys).each do |key|
         current = options[key]
@@ -534,15 +565,13 @@ module Deliver
       if locales_to_enable.count > 0
         lng_text = "language"
         lng_text += "s" if locales_to_enable.count != 1
-        Helper.show_loading_indicator("Activating info #{lng_text} #{locales_to_enable.join(', ')}...")
-
-        locales_to_enable.each do |locale|
-          app_info.create_app_info_localization(attributes: {
-            locale: locale
-          })
+        Helper.with_loading_indicator("Activating info #{lng_text} #{locales_to_enable.join(', ')}...") do
+          locales_to_enable.each do |locale|
+            app_info.create_app_info_localization(attributes: {
+              locale: locale
+            })
+          end
         end
-
-        Helper.hide_loading_indicator
 
         # Refresh version localizations
         localizations = app_info.get_app_info_localizations
@@ -569,15 +598,13 @@ module Deliver
       if locales_to_enable.count > 0
         lng_text = "language"
         lng_text += "s" if locales_to_enable.count != 1
-        Helper.show_loading_indicator("Activating version #{lng_text} #{locales_to_enable.join(', ')}...")
-
-        locales_to_enable.each do |locale|
-          version.create_app_store_version_localization(attributes: {
-            locale: locale
-          })
+        Helper.with_loading_indicator("Activating version #{lng_text} #{locales_to_enable.join(', ')}...") do
+          locales_to_enable.each do |locale|
+            version.create_app_store_version_localization(attributes: {
+              locale: locale
+            })
+          end
         end
-
-        Helper.hide_loading_indicator
 
         # Refresh version localizations
         localizations = version.get_app_store_version_localizations
@@ -749,21 +776,42 @@ module Deliver
     end
 
     def review_attachment_file(version)
+      attachment_path = options[:app_review_attachment_file]
+      return unless attachment_path
+
       app_store_review_detail = version.fetch_app_store_review_detail
       app_store_review_attachments = app_store_review_detail.app_store_review_attachments || []
 
-      if options[:app_review_attachment_file]
-        app_store_review_attachments.each do |app_store_review_attachment|
-          UI.message("Removing previous review attachment file from App Store Connect")
-          app_store_review_attachment.delete!
+      app_store_review_attachments.each do |app_store_review_attachment|
+        UI.message("Removing previous review attachment file from App Store Connect")
+        app_store_review_attachment.delete!
+      end
+
+      return if attachment_path.empty?
+
+      UI.message("Uploading review attachment file to App Store Connect")
+      app_store_review_detail.upload_attachment(path: attachment_path)
+    end
+
+    def routing_app_coverage_file(version)
+      # Skip logic entirely if no coverage file passed. So status-quo stays the same.
+      return unless options[:routing_app_coverage_file]
+
+      routing_app_coverage =
+        begin
+          version.fetch_routing_app_coverage
+        rescue => error
+          UI.error("Error fetching routing app coverage - #{error.message}")
+          nil
         end
 
-        UI.message("Uploading review attachment file to App Store Connect")
-        app_store_review_detail.upload_attachment(path: options[:app_review_attachment_file])
-      else
-        app_store_review_attachments.each(&:delete!)
-        UI.message("Removing review attachment file to App Store Connect") unless app_store_review_attachments.empty?
+      if routing_app_coverage
+        UI.message("Removing previous routing app coverage file from App Store Connect")
+        routing_app_coverage.delete!
       end
+
+      UI.message("Uploading routing app coverage file to App Store Connect")
+      version.upload_routing_app_coverage(path: options[:routing_app_coverage_file])
     end
 
     def app_rating(app_info)

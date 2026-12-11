@@ -58,7 +58,7 @@ module Fastlane
     # @param step_name (String) the name of the currently built code (e.g. snapshot, sigh, ...)
     #   This might be nil, in which case the step is not printed out to the terminal
     def self.execute_action(step_name)
-      start = Time.now # before the raise block, since `start` is required in the ensure block
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC) # before the raise block, since `start` is required in the ensure block
       UI.crash!("No block given") unless block_given?
 
       error = nil
@@ -74,7 +74,7 @@ module Fastlane
     ensure
       # This is also called, when the block has a return statement
       if step_name
-        duration = Time.now - start
+        duration = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
 
         executed_actions << {
           name: step_name,

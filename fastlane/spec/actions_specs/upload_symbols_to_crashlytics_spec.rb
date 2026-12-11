@@ -137,6 +137,84 @@ describe Fastlane do
         end.to raise_error(FastlaneCore::Interface::FastlaneError)
       end
 
+      it "does not search the project for dSYMs when its options are built" do
+        expect(Dir).not_to receive(:[]).with("./**/*.dSYM")
+
+        Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options
+      end
+
+      describe "finding upload-symbols from Swift Package Manager" do
+        let(:action) { Fastlane::Actions::UploadSymbolsToCrashlyticsAction }
+        let(:spm_binary) { "SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols" }
+
+        def create_binary(path)
+          FileUtils.mkdir_p(File.dirname(path))
+          FileUtils.touch(path)
+          File.expand_path(path)
+        end
+
+        around do |example|
+          Dir.mktmpdir do |dir|
+            @derived_data = File.join(dir, "DerivedData")
+            Dir.chdir(FileUtils.mkdir_p(File.join(dir, "project")).first) do
+              FileUtils.mkdir_p("App.xcworkspace")
+              example.run
+            end
+          end
+        end
+
+        before do
+          allow(Fastlane::Actions::ClearDerivedDataAction).to receive(:xcode_preferences).and_return({ "IDECustomDerivedDataLocation" => @derived_data })
+        end
+
+        it "uses the binary in this project's folder of Xcode's derived data" do
+          binary = create_binary(File.join(@derived_data, "App-abcdef", spm_binary))
+
+          expect(action.find_binary_path({})).to eq(binary)
+        end
+
+        it "prefers the binary in Pods over the one in derived data" do
+          binary = create_binary("Pods/FirebaseCrashlytics/upload-symbols")
+          create_binary(File.join(@derived_data, "App-abcdef", spm_binary))
+
+          expect(action.find_binary_path({})).to eq(binary)
+        end
+
+        it "does not use another project's binary" do
+          create_binary(File.join(@derived_data, "Other-abcdef", spm_binary))
+
+          expect do
+            action.find_binary_path({})
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, /Failed to find Fabric's upload_symbols binary/)
+        end
+
+        it "uses the binary in the given derived_data_path" do
+          binary = create_binary(spm_binary)
+
+          expect(action.find_binary_path({ derived_data_path: "." })).to eq(binary)
+        end
+      end
+
+      it "uploads the most recent dSYM in the project when no dsym_path is given" do
+        binary_path = File.expand_path('./fastlane/spec/fixtures/screenshots/screenshot1.png')
+        app_id = '0:000000000000:ios:0f0000000ff0ff0'
+
+        Dir.mktmpdir do |dir|
+          Dir.chdir(dir) do
+            FileUtils.mkdir_p(["old/App.dSYM", "new/App.dSYM"])
+            File.utime(Time.now - 60, Time.now - 60, "old/App.dSYM")
+
+            expect(Fastlane::Actions).to receive(:sh).with("#{binary_path.shellescape} -ai #{app_id} -p ios #{File.expand_path('new/App.dSYM').shellescape}", log: false)
+
+            Fastlane::FastFile.new.parse("lane :test do
+              upload_symbols_to_crashlytics(
+                app_id: '#{app_id}',
+                binary_path: '#{binary_path}')
+            end").runner.execute(:test)
+          end
+        end
+      end
+
       context "with dsym_paths" do
         before :each do
           # dsym_path option to be nil

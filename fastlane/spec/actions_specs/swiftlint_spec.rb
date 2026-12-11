@@ -211,6 +211,20 @@ describe Fastlane do
           end
         end
 
+        context "when no subprocess status is available" do
+          # $? is nil until something in this process has run a subprocess, so
+          # the action used to raise NoMethodError instead of reporting. Unix
+          # never shows it because spec_helper runs `which xar` as it loads;
+          # Windows takes the branch that skips that call, so a worker without
+          # any other shelling out hit it. See fastlane#30188.
+          it 'reports the exit code as unknown rather than raising' do
+            allow(FastlaneCore::UI).to receive(:important)
+            expect(FastlaneCore::UI).to receive(:important).with(/exit code unknown/)
+
+            Fastlane::Actions::SwiftlintAction.handle_swiftlint_error(true, nil)
+          end
+        end
+
         context "when enabled" do
           it 'should not raise if swiftlint completes with a non-zero exit status' do
             allow(FastlaneCore::UI).to receive(:important)
@@ -596,6 +610,23 @@ describe Fastlane do
           end").runner.execute(:test)
 
           expect(result).to eq("swiftlint lint")
+        end
+      end
+
+      context "when swiftlint version fails", unless: FastlaneCore::Helper.windows? do
+        it "fails with its message" do
+          allow(Fastlane::Actions::SwiftlintAction).to receive(:swiftlint_version).and_call_original
+          allow(FastlaneCore::Helper).to receive(:sh_enabled?).and_return(true)
+
+          Dir.mktmpdir("fl_spec_swiftlint") do |bin_dir|
+            executable = File.join(bin_dir, "swiftlint")
+            File.write(executable, "#!/bin/sh\necho 'dyld: Library not loaded: libsourcekitdInProc.dylib' >&2\nexit 1\n")
+            File.chmod(0o755, executable)
+
+            expect do
+              Fastlane::Actions::SwiftlintAction.swiftlint_version(executable: executable)
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, /Library not loaded/)
+          end
         end
       end
     end

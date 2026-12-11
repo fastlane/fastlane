@@ -6,12 +6,14 @@ module Trainer
     class TestPlan
       attr_reader :test_suites, :name, :configurations, :devices
       attr_accessor :output_remove_retry_attempts
+      attr_accessor :flatten_nested_testsuites
 
-      def initialize(test_suites:, configurations: [], devices: [], output_remove_retry_attempts: false)
+      def initialize(test_suites:, configurations: [], devices: [], output_remove_retry_attempts: false, flatten_nested_testsuites: false)
         @test_suites = test_suites
         @configurations = configurations
         @devices = devices
         @output_remove_retry_attempts = output_remove_retry_attempts
+        @flatten_nested_testsuites = flatten_nested_testsuites
       end
 
       def self.from_json(json:)
@@ -67,7 +69,9 @@ module Trainer
         end
 
         # Add each test suite to the root
-        test_suites.each do |suite|
+        # The root counts above come from the nested suites, so they do not depend on this layout
+        suites = flatten_nested_testsuites ? test_suites.map(&:flattened) : test_suites
+        suites.each do |suite|
           suite_node = suite.to_xml(output_remove_retry_attempts: output_remove_retry_attempts)
           # In JUnit conventions, the <testsuites> root element can't have properties
           # So we add the <properties> node to each child <testsuite> node instead

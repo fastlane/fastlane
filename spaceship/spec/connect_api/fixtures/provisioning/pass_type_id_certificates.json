@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "type": "certificates",
+      "id": "PASSCERT01",
+      "attributes": {
+        "serialNumber": "1A2B3C4D5E6F7A8",
+        "certificateContent": "content",
+        "displayName": "pass.com.joshholtz.FastlaneApp",
+        "platform": null,
+        "name": "Pass Type ID: pass.com.joshholtz.FastlaneApp",
+        "expirationDate": "2027-01-08T10:00:00.000+0000",
+        "certificateType": "PASS_TYPE_ID"
+      },
+      "links": {
+        "self": "https://developer.apple.com:443/services-account/v1/certificates/PASSCERT01"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://developer.apple.com:443/services-account/v1/passTypeIds/4B77K434AB/certificates"
+  },
+  "meta": {
+    "paging": {
+      "total": 1,
+      "limit": 200
+    }
+  }
+}

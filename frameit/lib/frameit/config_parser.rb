@@ -1,14 +1,48 @@
+require 'did_you_mean'
 require_relative 'device_types'
 
 module Frameit
   class ConfigParser
     attr_reader :data
 
+    # The keys frameit reads, by where they appear in Framefile.json. titleHeight is documented for the Mac but unused.
+    KNOWN_KEYS = {
+      file: %w(device_frame_version default data),
+      entry: %w(filter background padding title_min_height stack_title title_below_image show_complete_frame font_scale_factor frame use_platform force_device_type interline_spacing title keyword offset),
+      text: %w(text color font fonts font_size font_weight),
+      font: %w(font supported),
+      offset: %w(offset width titleHeight mask)
+    }.freeze
+
+    # A background ImageMagick draws, a color (xc:) or a gradient, instead of an image file
+    GENERATED_BACKGROUND = /\A(xc|gradient|radial-gradient):/i
+
+    def self.generated_background?(value)
+      GENERATED_BACKGROUND.match?(value.to_s)
+    end
+
+    @warned_paths = []
+    class << self
+      attr_reader :warned_paths
+    end
+
     def load(path)
       return nil unless File.exist?(path) # we are okay with no config at all
       UI.verbose("Parsing config file '#{path}'")
       @path = path
       self.parse(File.read(path))
+      # The runner loads the file again for each screenshot
+      warn_about_unknown_keys unless ConfigParser.warned_paths.include?(File.expand_path(path))
+      ConfigParser.warned_paths << File.expand_path(path)
+      self
+    end
+
+    # Unknown keys are ignored, so a misspelled one would silently have no effect
+    def warn_about_unknown_keys
+      return unless @data.kind_of?(Hash)
+      check_keys(@data, :file, nil)
+      check_entry(@data['default'], 'default')
+      Array(@data['data']).each_with_index { |entry, index| check_entry(entry, "data[#{index}]") }
     end
 
     # @param data (String) the JSON data to be parsed
@@ -21,6 +55,27 @@ module Frameit
       end
 
       self
+    end
+
+    def check_entry(entry, location)
+      return unless entry.kind_of?(Hash)
+      check_keys(entry, :entry, location)
+      %w(title keyword).each do |key|
+        next unless entry[key].kind_of?(Hash)
+        check_keys(entry[key], :text, "#{location}.#{key}")
+        Array(entry[key]['fonts']).each_with_index do |font, index|
+          check_keys(font, :font, "#{location}.#{key}.fonts[#{index}]") if font.kind_of?(Hash)
+        end
+      end
+      check_keys(entry['offset'], :offset, "#{location}.offset") if entry['offset'].kind_of?(Hash)
+    end
+
+    def check_keys(hash, kind, location)
+      (hash.keys - KNOWN_KEYS[kind]).each do |key|
+        suggestion = DidYouMean::SpellChecker.new(dictionary: KNOWN_KEYS[kind]).correct(key).first
+        hint = suggestion ? " Did you mean '#{suggestion}'?" : ""
+        UI.important("frameit ignores the unknown key '#{key}' in #{[location, @path].compact.join(' of ')}.#{hint}")
+      end
     end
 
     # Fetches the finished configuration for a given path. This will try to look for a specific value
@@ -51,12 +106,12 @@ module Frameit
             change_paths_to_absolutes!(current) if current.kind_of?(Hash) # recursive call
           end
         else
-          if ['font', 'background'].include?(key)
+          if ['font', 'background'].include?(key) && !ConfigParser.generated_background?(value)
             # Change the paths to relative ones
             # `replace`: to change the content of the string, so it's actually stored
             if @path # where is the config file. We don't have a config file in tests
               containing_folder = File.expand_path('..', @path)
-              value.replace(File.join(containing_folder, value))
+              value.replace(File.expand_path(value, containing_folder))
             end
           end
         end
@@ -81,7 +136,7 @@ module Frameit
       when 'fonts'
         check_fonts(value)
       when 'background'
-        UI.user_error!("Could not find background image at path '#{File.expand_path(value)}'") unless File.exist?(value)
+        UI.user_error!("Could not find background image at path '#{File.expand_path(value)}'") unless File.exist?(value) || ConfigParser.generated_background?(value)
       when 'color'
         UI.user_error!("Invalid color '#{value}'. Must be valid Hex #123123") unless value.include?("#")
       when 'padding'
@@ -90,7 +145,7 @@ module Frameit
         end
       when 'title_min_height'
         unless integer_or_percentage(value)
-          UI.user_error!("padding must be an integer, or a percentage of screen size")
+          UI.user_error!("title_min_height must be an integer, or a percentage of screen size")
         end
       when 'show_complete_frame', 'title_below_image'
         UI.user_error!("'#{key}' must be a Boolean") unless [true, false].include?(value)

@@ -1,3 +1,4 @@
+require 'open3'
 require 'plist'
 require 'time'
 
@@ -82,7 +83,7 @@ module Snapshot
       unless launcher_config.headless
         simulator_path = File.join(Helper.xcode_path, 'Applications', 'Simulator.app')
         device_udid = TestCommandGenerator.device_udid(device_types.first)
-        command = "open -a #{simulator_path} -g"
+        command = "open -a #{simulator_path.shellescape} -g"
         command += " --args -CurrentDeviceUDID #{device_udid}" if device_udid
         Helper.backticks(command, print: FastlaneCore::Globals.verbose?)
       end
@@ -97,11 +98,11 @@ module Snapshot
         device_udid = TestCommandGenerator.device_udid(device_type)
 
         UI.message("Launch Simulator #{device_type}")
-        if FastlaneCore::Helper.xcode_at_least?("13")
-          Helper.backticks("open -a Simulator.app --args -CurrentDeviceUDID #{device_udid}", print: FastlaneCore::Globals.verbose?)
-        else
-          Helper.backticks("xcrun instruments -w #{device_udid}", print: FastlaneCore::Globals.verbose?)
-        end
+        Helper.backticks("open -a Simulator.app --args -CurrentDeviceUDID #{device_udid}", print: FastlaneCore::Globals.verbose?)
+
+        # addmedia adds nothing to a simulator that is still booting
+        output, status = Open3.capture2e("xcrun", "simctl", "bootstatus", device_udid, "-b")
+        UI.important("Unable to boot #{device_type}: #{output.strip}") unless status.success?
 
         paths.each do |path|
           UI.message("Adding '#{path}'")

@@ -24,6 +24,8 @@ module Match
 
     attr_accessor :storage
 
+    attr_accessor :encryption
+
     attr_accessor :cache
 
     # rubocop:disable Metrics/PerceivedComplexity
@@ -38,29 +40,6 @@ module Match
 
       update_optional_values_depending_on_storage_type(params)
 
-      # Choose the right storage and encryption implementations
-      storage_params = params
-      storage_params[:username] = params[:readonly] ? nil : params[:username] # only pass username if not readonly
-      self.storage = Storage.from_params(storage_params)
-      storage.download
-
-      # Init the encryption only after the `storage.download` was called to have the right working directory
-      encryption = Encryption.for_storage_mode(params[:storage_mode], {
-        git_url: params[:git_url],
-        s3_bucket: params[:s3_bucket],
-        s3_skip_encryption: params[:s3_skip_encryption],
-        working_directory: storage.working_directory,
-        force_legacy_encryption: params[:force_legacy_encryption]
-      })
-      encryption.decrypt_files if encryption
-
-      unless params[:readonly]
-        self.spaceship = SpaceshipEnsure.new(params[:username], params[:team_id], params[:team_name], api_token(params))
-        if params[:type] == "enterprise" && !Spaceship::ConnectAPI.client.in_house?
-          UI.user_error!("You defined the profile type 'enterprise', but your Apple account doesn't support In-House profiles")
-        end
-      end
-
       if params[:app_identifier].kind_of?(Array)
         app_identifiers = params[:app_identifier]
       else
@@ -71,6 +50,35 @@ module Match
       # then in the future address the root cause of https://github.com/fastlane/fastlane/issues/11324
       app_identifiers = app_identifiers.flatten.uniq
 
+      # For the 'pass_type_id' type, `app_identifier` holds the Pass Type ID identifier (e.g. 'pass.com.example.mypass')
+      is_pass_type = params[:type] == "pass_type_id"
+      if is_pass_type
+        UI.user_error!("You need to provide the Pass Type ID identifier (e.g. 'pass.com.example.mypass') via the `app_identifier` option when using the 'pass_type_id' type") if app_identifiers.empty?
+      end
+
+      # Choose the right storage and encryption implementations
+      storage_params = params
+      storage_params[:username] = params[:readonly] ? nil : params[:username] # only pass username if not readonly
+      self.storage = Storage.from_params(storage_params)
+      storage.download
+
+      # Init the encryption only after the `storage.download` was called to have the right working directory
+      self.encryption = Encryption.for_storage_mode(params[:storage_mode], {
+        git_url: params[:git_url],
+        s3_bucket: params[:s3_bucket],
+        s3_skip_encryption: params[:s3_skip_encryption],
+        working_directory: storage.working_directory,
+        force_legacy_encryption: params[:force_legacy_encryption]
+      })
+      self.encryption.decrypt_files if self.encryption
+
+      unless params[:readonly]
+        self.spaceship = SpaceshipEnsure.new(params[:username], params[:team_id], params[:team_name], api_token(params))
+        if params[:type] == "enterprise" && !Spaceship::ConnectAPI.client.in_house?
+          UI.user_error!("You defined the profile type 'enterprise', but your Apple account doesn't support In-House profiles")
+        end
+      end
+
       if spaceship
         # Cache bundle ids, certificates, profiles, and devices.
         self.cache = Portal::Cache.build(
@@ -78,14 +86,21 @@ module Match
           bundle_id_identifiers: app_identifiers
         )
 
-        # Verify the App ID (as we don't want 'match' to fail at a later point)
+        # Verify the App ID or Pass Type ID (as we don't want 'match' to fail at a later point)
         app_identifiers.each do |app_identifier|
-          spaceship.bundle_identifier_exists(username: params[:username], app_identifier: app_identifier, cached_bundle_ids: self.cache.bundle_ids)
+          if is_pass_type
+            spaceship.pass_type_id_exists(username: params[:username], pass_type_identifier: app_identifier)
+          else
+            spaceship.bundle_identifier_exists(username: params[:username], app_identifier: app_identifier, cached_bundle_ids: self.cache.bundle_ids)
+          end
         end
       end
 
-      # Certificate
-      cert_id = fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs])
+      # Certificate, one for each Pass Type ID with the 'pass_type_id' type
+      main_cert_ids = (is_pass_type ? app_identifiers : [nil]).map do |pass_type_identifier|
+        fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], pass_type_identifier: pass_type_identifier)
+      end
+      cert_id = main_cert_ids.first
 
       # Mac Installer Distribution Certificate
       additional_cert_types = params[:additional_cert_types] || []
@@ -93,17 +108,21 @@ module Match
         fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], specific_cert_type: additional_cert_type)
       end
 
-      profile_type = Sigh.profile_type_for_distribution_type(
-        platform: params[:platform],
-        distribution_type: params[:type]
-      )
+      unless is_pass_type
+        profile_type = Sigh.profile_type_for_distribution_type(
+          platform: params[:platform],
+          distribution_type: params[:type]
+        )
+      end
 
-      cert_ids << cert_id
+      cert_ids.concat(main_cert_ids)
       spaceship.certificates_exists(username: params[:username], certificate_ids: cert_ids, platform: params[:platform], profile_type: profile_type, cached_certificates: self.cache.certificates) if spaceship
 
       # Provisioning Profiles
 
-      unless params[:skip_provisioning_profiles]
+      if is_pass_type
+        UI.message("Pass Type ID certificates don't use provisioning profiles, skipping profile syncing")
+      elsif !params[:skip_provisioning_profiles]
         app_identifiers.each do |app_identifier|
           loop do
             break if fetch_provisioning_profile(params: params,
@@ -117,13 +136,16 @@ module Match
 
       has_file_changes = self.files_to_commit.count > 0 || self.files_to_delete.count > 0
       if has_file_changes && !params[:readonly]
-        encryption.encrypt_files if encryption
+        self.encryption.encrypt_files if self.encryption
         storage.save_changes!(files_to_commit: self.files_to_commit, files_to_delete: self.files_to_delete)
       end
 
       # Print a summary table for each app_identifier
-      app_identifiers.each do |app_identifier|
-        TablePrinter.print_summary(app_identifier: app_identifier, type: params[:type], platform: params[:platform])
+      # (for pass_type_id there is no provisioning profile to summarize, the certificate info was already printed)
+      unless is_pass_type
+        app_identifiers.each do |app_identifier|
+          TablePrinter.print_summary(app_identifier: app_identifier, type: params[:type], platform: params[:platform])
+        end
       end
 
       UI.success("All required keys, certificates and provisioning profiles are installed 🙌".green)
@@ -156,14 +178,16 @@ module Match
       end
     end
 
-    RENEWABLE_CERT_TYPES_VIA_API = [:mac_installer_distribution, :development, :distribution, :enterprise]
+    RENEWABLE_CERT_TYPES_VIA_API = [:mac_installer_distribution, :development, :distribution, :enterprise, :pass_type_id]
 
-    def fetch_certificate(params: nil, renew_expired_certs: false, specific_cert_type: nil)
+    def fetch_certificate(params: nil, renew_expired_certs: false, specific_cert_type: nil, pass_type_identifier: nil)
       cert_type = Match.cert_type_sym(specific_cert_type || params[:type])
       certificate_id = specific_cert_type.nil? ? params[:certificate_id] : nil
 
       certs = Dir[File.join(prefixed_working_directory, "certs", cert_type.to_s, "*.cer")]
       keys = Dir[File.join(prefixed_working_directory, "certs", cert_type.to_s, "*.p12")]
+
+      certs, keys = certs_and_keys_for_pass_type_identifier(certs, keys, pass_type_identifier)
 
       storage_has_certs = certs.count != 0 && keys.count != 0
 
@@ -179,8 +203,10 @@ module Match
       if renew_expired_certs && is_cert_renewable && storage_has_certs && !params[:readonly]
         cert_path = select_cert_or_key(paths: certs, certificate_id: certificate_id)
 
-        unless Utils.is_cert_valid?(cert_path)
-          UI.important("Removing invalid certificate '#{File.basename(cert_path)}'")
+        days_before_expiry = params[:renew_certs_days_before_expiry]
+        expires_soon = Utils.cert_expires_within_days?(cert_path, days_before_expiry)
+        if expires_soon || !Utils.is_cert_valid?(cert_path)
+          UI.important(expires_soon ? "Removing certificate '#{File.basename(cert_path)}', which expires within #{days_before_expiry} days" : "Removing invalid certificate '#{File.basename(cert_path)}'")
 
           # Remove expired cert.
           self.files_to_delete << cert_path
@@ -201,13 +227,17 @@ module Match
       end
 
       if !storage_has_certs
-        UI.important("Couldn't find a valid code signing identity for #{cert_type}... creating one for you now")
+        UI.important("Couldn't find a valid code signing identity for #{[cert_type, pass_type_identifier].compact.join(' ')}... creating one for you now")
         UI.crash!("No code signing identity found and cannot create a new one because you enabled `readonly`") if params[:readonly]
-        cert_path = Generator.generate_certificate(params, cert_type, prefixed_working_directory, specific_cert_type: specific_cert_type)
+        cert_path = Generator.generate_certificate(params, cert_type, prefixed_working_directory, specific_cert_type: specific_cert_type, pass_type_identifier: pass_type_identifier)
         private_key_path = cert_path.gsub(".cer", ".p12")
 
         self.files_to_commit << cert_path
         self.files_to_commit << private_key_path
+
+        # We pause to upload certs immediately (or renewals) in case later logic fails, leaving
+        # AppStore with a set of files de-synced from match storage. See fastlane/fastlane#30140
+        save_changes_immediately!(params)
 
         # Reset certificates cache since we have a new cert.
         self.cache.reset_certificates
@@ -228,15 +258,15 @@ module Match
           # Doing this for backwards compatibility
           keychain_name = params[:keychain_name] == "login.keychain" ? nil : params[:keychain_name]
 
-          if FastlaneCore::CertChecker.installed?(cert_path, in_keychain: keychain_name)
+          if certificate_installed?(cert_type, cert_path, keychain_name)
             UI.verbose("Certificate '#{File.basename(cert_path)}' is already installed on this machine")
           else
-            Utils.import(cert_path, params[:keychain_name], password: params[:keychain_password])
+            Utils.import(cert_path, params[:keychain_name], password: params[:keychain_password], skip_set_partition_list: params[:skip_set_partition_list])
 
             # Import the private key
             # there seems to be no good way to check if it's already installed - so just install it
             # Key will only be added to the partition list if it isn't already installed
-            Utils.import(select_cert_or_key(paths: keys, certificate_id: certificate_id), params[:keychain_name], password: params[:keychain_password])
+            Utils.import(select_cert_or_key(paths: keys, certificate_id: certificate_id), params[:keychain_name], password: params[:keychain_password], skip_set_partition_list: params[:skip_set_partition_list])
           end
         else
           UI.message("Skipping installation of certificate as it would not work on this operating system.")
@@ -244,7 +274,8 @@ module Match
 
         if params[:output_path]
           FileUtils.cp(cert_path, params[:output_path])
-          FileUtils.cp(select_cert_or_key(paths: keys, certificate_id: certificate_id), params[:output_path])
+          key_path = select_cert_or_key(paths: keys, certificate_id: certificate_id)
+          FastlaneCore::Helper.open_owner_only(File.join(params[:output_path], File.basename(key_path)), "wb") { |file| IO.copy_stream(key_path, file) }
         end
 
         # Get and print info of certificate
@@ -253,6 +284,41 @@ module Match
       end
 
       return File.basename(cert_path).gsub(".cer", "") # Certificate ID
+    end
+
+    # Pass type ID certificates share a folder: keep the ones whose subject names this Pass Type ID
+    def certs_and_keys_for_pass_type_identifier(certs, keys, pass_type_identifier)
+      return certs, keys unless pass_type_identifier
+
+      certs = certs.select { |path| Utils.cert_user_id(path) == pass_type_identifier }
+      return certs, keys.select { |path| certs.include?(path.sub(/\.p12\z/, ".cer")) }
+    end
+
+    # Pass type ID certificates are not code signing identities
+    def certificate_installed?(cert_type, cert_path, keychain_name)
+      return FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: keychain_name) if cert_type == :pass_type_id
+      FastlaneCore::CertChecker.installed?(cert_path, in_keychain: keychain_name)
+    end
+
+    # Saves all pending file changes to storage right away, keeping the
+    # working directory around so the current run can continue using it
+    def save_changes_immediately!(params)
+      return if params[:readonly]
+      return if self.files_to_commit.empty? && self.files_to_delete.empty?
+
+      self.encryption.encrypt_files if self.encryption
+      begin
+        self.storage.save_changes!(files_to_commit: self.files_to_commit,
+                                   files_to_delete: self.files_to_delete,
+                                   clear_working_directory: false)
+      ensure
+        # Always hand back a decrypted working directory, 2nd upload will hopefully work.
+        self.encryption.decrypt_files if self.encryption
+      end
+
+      # We may have another upload at end (profiles) so reset our cert file(s).
+      self.files_to_commit = []
+      self.files_to_delete = []
     end
 
     # @return [String] Path to certificate or P12 key
@@ -360,6 +426,8 @@ module Match
 
       if Helper.mac?
         installed_profile = FastlaneCore::ProvisioningProfile.install(stored_profile_path, keychain_path)
+      else
+        UI.message("Skipping installation of provisioning profile as it would not work on this operating system.")
       end
 
       if params[:output_path]

@@ -48,7 +48,8 @@ module Fastlane
           'frame_screenshots(use_platform: "ANDROID")',
           'frame_screenshots(silver: true)',
           'frame_screenshots(path: "/screenshots")',
-          'frame_screenshots(rose_gold: true)'
+          'frame_screenshots(rose_gold: true)',
+          'frame_screenshots(concurrent_workers: Etc.nprocessors) # one worker per CPU'
         ]
       end
 

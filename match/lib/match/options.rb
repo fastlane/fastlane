@@ -8,8 +8,13 @@ module Match
   class Options
     # This is match specific, as users can append storage specific options
     def self.append_option(option)
-      self.available_options # to ensure we created the initial `@available_options` array
-      @available_options << option
+      appended_options << option
+      # Plugins that memoize `available_options` (secrets_manager_storage 1.1.1) keep their list in `@available_options`
+      @available_options << option if @available_options
+    end
+
+    def self.appended_options
+      @appended_options ||= []
     end
 
     def self.default_platform
@@ -55,7 +60,7 @@ module Match
                                      env_name: "MATCH_GENERATE_APPLE_CERTS",
                                      description: "Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)",
                                      type: Boolean,
-                                     default_value: FastlaneCore::Helper.mac? && FastlaneCore::Helper.xcode_at_least?('11'),
+                                     default_value: FastlaneCore::Helper.mac?,
                                      default_value_dynamic: true),
         FastlaneCore::ConfigItem.new(key: :skip_provisioning_profiles,
                                      env_name: "MATCH_SKIP_PROVISIONING_PROFILES",
@@ -160,14 +165,14 @@ module Match
         FastlaneCore::ConfigItem.new(key: :git_basic_authorization,
                                      env_name: "MATCH_GIT_BASIC_AUTHORIZATION",
                                      sensitive: true,
-                                     description: "Use a basic authorization header to access the git repo (e.g.: access via HTTPS, GitHub Actions, etc), usually a string in Base64",
+                                     description: "Use a basic authorization header to access the git repo (e.g.: access via HTTPS, GitHub Actions, etc), usually a string in Base64. Needs git 2.31 or later",
                                      conflicting_options: [:git_bearer_authorization, :git_private_key],
                                      optional: true,
                                      default_value: nil),
         FastlaneCore::ConfigItem.new(key: :git_bearer_authorization,
                                      env_name: "MATCH_GIT_BEARER_AUTHORIZATION",
                                      sensitive: true,
-                                     description: "Use a bearer authorization header to access the git repo (e.g.: access to an Azure DevOps repository), usually a string in Base64",
+                                     description: "Use a bearer authorization header to access the git repo (e.g.: access to an Azure DevOps repository), usually a string in Base64. Needs git 2.31 or later",
                                      conflicting_options: [:git_basic_authorization, :git_private_key],
                                      optional: true,
                                      default_value: nil),
@@ -209,7 +214,8 @@ module Match
         FastlaneCore::ConfigItem.new(key: :s3_access_key,
                                      env_name: "MATCH_S3_ACCESS_KEY",
                                      description: "S3 access key",
-                                     optional: true),
+                                     optional: true,
+                                     sensitive: true),
         FastlaneCore::ConfigItem.new(key: :s3_secret_access_key,
                                      env_name: "MATCH_S3_SECRET_ACCESS_KEY",
                                      description: "S3 secret access key",
@@ -247,11 +253,13 @@ module Match
         FastlaneCore::ConfigItem.new(key: :job_token,
                                       env_name: "CI_JOB_TOKEN",
                                       description: "GitLab CI_JOB_TOKEN",
-                                      optional: true),
+                                      optional: true,
+                                      sensitive: true),
         FastlaneCore::ConfigItem.new(key: :private_token,
                                       env_name: "PRIVATE_TOKEN",
                                       description: "GitLab Access Token",
-                                      optional: true),
+                                      optional: true,
+                                      sensitive: true),
 
         # Keychain
         FastlaneCore::ConfigItem.new(key: :keychain_name,
@@ -305,6 +313,11 @@ module Match
                                                   "Apple Developer Portal — run `fastlane match nuke` if you need to free up certificate slots",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :renew_certs_days_before_expiry,
+                                     env_name: "MATCH_RENEW_CERTS_DAYS_BEFORE_EXPIRY",
+                                     description: "With `renew_expired_certs`, also renew a certificate that expires within this many days",
+                                     type: Integer,
+                                     default_value: 0),
         FastlaneCore::ConfigItem.new(key: :skip_confirmation,
                                      env_name: "MATCH_SKIP_CONFIRMATION",
                                      description: "Disables confirmation prompts during nuke, answering them with yes",
@@ -369,9 +382,29 @@ module Match
                                      description: "Skips setting the partition list (which can sometimes take a long time). Setting the partition list is usually needed to prevent Xcode from prompting to allow a cert to be used for signing",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :import_certificate_file_path,
+                                     env_name: "MATCH_IMPORT_CERTIFICATE_FILE_PATH",
+                                     description: "File path of the certificate (.cer) to be imported. Only works with match import action",
+                                     default_value: nil,
+                                     optional: true),
+        FastlaneCore::ConfigItem.new(key: :import_certificate_private_key_file_path,
+                                     env_name: "MATCH_IMPORT_CERTIFICATE_PRIVATE_KEY_FILE_PATH",
+                                     description: "File path of the certificate's private key (.p12) to be imported. Only works with match import action",
+                                     default_value: nil,
+                                     optional: true),
+        FastlaneCore::ConfigItem.new(key: :import_provisioning_profile_file_path,
+                                     env_name: "MATCH_IMPORT_PROVISIONING_PROFILE_FILE_PATH",
+                                     description: "File path of the provisioning profile (.mobileprovision or .provisionprofile) to be imported. Only works with match import action",
+                                     default_value: nil,
+                                     optional: true),
         FastlaneCore::ConfigItem.new(key: :force_legacy_encryption,
                                      env_name: "MATCH_FORCE_LEGACY_ENCRYPTION",
                                      description: "Force encryption to use legacy cbc algorithm for backwards compatibility with older match versions",
+                                     type: Boolean,
+                                     default_value: false),
+        FastlaneCore::ConfigItem.new(key: :offline_profile,
+                                     env_name: "MATCH_OFFLINE_PROFILE",
+                                     description: "Enable profile with 'Offline Support' (7 day validity). Requires Apple ID login, not supported with App Store Connect API key authentication",
                                      type: Boolean,
                                      default_value: false),
 
@@ -384,7 +417,7 @@ module Match
                                      verify_block: proc do |value|
                                        FastlaneCore::Globals.verbose = true if value
                                      end)
-      ]
+      ] + appended_options
     end
   end
   # rubocop:enable Metrics/ClassLength

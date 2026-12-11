@@ -21,9 +21,13 @@ module Cert
                                      optional: true,
                                      verify_block: proc do |value|
                                        value = value.to_s
-                                       types = %w(mac_installer_distribution developer_id_installer developer_id_application developer_id_kext)
+                                       types = %w(mac_installer_distribution developer_id_installer developer_id_application developer_id_kext pass_type_id apple_pay)
                                        UI.user_error!("Unsupported types, must be: #{types}") unless types.include?(value)
                                      end),
+        FastlaneCore::ConfigItem.new(key: :identifier,
+                                     env_name: "CERT_IDENTIFIER",
+                                     description: "The pass type ID (e.g. 'pass.com.example.mypass') for type 'pass_type_id', or the merchant ID (e.g. 'merchant.com.example') for type 'apple_pay'. Register it on the Developer Portal first",
+                                     optional: true),
         FastlaneCore::ConfigItem.new(key: :force,
                                      env_name: "CERT_FORCE",
                                      description: "Create a certificate even if an existing certificate exists",
@@ -33,7 +37,7 @@ module Cert
                                      env_name: "CERT_GENERATE_APPLE_CERTS",
                                      description: "Create a certificate type for Xcode 11 and later (Apple Development or Apple Distribution)",
                                      type: Boolean,
-                                     default_value: FastlaneCore::Helper.mac? && FastlaneCore::Helper.xcode_at_least?('11'),
+                                     default_value: FastlaneCore::Helper.mac?,
                                      default_value_dynamic: true),
 
         # App Store Connect API

@@ -130,6 +130,18 @@ module Trainer
         testsuite
       end
 
+      # This suite with every test case under it and no sub-suites, for JUnit consumers that do not accept
+      # a <testsuite> inside another. The nesting stays in each test case's classname, which is the path of
+      # Swift type names (e.g. "UserTests.RegistrationTests.EmailTests"), as `swift test --xunit-output` writes it.
+      def flattened
+        # A new suite rather than a dup: duration and test_cases_count memoize totals that include sub-suites
+        TestSuite.new(name: @name, identifier: @identifier, type: @type, result: @result, tags: @tags, test_cases: all_test_cases)
+      end
+
+      def all_test_cases
+        @test_cases + @sub_suites.flat_map(&:all_test_cases)
+      end
+
       def process_children(children)
         children.each do |child|
           case child['nodeType']

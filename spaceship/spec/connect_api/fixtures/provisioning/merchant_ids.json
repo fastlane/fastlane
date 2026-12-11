@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "type": "merchantIds",
+      "id": "7D99M656CD",
+      "attributes": {
+        "identifier": "merchant.com.example.test",
+        "name": "Example Test"
+      },
+      "links": {
+        "self": "https://developer.apple.com:443/services-account/v1/merchantIds/7D99M656CD"
+      }
+    },
+    {
+      "type": "merchantIds",
+      "id": "6C88L545BC",
+      "attributes": {
+        "identifier": "merchant.com.example",
+        "name": "Example"
+      },
+      "links": {
+        "self": "https://developer.apple.com:443/services-account/v1/merchantIds/6C88L545BC"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://developer.apple.com:443/services-account/v1/merchantIds"
+  },
+  "meta": {
+    "paging": {
+      "total": 2,
+      "limit": 200
+    }
+  }
+}

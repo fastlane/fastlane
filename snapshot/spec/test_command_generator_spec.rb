@@ -2,6 +2,10 @@ require 'tmpdir'
 
 describe Snapshot do
   describe Snapshot::TestCommandGenerator do
+    before do
+      fake_out_build_settings(SNAPSHOT_BUILD_SETTINGS)
+    end
+
     let(:os_version) { "9.3" }
     let(:iphone6_9_3) { FastlaneCore::DeviceManager::Device.new(name: "iPhone 6", os_version: os_version, udid: "11111", state: "Don't Care", is_simulator: true) }
     let(:iphone6_9_3_2) { FastlaneCore::DeviceManager::Device.new(name: "iPhone 6s", os_version: os_version, udid: "22222", state: "Don't Care", is_simulator: true) }
@@ -161,11 +165,11 @@ describe Snapshot do
 
           expect(FastlaneCore::CommandExecutor).
             to receive(:execute).
-            with(command: %r{xcrun simctl spawn 33333 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/de-DE/system_logs-cfcd208495d565ef66e7dff9f98764da.logarchive 2>/dev/null}, print_all: false, print_command: true)
+            with(command: %r{xcrun simctl spawn 33333 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/de-DE/system_logs-cfcd208495d565ef66e7dff9f98764da.logarchive}, print_all: false, print_command: true, suppress_error_output: true, error: kind_of(Proc))
 
           expect(FastlaneCore::CommandExecutor).
             to receive(:execute).
-            with(command: %r{xcrun simctl spawn 98765 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/en-US/system_logs-cfcd208495d565ef66e7dff9f98764da.logarchive 2>/dev/null}, print_all: false, print_command: true)
+            with(command: %r{xcrun simctl spawn 98765 log collect --start '\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d' --output /tmp/scan_results/en-US/system_logs-cfcd208495d565ef66e7dff9f98764da.logarchive}, print_all: false, print_command: true, suppress_error_output: true, error: kind_of(Proc))
 
           Snapshot::SimulatorLauncher.new(launcher_configuration: launcher_config).copy_simulator_logs(["iPhone 6 (10.1)"], "de-DE", nil, 0)
           Snapshot::SimulatorLauncher.new(launcher_configuration: launcher_config).copy_simulator_logs(["iPhone 6s (10.1)"], "en-US", nil, 0)
@@ -352,12 +356,70 @@ describe Snapshot do
           end
         end
 
+        context "result_bundle" do
+          def result_bundle_path_from(command)
+            command.each do |part|
+              match = part.to_s.match(/\A-resultBundlePath '([^']+)'\z/)
+              return match[1] if match
+            end
+            nil
+          end
+
+          it "uses distinct paths for two batches of one language and keeps the first batch's bundle" do
+            Dir.mktmpdir do |output_directory|
+              configure(options.merge(output_directory: output_directory, result_bundle: true))
+
+              first_command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil, batch_index: 0)
+              first_path = result_bundle_path_from(first_command)
+              FileUtils.mkdir_p(first_path)
+
+              second_command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 6"], language: "en", locale: nil, batch_index: 1)
+              second_path = result_bundle_path_from(second_command)
+
+              expect(first_path).to eq(File.join(output_directory, "test_output", "en", "ExampleUITests.xcresult"))
+              expect(second_path).to eq(File.join(output_directory, "test_output", "en", "ExampleUITests-batch-2.xcresult"))
+              expect(File.directory?(first_path)).to eq(true)
+            end
+          end
+
+          it "removes stale numbered bundles before the first batch for a language" do
+            Dir.mktmpdir do |output_directory|
+              configure(options.merge(output_directory: output_directory, result_bundle: true))
+              language_directory = File.join(output_directory, "test_output", "en")
+              stale_batch_2 = File.join(language_directory, "ExampleUITests-batch-2.xcresult")
+              stale_batch_3 = File.join(language_directory, "ExampleUITests-batch-3.xcresult")
+              FileUtils.mkdir_p(stale_batch_2)
+              FileUtils.mkdir_p(stale_batch_3)
+
+              Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil, batch_index: 0)
+
+              expect(File.exist?(stale_batch_2)).to eq(false)
+              expect(File.exist?(stale_batch_3)).to eq(false)
+            end
+          end
+
+          it "keeps numbered bundles produced earlier in the current run" do
+            Dir.mktmpdir do |output_directory|
+              configure(options.merge(output_directory: output_directory, result_bundle: true))
+
+              Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil, batch_index: 0)
+              second_command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 6"], language: "en", locale: nil, batch_index: 1)
+              current_batch_2 = result_bundle_path_from(second_command)
+              FileUtils.mkdir_p(current_batch_2)
+
+              Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil, batch_index: 2)
+
+              expect(File.directory?(current_batch_2)).to eq(true)
+            end
+          end
+        end
+
         context 'test-plan' do
           it 'adds the testplan to the xcodebuild command', requires_xcode: true do
             configure(options.merge(testplan: 'simple'))
 
             command = Snapshot::TestCommandGenerator.generate(devices: ["iPhone 8"], language: "en", locale: nil)
-            expect(command.join('')).to include("-testPlan 'simple'") if FastlaneCore::Helper.xcode_at_least?(11)
+            expect(command.join('')).to include("-testPlan 'simple'")
           end
         end
 
@@ -458,6 +520,7 @@ describe Snapshot do
               "-scheme ExampleMacOS",
               "-project ./snapshot/example/Example.xcodeproj",
               "-derivedDataPath /tmp/path/to/snapshot_derived",
+              "-resultBundlePath '#{Snapshot.config[:output_directory]}/test_output/en/ExampleMacOS.xcresult'",
               "-destination 'platform=macOS'",
               "FASTLANE_SNAPSHOT=YES",
               "FASTLANE_LANGUAGE=en",

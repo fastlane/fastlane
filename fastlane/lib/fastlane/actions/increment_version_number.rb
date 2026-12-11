@@ -75,15 +75,18 @@ module Fastlane
           end
         end
 
+        # agvtool exits 0 after emptying project.pbxproj on '/' and corrupting Info.plist on '&' or '\'.
+        UI.user_error!("The version number (#{next_version_number}) cannot contain '/', '&' or '\\': agvtool would corrupt the project") if next_version_number.to_s =~ %r{[/&\\]}
+
         command = [
           command_prefix,
-          "agvtool new-marketing-version #{next_version_number.to_s.strip}"
+          "agvtool new-marketing-version #{next_version_number.to_s.strip.shellescape}"
         ].join(' ')
 
         if Helper.test?
           Actions.lane_context[SharedValues::VERSION_NUMBER] = command
         else
-          Actions.sh(command)
+          Fastlane::Helper::AgvtoolHelper.run(command, folder: folder)
           version_number_build_setting ||= "MARKETING_VERSION"
           update_project_version_build_setting(
             params[:xcodeproj],
@@ -95,7 +98,7 @@ module Fastlane
 
         return Actions.lane_context[SharedValues::VERSION_NUMBER]
       rescue => ex
-        UI.error('Before being able to increment and read the version number from your Xcode project, you first need to setup your project properly. Please follow the guide at https://developer.apple.com/library/content/qa/qa1827/_index.html')
+        UI.error('Before being able to increment and read the version number from your Xcode project, you first need to setup your project properly. Please follow the guide at https://developer.apple.com/library/content/qa/qa1827/_index.html') unless ex.kind_of?(Fastlane::Helper::AgvtoolHelper::DamagedProjectError)
         raise ex
       end
 
@@ -136,7 +139,7 @@ module Fastlane
       def self.details
         [
           "This action will increment the version number.",
-          "You first have to set up your Xcode project, if you haven't done it already: [https://developer.apple.com/library/ios/qa/qa1827/_index.html](https://developer.apple.com/library/ios/qa/qa1827/_index.html)."
+          "Set up your Xcode project first, if you haven't already, following Apple's [QA1827](https://developer.apple.com/library/archive/qa/qa1827/_index.html). That guide is archived and shows older versions of Xcode. Run `man agvtool` for details on the tool this action uses."
         ].join("\n")
       end
 

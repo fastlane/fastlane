@@ -1,7 +1,10 @@
 require 'mini_magick'
+require_relative 'convert'
 
 require_relative 'template_finder'
 require_relative 'trim_box'
+require_relative 'canvas'
+require_relative 'image'
 require_relative 'module'
 require_relative 'offsets'
 require_relative 'config_parser'
@@ -18,6 +21,22 @@ module Frameit
     attr_accessor :image # the current image used for editing
     attr_accessor :space_to_device
 
+    @reusable_images = {}
+    @reusable_images_mutex = Mutex.new
+
+    # Images that are the same for every screenshot of a size, such as the resized background, are made once per run.
+    # The workers framing screenshots in parallel share them.
+    def self.reusable_image(key)
+      @reusable_images_mutex.synchronize do
+        @reusable_images[key] ||= yield
+      end
+    end
+
+    # Lets the images, and their temporary files, go once a run is done
+    def self.clear_reusable_images
+      @reusable_images_mutex.synchronize { @reusable_images.clear }
+    end
+
     def initialize(screenshot, config, debug_mode = false)
       @screenshot = screenshot
       @config = config
@@ -29,9 +48,11 @@ module Frameit
 
       @frame_path = load_frame
       if @frame_path # Mac doesn't need a frame
-        self.frame = MiniMagick::Image.open(@frame_path)
-        # Rotate the frame according to the device orientation
-        self.frame.rotate(self.rotation_for_device_orientation)
+        # Read where it is: it's only read by the command that puts the screenshot into it
+        self.frame = Frameit::Image.new(@frame_path)
+        # Rotate the frame according to the device orientation, in the command that puts the screenshot into it
+        rotation = self.rotation_for_device_orientation
+        @frame_operations = rotation.zero? ? [] : [["-rotate", rotation.to_s]]
       elsif self.class == Editor
         # Couldn't find device frame (probably an iPhone 4, for which there are no images available any more)
         # Message is already shown elsewhere
@@ -57,7 +78,7 @@ module Frameit
     end
 
     def prepare_image
-      @image = MiniMagick::Image.open(screenshot.path)
+      @image = Frameit::Image.open(screenshot.path)
     end
 
     def rotation_for_device_orientation
@@ -74,69 +95,93 @@ module Frameit
 
     def store_result
       output_path = screenshot.output_path
-      image.format("png")
+      image.format("png") { |convert| Frameit::Image::PNG_WITHOUT_DATES.each { |arg| convert << arg } } unless @rendered
       image.write(output_path)
       Helper.hide_loading_indicator
       UI.success("Added frame: '#{File.expand_path(output_path)}'")
     end
 
-    # puts the screenshot into the frame
-    def put_into_frame
+    # puts the screenshot into the frame, in one ImageMagick command
+    # shrink_to_width: the width to shrink the framed screenshot to, if it's wider
+    def put_into_frame(shrink_to_width: nil)
       # We have to rotate the screenshot, since the offset information is for portrait
       # only. Instead of doing the calculations ourselves, it's much easier to let
       # imagemagick do the hard lifting for landscape screenshots
       rotation = self.rotation_for_device_orientation
-      frame.rotate(-rotation)
-      @image.rotate(-rotation)
+      portrait_width, portrait_height = rotation.zero? ? [image.width, image.height] : [image.height, image.width]
 
-      # Debug Mode: Add filename to frame
-      if self.debug_mode
-        filename = File.basename(@frame_path, ".*")
-        filename.sub!('Apple', '') # remove 'Apple'
-
-        width = screenshot.size[0]
-        font_size = width / 20 # magic number that works well
-
-        offset_top = offset['offset'].split("+")[2].to_f
-        annotate_offset = "+0+#{offset_top}" # magic number that works semi well
-
-        frame.combine_options do |c|
-          c.gravity('North')
-          c.undercolor('#00000080')
-          c.fill('white')
-          c.pointsize(font_size)
-          c.annotate(annotate_offset.to_s, filename.to_s)
-        end
+      # Optional screen masks preserve asymmetric corners and camera cutouts.
+      # A portrait mask is applied after normalizing the screenshot orientation.
+      if offset['mask']
+        mask_path = File.join(FrameDownloader.templates_path, offset['mask'])
+        UI.user_error!("Could not find screen mask '#{mask_path}'") unless File.file?(mask_path)
       end
 
       # Apply rounded corners for the specifically matched iPhone 14, 16, and 17 device identifiers
-      if ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
+      rounded_corners = ["iphone-14", "iphone14", "iphone-16", "iphone16", "iphone-17", "iphone17"].any? { |id| screenshot.device.id.to_s.include?(id) }
 
-        maskData = MiniMagick::Tool::Convert.new do |img|
-          img.size("#{screenshot.size[0]}x#{screenshot.size[1]}")
-          img.canvas('none')
-          img.draw("roundrectangle 0,0,#{screenshot.size[0]},#{screenshot.size[1]},100,100")
-          img << 'png:-'
-        end
+      # MIFF, as only the next command reads it: ImageMagick writes it ten times faster than a PNG
+      @image = Frameit::Image.create(".miff") do |tempfile|
+        Frameit::Convert.new do |c|
+          c << frame.path
+          @frame_operations.each { |option, value| c << option << value }
+          c.rotate(-rotation) unless rotation.zero?
+          add_debug_label(c) if self.debug_mode
 
-        # Create a mask
-        mask = MiniMagick::Image.read(maskData)
+          c.stack do |screen|
+            screen << image.path
+            screen.rotate(-rotation) unless rotation.zero?
+            if mask_path
+              screen.stack { |mask| mask << mask_path << "-resize" << "#{portrait_width}x#{portrait_height}!" }
+              screen.compose("CopyOpacity").composite
+            end
+            if rounded_corners
+              screen.stack { |mask| mask << rounded_corners_mask(portrait_width, portrait_height).path }
+              screen.alpha("on").channel("A").compose("DstIn").composite
+              screen.channel.+
+            end
+          end
 
-        @image = @image.composite(mask, "png") do |c|
-          c.channel("A")
-          c.compose("DstIn")
-          c.alpha("on")
+          c.compose("DstOver").geometry(offset['offset']).composite
+          # Revert the rotation from above
+          c.rotate(rotation) unless rotation.zero?
+          c.resize("#{shrink_to_width}x>") if shrink_to_width # `>` only shrinks
+          c << tempfile.path
         end
       end
+    end
 
-      @image = frame.composite(image, "png") do |c|
-        c.compose("DstOver")
-        c.geometry(offset['offset'])
+    # The size of the screenshot as turned above: a landscape one is in portrait by now
+    def rounded_corners_mask(width, height)
+      Editor.reusable_image([:rounded_corners_mask, width, height]) do
+        Frameit::Image.create(".miff") do |tempfile|
+          Frameit::Convert.new do |c|
+            c.size("#{width}x#{height}")
+            c.canvas('none')
+            c.draw("roundrectangle 0,0,#{width},#{height},100,100")
+            c << tempfile.path
+          end
+        end
       end
+    end
 
-      # Revert the rotation from above
-      frame.rotate(rotation)
-      @image.rotate(rotation)
+    # Debug Mode: Add filename to frame
+    def add_debug_label(convert)
+      filename = File.basename(@frame_path, ".*")
+      filename.sub!('Apple', '') # remove 'Apple'
+
+      width = screenshot.size[0]
+      font_size = width / 20 # magic number that works well
+
+      offset_top = offset['offset'].split("+")[2].to_f
+      annotate_offset = "+0+#{offset_top}" # magic number that works semi well
+
+      convert.gravity('North')
+      convert.undercolor('#00000080')
+      convert.fill('white')
+      convert.pointsize(font_size)
+      convert.annotate(annotate_offset.to_s, filename.to_s)
+      convert.gravity.+
     end
 
     def offset
@@ -184,7 +229,8 @@ module Frameit
 
       if self.frame # we have no frame on le mac
         resize_frame!
-        put_into_frame
+        shrink_to_width = width_to_shrink_in_frame_command(background)
+        put_into_frame(shrink_to_width: shrink_to_width)
 
         # Decrease the size of the framed screenshot to fit into the defined padding + background
         frame_width = background.width - horizontal_frame_padding * 2
@@ -201,13 +247,23 @@ module Frameit
         else
           # the screenshot size is only limited by width.
           # If higher than the frame, the screenshot is cut off at the bottom
-          @image.resize("#{frame_width}x") if frame_width < @image.width
+          @image.resize("#{frame_width}x") if shrink_to_width.nil? && frame_width < @image.width
         end
       end
 
-      @image = put_device_into_background(background)
+      @image = put_device_into_background(background).render
+      @rendered = true # Canvas#render writes the PNG store_result would
 
       image
+    end
+
+    # The width complex_framing shrinks the framed screenshot to, when the command that frames it can do it:
+    # without show_complete_frame, and with a padding that doesn't depend on the framed screenshot's size
+    def width_to_shrink_in_frame_command(background)
+      return nil if @config['show_complete_frame'] || @config['padding'].to_s.include?('%')
+
+      width = background.width - horizontal_frame_padding * 2
+      width == width.round ? width : nil
     end
 
     # Horizontal adding around the frames
@@ -268,29 +324,85 @@ module Frameit
       @title_below_image ||= @config['title_below_image']
     end
 
-    # Returns a correctly sized background image
+    # Returns a correctly sized background, drawn with the title and device by Canvas#render
     def generate_background
-      background = MiniMagick::Image.open(@config['background'])
+      path = @config['background']
+      width, height = screenshot.size
+      return Canvas.new(Editor.reusable_image([:background, path, width, height]) { draw_background(path, width, height) }) if ConfigParser.generated_background?(path)
 
-      if background.height != screenshot.size[1]
-        background.resize("#{screenshot.size[0]}x#{screenshot.size[1]}^") # `^` says it should fill area
-        background.merge!(["-gravity", "center", "-crop", "#{screenshot.size[0]}x#{screenshot.size[1]}+0+0"]) # crop from center
+      stat = File.exist?(path) && File.stat(path)
+      background = Editor.reusable_image([:background, File.expand_path(path), stat && stat.mtime, stat && stat.size, width, height]) do
+        image = Frameit::Image.open(path)
+        next image if image.height == height
+
+        Frameit::Image.create(".miff") do |tempfile|
+          Frameit::Convert.new do |c|
+            c << image.path
+            c.resize("#{width}x#{height}^") # `^` says it should fill area
+            c.gravity("center").crop("#{width}x#{height}+0+0").gravity.+ # crop from center
+            c << tempfile.path
+          end
+        end
       end
-      background
+      Canvas.new(background)
+    end
+
+    # The color or gradient of `background`, drawn by ImageMagick at the size of the screenshot
+    def draw_background(background, width, height)
+      Frameit::Image.create(".miff") do |tempfile|
+        Frameit::Convert.new do |c|
+          c.size("#{width}x#{height}")
+          c << background
+          c << tempfile.path
+        end
+      end
     end
 
     def put_device_into_background(background)
       left_space = (background.width / 2.0 - image.width / 2.0).round
 
       @image = background.composite(image, "png") do |c|
-        colorspace = image.data["colorspace"]
-        c.colorspace(colorspace) if colorspace
+        # Ask for the colorspace alone: `image.data` makes ImageMagick compute
+        # statistics over every pixel to print them all as JSON
+        colorspace = image["%[colorspace]"]
+        c.colorspace(colorspace) unless colorspace.to_s.empty?
 
         c.compose("Over")
-        c.geometry("+#{left_space}+#{device_top(background)}")
+        c.geometry("+#{left_space}+#{device_top(background) + visible_frame_shift}")
       end
 
       return image
+    end
+
+    # Frame images can have transparent rows above and below the frame. The device is moved by them,
+    # so that the frame people see, not its image, is where the texts are laid out against.
+    def visible_frame_shift
+      top, bottom = frame_margins
+      title_below_image ? bottom : -top
+    end
+
+    # The transparent rows above and below the frame in its image, scaled to the framed screenshot
+    def frame_margins
+      return [0, 0] unless @frame_path
+
+      rotation = rotation_for_device_orientation
+      top, bottom, height = Editor.reusable_image([:frame_margins, @frame_path, rotation]) do
+        output = Frameit::Convert.new do |c|
+          c << @frame_path
+          c.rotate(rotation) unless rotation.zero?
+          c.alpha("extract").threshold(0) # the frame, without its transparent rows
+          c.format("%@ %h")
+          c << "info:-"
+        end
+        # "<width>x<height>+<x>+<y> <image height>"
+        match = output.to_s.strip.match(/\A\d+x(\d+)\+\d+\+(\d+) (\d+)\z/)
+        box_height, box_top, full_height = match.captures.map(&:to_i) if match
+        full_height.to_i > 0 ? [box_top, full_height - box_top - box_height, full_height] : [0, 0, nil]
+      end
+      return [0, 0] unless height
+
+      scale = image.height.to_f / height
+      [(top * scale).round, (bottom * scale).round]
     end
 
     # Resize the frame as it's too low quality by default
@@ -298,8 +410,9 @@ module Frameit
       screenshot_width = self.screenshot.portrait? ? screenshot.size[0] : screenshot.size[1]
 
       multiplicator = (screenshot_width.to_f / offset['width'].to_f) # by how much do we have to change this?
-      new_frame_width = multiplicator * frame.width # the new width for the frame
-      frame.resize("#{new_frame_width.round}x") # resize it to the calculated width
+      frame_width = rotation_for_device_orientation.zero? ? frame.width : frame.height # once rotated to the device orientation
+      new_frame_width = multiplicator * frame_width # the new width for the frame
+      @frame_operations << ["-resize", "#{new_frame_width.round}x"] # resize it to the calculated width
       modify_offset(multiplicator) # modify the offset to properly insert the screenshot into the frame later
     end
 
@@ -349,6 +462,16 @@ module Frameit
 
       keyword = text_images[:keyword]
       title = text_images[:title]
+      # With a blank title, the keyword takes its place
+      if title.nil?
+        title = keyword
+        keyword = nil
+      end
+      if title.nil?
+        # Nothing to draw: keep the space of a title, so the device is where it is on the other screenshots
+        self.space_to_device += actual_font_size('title') + vertical_frame_padding
+        return background
+      end
 
       if stack_title && !keyword.nil? && !title.nil? && keyword.width > 0 && title.width > 0
         background = put_title_into_background_stacked(background, title, keyword)
@@ -422,20 +545,17 @@ module Frameit
     # This will build up to 2 individual images with the title and optional keyword, which will then be added to the real image
     def build_text_images(max_width, max_height)
       words = [:keyword, :title].keep_if { |a| fetch_text(a) } # optional keyword/title
+      words.reject! { |a| fetch_text(a).strip.empty? } # a blank text draws nothing, so it takes no space
       results = {}
       trim_boxes = {}
       top_vertical_trim_offset = Float::INFINITY # Init at a large value, as the code will search for a minimal value.
       bottom_vertical_trim_offset = 0
-      words.each do |key|
-        # Create empty background
-        empty_path = File.join(Frameit::ROOT, "lib/assets/empty.png")
-        text_image = MiniMagick::Image.open(empty_path)
-        image_height = max_height # gets trimmed afterwards anyway, and on the iPad the `y` would get cut
-        text_image.combine_options do |i|
-          # Oversize as the text might be larger than the actual image. We're trimming afterwards anyway
-          i.resize("#{max_width * 5.0}x#{image_height}!") # `!` says it should ignore the ratio
-        end
+      empty_path = File.join(Frameit::ROOT, "lib/assets/empty.png")
+      image_height = max_height # gets trimmed afterwards anyway, and on the iPad the `y` would get cut
+      # Oversize as the text might be larger than the actual image
+      full_canvas = [max_width * 5.0, image_height]
 
+      texts = words.to_h do |key|
         current_font = font(key)
         text = fetch_text(key)
         UI.verbose("Using #{current_font} as font the #{key} of #{screenshot.path}") if current_font
@@ -443,30 +563,36 @@ module Frameit
 
         text.gsub!('\n', "\n")
         text.gsub!(/(?<!\\)(')/) { |s| "\\#{s}" } # escape unescaped apostrophes with a backslash
+        [key, text]
+      end
 
-        interline_spacing = @config['interline_spacing']
+      # Finding the text on the full canvas takes most of the time, so try a canvas just large enough for it first
+      small_canvas = text_canvas_for(texts, full_canvas)
+      drawn = draw_texts(texts, small_canvas, empty_path) if small_canvas
+      if drawn.nil? || drawn.values.any? { |_image, canvas_size, trimmed_size| reaches_canvas_edge?(canvas_size, trimmed_size) }
+        drawn = draw_texts(texts, full_canvas, empty_path)
+      end
 
-        # Add the actual title
-        text_image.combine_options do |i|
-          i.font(current_font) if current_font
-          i.weight(@config[key.to_s]['font_weight']) if @config[key.to_s]['font_weight']
-          i.gravity("Center")
-          i.pointsize(actual_font_size(key))
-          i.draw("text 0,0 '#{text}'")
-          i.interline_spacing(interline_spacing) if interline_spacing
-          i.fill(@config[key.to_s]['color'])
+      words.each do |key|
+        text = texts[key]
+        current_font = font(key)
+        text_image, canvas_size, trimmed_size = drawn[key]
+
+        if trimmed_size.include?("-")
+          # Nothing to trim: keep the whole canvas, with an empty trim box at its far corner
+          text_image = Frameit::Image.create(".png") do |tempfile|
+            Frameit::Convert.new { |c| c << empty_path << "-resize" << "#{full_canvas[0]}x#{full_canvas[1]}!" << tempfile.path }
+          end
+          trimmed_size = "0x0+#{canvas_size.sub('x', '+')}"
         end
 
         results[key] = text_image
 
-        # Natively trimming the image with .trim will result in the loss of the common baseline between the text in all images when side-by-side.
-        # Hence retrieve the calculated trim bounding box without actually trimming:
-        calculated_trim_box = text_image.identify do |b|
-          b.format("%@") # CALCULATED: trim bounding box (without actually trimming), see: http://www.imagemagick.org/script/escape.php
+        # Create a Trimbox object from the string with syntax "<width>x<height>+<offset_x>+<offset_y>":
+        trim_box = Frameit::Trimbox.new(trimmed_size)
+        if trim_box.width == 0 && !text.strip.empty?
+          UI.user_error!("The #{key} '#{text.gsub("\\'", "'")}' came out empty for '#{screenshot.path}': its font, #{current_font || "ImageMagick's default"}, may not have these characters. Set a font that has them, per language with `fonts`")
         end
-
-        # Create a Trimbox object from the MiniMagick .identify string with syntax "<width>x<height>+<offset_x>+<offset_y>":
-        trim_box = Frameit::Trimbox.new(calculated_trim_box)
 
         # Get the minimum top offset of the trim box:
         if trim_box.offset_y < top_vertical_trim_offset
@@ -482,10 +608,14 @@ module Frameit
         trim_boxes[key] = trim_box
       end
 
-      # Crop text images:
+      # Pad the trimmed text images to the common top and bottom:
       words.each do |key|
         # Get matching trim box:
         trim_box = trim_boxes[key]
+        next if trim_box.width == 0 # the whole canvas, as nothing was drawn
+
+        trimmed_top = trim_box.offset_y
+        trimmed_bottom = trim_box.offset_y + trim_box.height
 
         # Adjust the trim box based on top_vertical_trim_offset and bottom_vertical_trim_offset to maintain the text baseline:
         # Determine the trim area by maintaining the same vertical top offset based on the smallest value from all trim boxes (top_vertical_trim_offset).
@@ -507,11 +637,80 @@ module Frameit
           UI.verbose("Trim box for key \"#{key}\" is adjusted to align bottom: #{trim_box.json_string_format}")
         end
 
-        # Crop image with (adjusted) trim box parameters in MiniMagick string format:
-        results[key].crop(trim_box.string_format)
+        # Add the transparent rows between the trimmed text and the adjusted trim box:
+        pad_top = trimmed_top - trim_box.offset_y
+        pad_bottom = (trim_box.offset_y + trim_box.height) - trimmed_bottom
+        next if pad_top == 0 && pad_bottom == 0
+
+        results[key].combine_options do |c|
+          c.background("none")
+          c.gravity("North").splice("0x#{pad_top}") if pad_top > 0
+          c.gravity("South").splice("0x#{pad_bottom}") if pad_bottom > 0
+        end
       end
 
       results
+    rescue MiniMagick::Error => ex
+      raise unless ex.message.include?("unable to read font `'")
+      UI.user_error!("ImageMagick has no default font to draw the text for '#{screenshot.path}'. Set `font` for the title and keyword in Framefile.json")
+    end
+
+    # Draws each text on a canvas of the given size and trims it in one command, so the canvas is never written to disk.
+    # The trimmed image keeps its offset on the canvas, which aligns the texts on a common baseline.
+    # Returns { key => [image, canvas size, trimmed size and offset] }
+    def draw_texts(texts, canvas, empty_path)
+      texts.to_h do |key, text|
+        current_font = font(key)
+        interline_spacing = @config['interline_spacing']
+        output = nil
+        text_image = Frameit::Image.create(".png") do |tempfile|
+          output = Frameit::Convert.new do |c|
+            c << empty_path
+            c.resize("#{canvas[0]}x#{canvas[1]}!") # `!` says it should ignore the ratio
+            c.font(current_font) if current_font
+            c.weight(@config[key.to_s]['font_weight']) if @config[key.to_s]['font_weight']
+            c.gravity("Center")
+            c.pointsize(actual_font_size(key))
+            c.interline_spacing(interline_spacing) if interline_spacing
+            c.fill(@config[key.to_s]['color'])
+            c.draw("text 0,0 '#{text}'")
+            c.format("%wx%h ").write("info:-")
+            c.trim
+            c.format("%wx%h%X%Y").write("info:-")
+            c.repage.+
+            c << tempfile.path
+          end
+        end
+        [key, [text_image, *output.split]]
+      end
+    end
+
+    # A canvas a few lines high and wide for the texts, or nil when it wouldn't be smaller than the full one.
+    # Its sizes differ from the full canvas by even numbers, so the centered text lands on the same pixels.
+    def text_canvas_for(texts, full_canvas)
+      return nil if texts.empty? # both blank: draw_texts has nothing to draw
+      return nil unless full_canvas.all? { |size| size == size.round }
+
+      font_sizes = texts.keys.map { |key| actual_font_size(key) }
+      lines = texts.values.map { |text| text.split("\n") }
+      spacing = [@config['interline_spacing'].to_f, 0].max
+      width = (lines.flatten.map(&:length).max.to_i * font_sizes.max * 1.2).ceil
+      height = (lines.map(&:count).max * (font_sizes.max * 3 + spacing)).ceil
+
+      canvas = [width, height].zip(full_canvas).map do |needed, full|
+        full = full.round
+        needed >= full ? full : needed + ((full - needed) % 2)
+      end
+      canvas == full_canvas.map(&:round) ? nil : canvas
+    end
+
+    # Whether the text may continue past the canvas, or nothing was drawn
+    def reaches_canvas_edge?(canvas_size, trimmed_size)
+      return true if trimmed_size.include?("-")
+
+      canvas_width, canvas_height = canvas_size.split("x").map(&:to_i)
+      width, height, x, y = trimmed_size.split(/[x+]/).map(&:to_i)
+      x <= 0 || y <= 0 || x + width >= canvas_width || y + height >= canvas_height
     end
 
     # Fetches the title + keyword for this particular screenshot

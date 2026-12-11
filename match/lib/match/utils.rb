@@ -4,9 +4,9 @@ require_relative 'module'
 
 module Match
   class Utils
-    def self.import(item_path, keychain, password: nil)
+    def self.import(item_path, keychain, password: nil, skip_set_partition_list: false)
       keychain_path = FastlaneCore::Helper.keychain_path(keychain)
-      FastlaneCore::KeychainImporter.import_file(item_path, keychain_path, keychain_password: password, output: FastlaneCore::Globals.verbose?)
+      FastlaneCore::KeychainImporter.import_file(item_path, keychain_path, keychain_password: password, skip_set_partition_list: skip_set_partition_list, output: FastlaneCore::Globals.verbose?)
     end
 
     # Fill in an environment variable, ready to be used in _xcodebuild_
@@ -33,6 +33,11 @@ module Match
 
     def self.environment_variable_name_certificate_name(app_identifier: nil, type: nil, platform: :ios)
       (base_environment_variable_name(app_identifier: app_identifier, type: type, platform: platform) + ["certificate-name"]).join("_")
+    end
+
+    # The UID in a certificate's subject: for a pass type ID certificate, its Pass Type ID
+    def self.cert_user_id(cert_path)
+      OpenSSL::X509::Certificate.new(File.binread(cert_path)).subject.to_a.find { |key, _value, _type| key == "UID" }&.[](1)
     end
 
     def self.get_cert_info(cer_certificate)
@@ -75,6 +80,12 @@ module Match
       cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
       now = Time.now.utc
       return (now <=> cert.not_after) == -1
+    end
+
+    def self.cert_expires_within_days?(cer_certificate_path, days)
+      return false unless days.to_i > 0
+      cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
+      return cert.not_after - Time.now.utc < days.to_i * 24 * 60 * 60
     end
 
     def self.base_environment_variable_name(app_identifier: nil, type: nil, platform: :ios)

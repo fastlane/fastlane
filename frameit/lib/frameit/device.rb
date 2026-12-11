@@ -1,7 +1,11 @@
 require 'fastimage'
+require 'fastlane_core/ui/errors/fastlane_error'
 require_relative 'module'
 
 module Frameit
+  class UnsupportedScreenSizeError < FastlaneCore::Interface::FastlaneError
+  end
+
   class Device
     REQUIRED_PRIORITY = 999
 
@@ -15,7 +19,7 @@ module Frameit
     attr_reader :priority_config_key
 
     def initialize(id, formatted_name, priority, resolutions, density_ppi, default_color, platform = Platform::IOS, deliver_screen_id = nil, priority_config_key = nil)
-      Raise("Priority mustn't be higher than #{REQUIRED_PRIORITY}") if priority > REQUIRED_PRIORITY
+      raise "Priority mustn't be higher than #{REQUIRED_PRIORITY}" if priority > REQUIRED_PRIORITY
       @id = id
       @deliver_screen_id = deliver_screen_id
       @formatted_name = formatted_name
@@ -67,8 +71,7 @@ module Frameit
       return found_device if found_device
 
       # no device detected - show error and return nil
-      UI.user_error!("Unsupported screen size #{size} for path '#{path}'")
-      return nil
+      raise UnsupportedScreenSizeError.new, "Unsupported screen size #{size} for path '#{path}'"
     end
 
     # Previously ENV[FRAMEIT_FORCE_DEVICE_TYPE] was matched to Deliver::AppScreenshot display type strings.

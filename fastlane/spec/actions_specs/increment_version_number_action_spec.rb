@@ -92,6 +92,21 @@ describe Fastlane do
         end
       end
 
+      ["2.0 (beta)", "1.0$HOME"].each do |version|
+        it "passes the version number #{version} to agvtool as one argument" do
+          Fastlane::FastFile.new.parse("lane :test do
+            increment_version_number(version_number: '#{version}')
+          end").runner.execute(:test)
+
+          command = Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::VERSION_NUMBER]
+          expect(command).to end_with("&& agvtool new-marketing-version #{version.shellescape}")
+          unless FastlaneCore::Helper.windows?
+            argument = command[/agvtool new-marketing-version (.*)\z/, 1]
+            expect(`printf '%s\\n' #{argument}`).to eq("#{version}\n")
+          end
+        end
+      end
+
       it "prefers a custom version number over a boring version bump" do
         Fastlane::FastFile.new.parse("lane :test do
           increment_version_number(version_number: '1.77.3', bump_type: 'major')
@@ -330,6 +345,16 @@ describe Fastlane do
               increment_version_number
             end").runner.execute(:test)
           end.to raise_error("Your current version (#{version}) does not respect the format A or A.B or A.B.C")
+        end
+      end
+
+      ["release/1.2.3", "1.0&x", "1.0\\\\1"].each do |version|
+        it "refuses the version number #{version} before running agvtool" do
+          expect do
+            Fastlane::FastFile.new.parse("lane :test do
+              increment_version_number(version_number: '#{version}')
+            end").runner.execute(:test)
+          end.to raise_error(FastlaneCore::Interface::FastlaneError, /cannot contain/)
         end
       end
     end

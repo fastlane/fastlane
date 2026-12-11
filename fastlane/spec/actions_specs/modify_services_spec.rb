@@ -38,6 +38,11 @@ describe Fastlane do
             })
         end").runner.execute(:test)
       end
+
+      it "doesn't add the service accessors to every object" do
+        Fastlane::Actions::ModifyServicesAction.service_object
+        expect(Object.new).not_to respond_to(:fonts)
+      end
     end
   end
 end

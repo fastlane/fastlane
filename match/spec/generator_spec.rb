@@ -34,7 +34,6 @@ describe Match::Generator do
 
       before do
         allow(FastlaneCore::Helper).to receive(:mac?).and_return(is_mac)
-        allow(FastlaneCore::Helper).to receive(:xcode_at_least?).and_return(false)
         allow(Cert::Runner).to receive(:new).and_return(fake_runner)
         allow(fake_runner).to receive(:launch).and_return("fake_path")
         allow(File).to receive(:exist?).and_call_original
@@ -97,6 +96,14 @@ describe Match::Generator do
             expect(FastlaneCore::Helper).not_to receive(:keychain_path)
             expect(File).not_to receive(:expand_path)
             Match::Generator.generate_certificate(params, 'development', "workspace")
+          end
+
+          it 'passes the pass type ID to cert' do
+            expect(Cert).to receive(:config=) do |cert_config|
+              expect(cert_config[:type]).to eq("pass_type_id")
+              expect(cert_config[:identifier]).to eq("pass.com.example.mypass")
+            end
+            Match::Generator.generate_certificate(params.merge(type: "pass_type_id"), :pass_type_id, "workspace", pass_type_identifier: "pass.com.example.mypass")
           end
         end
       end
