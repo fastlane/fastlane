@@ -18,6 +18,12 @@ describe Gym do
       allow(Gym::Options).to receive(:available_options).and_return(Gym::Options.plain_options)
     end
 
+    it "uses the expanded archive path in the cache and command" do
+      allow(Gym).to receive(:cache).and_return({})
+      allow(Gym).to receive(:config).and_return({ archive_path: "~/My App.xcarchive" })
+      expect(Gym::BuildCommandGenerator.archive_path).to eq(File.join(Dir.home, "My App.xcarchive"))
+    end
+
     it "raises an exception when project path wasn't found" do
       tmp_path = Dir.mktmpdir
       path = "#{tmp_path}/notExistent"
