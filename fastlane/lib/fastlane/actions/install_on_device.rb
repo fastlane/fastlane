@@ -11,7 +11,7 @@ module Fastlane
           "ios-deploy",
           params[:extra],
           "--bundle",
-          params[:ipa].shellescape
+          Helper.shell_path(params[:ipa])
         ]
         taxi_cmd << "--no-wifi" if params[:skip_wifi]
         taxi_cmd << ["--id", params[:device_id]] if params[:device_id]
@@ -56,7 +56,7 @@ module Fastlane
                                        default_value_dynamic: true,
                                        verify_block: proc do |value|
                                          unless Helper.test?
-                                           UI.user_error!("Could not find ipa file at path '#{value}'") unless File.exist?(value)
+                                           UI.user_error!("Could not find ipa file at path '#{value}'") unless File.exist?(Helper.resolve_path(value))
                                            UI.user_error!("'#{value}' doesn't seem to be an ipa file") unless value.end_with?(".ipa")
                                          end
                                        end)
