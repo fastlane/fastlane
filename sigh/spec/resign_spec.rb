@@ -146,4 +146,10 @@ describe Sigh do
       expect(actualresult).to eq(IDENTITY_1_SHA1)
     end
   end
+
+  it "expands the shared entitlements path without treating it as a bundle ID" do
+    options = Sigh::Resign.new.send(:create_entitlements_options, "~/My App.entitlements")
+
+    expect(Shellwords.split(options)).to eq(["-e", File.join(Dir.home, "My App.entitlements")])
+  end
 end
