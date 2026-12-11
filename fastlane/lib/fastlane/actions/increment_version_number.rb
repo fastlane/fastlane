@@ -20,7 +20,7 @@ module Fastlane
 
         command_prefix = [
           'cd',
-          File.expand_path(folder).shellescape,
+          Helper.shell_path(folder, absolute: true),
           '&&'
         ].join(' ')
 
@@ -161,7 +161,7 @@ module Fastlane
                                        description: "optional, you must specify the path to your main Xcode project if it is not in the project root directory",
                                        verify_block: proc do |value|
                                          UI.user_error!("Please pass the path to the project, not the workspace") if value.end_with?(".xcworkspace")
-                                         UI.user_error!("Could not find Xcode project") unless File.exist?(value)
+                                         UI.user_error!("Could not find Xcode project") unless File.exist?(Helper.resolve_path(value, absolute: true))
                                        end,
                                        optional: true)
         ]

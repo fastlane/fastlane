@@ -20,4 +20,9 @@ describe Fastlane do
       end
     end
   end
+
+  it "rejects an empty project path" do
+    option = Fastlane::Actions::GetBuildNumberAction.available_options.find { |item| item.key == :xcodeproj }
+    expect { option.verify!("") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+  end
 end
