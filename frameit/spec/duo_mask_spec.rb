@@ -20,7 +20,7 @@ describe Frameit::Editor do
       allow(Frameit::Offsets).to receive(:image_offset).and_return(offset)
       allow(File).to receive(:file?).and_call_original
       allow(File).to receive(:file?).with(mask_path).and_return(true)
-      allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| commands << tool.args.dup && '' }
+      stub_imagemagick(convert: ->(tool) { commands << tool.args.dup && '' })
       allow_any_instance_of(MiniMagick::Image).to receive(:format)
       allow_any_instance_of(MiniMagick::Image).to receive(:write)
     end

@@ -34,7 +34,7 @@ PATH
       json (< 3.0.0)
       jwt (>= 2.10.3, < 4)
       logger (>= 1.6, < 2.0)
-      mini_magick (>= 4.9.4, < 5.0.0)
+      mini_magick (>= 4.10.0, < 6.0.0)
       multi_json (~> 1.12)
       multipart-post (>= 2.0.0, < 3.0.0)
       mutex_m (~> 0.3)
@@ -202,7 +202,8 @@ GEM
       logger
       mime-types-data (~> 3.2025, >= 3.2025.0507)
     mime-types-data (3.2026.0922)
-    mini_magick (4.12.0)
+    mini_magick (5.4.1)
+      logger
     mini_mime (1.1.5)
     multi_json (1.19.1)
     multipart-post (2.4.1)

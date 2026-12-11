@@ -7,7 +7,7 @@ describe Frameit::Canvas do
   let(:commands) { [] }
 
   before do
-    allow_any_instance_of(MiniMagick::Tool::Convert).to receive(:call) { |tool| commands << tool.args.dup && '' }
+    stub_imagemagick(convert: ->(tool) { commands << tool.args.dup && '' })
   end
 
   it "composites the layers in order onto the background in one command" do

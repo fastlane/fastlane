@@ -82,9 +82,8 @@ IPAD_RENAMING_SCHEME = {
 }
 
 task(:generate_device_frames) do
-  MiniMagick.configure do |config|
-    config.validate_on_create = false
-  end
+  # mini_magick 4 checks each image it opens, mini_magick 5 doesn't have the check
+  MiniMagick.validate_on_create = false if MiniMagick.respond_to?(:validate_on_create=)
 
   puts("Download and extract the latest devices from Facebook")
   puts("")
@@ -220,7 +219,7 @@ def measure_slot(path)
   tmp_output = Time.now.to_i.to_s + ".png"
 
   begin
-    command_output = MiniMagick::Tool::Magick.new do |magick|
+    command_output = MiniMagick::Tool.new("magick") do |magick|
       magick << path
 
       # some devices (e. g. Samsung Galaxy S9) may have shadows inside their screen to show the round edges - we need
