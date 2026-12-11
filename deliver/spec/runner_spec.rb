@@ -120,13 +120,23 @@ describe Deliver::Runner do
       end
 
       it 'keeps discovery opt-in' do
+        expect(Deliver::Loader).not_to receive(:load_creative_assets)
         expect(runner).to receive(:upload_metadata) { expect(runner.options[:creative_assets]).to be_nil }
         run_with_images
       end
 
       it 'uses an explicit empty list to skip all discovered files' do
+        expect(Deliver::Loader).not_to receive(:load_creative_assets)
         expect(runner).to receive(:upload_metadata) { expect(runner.options[:creative_assets]).to eq([]) }
         run_with_images(discover_creative_assets: true, creative_assets: [])
+      end
+
+      it 'skips discovery for custom product pages even when enabled' do
+        expect(Deliver::Loader).not_to receive(:load_creative_assets)
+        expect(runner).to receive(:upload_custom_product_page_screenshots) { expect(runner.options[:creative_assets]).to be_nil }
+        expect(runner).not_to receive(:upload_metadata)
+
+        run_with_images(discover_creative_assets: true, custom_product_page_id: 'cpp-123')
       end
 
       it 'rejects ambiguous filenames before writing' do

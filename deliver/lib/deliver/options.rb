@@ -155,7 +155,7 @@ module Deliver
                                      end),
         FastlaneCore::ConfigItem.new(key: :discover_creative_assets,
                                      env_name: "DELIVER_DISCOVER_CREATIVE_ASSETS",
-                                     description: "Read header and search result images from each metadata locale's creative_assets folder when creative_assets is omitted",
+                                     description: "Read header and search result images from each metadata locale's creative_assets folder when creative_assets is omitted; skipped for Custom Product Pages",
                                      type: Boolean,
                                      default_value: false),
         FastlaneCore::ConfigItem.new(key: :overwrite_creative_assets,

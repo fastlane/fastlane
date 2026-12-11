@@ -948,7 +948,9 @@ metadata/
   ja/creative_assets/header.png
 ```
 
-Each file is optional. For each locale, use a 3840 × 1646 pixel PNG named `header.png` for the product page header. For search results, use one image named `search_results.png`, `search_results.jpg`, or `search_results.jpeg`. Discovered images use the `DEFAULT_PROFILE` placement group and go through the catalog and overwrite checks below. Omitting a file leaves its placement alone. An explicit `creative_assets` array takes precedence over discovery, including an empty array.
+Each file is optional. For each locale, use a 3840 × 1646 pixel PNG named `header.png` for the product page header. For search results, use one image named `search_results.png`, `search_results.jpg`, or `search_results.jpeg`. Discovered images use the `DEFAULT_PROFILE` placement group and go through the catalog and overwrite checks below. Omitting a file leaves its placement alone. An explicit `creative_assets` array takes precedence over discovery, including an empty array. Discovery is skipped when `custom_product_page_id` is set.
+
+Discovery reads the files on every run. By default, a rerun against the same version stops with "Creative asset already placed" if a discovered target is already occupied, even if the file has not changed. For a metadata-only rerun, disable discovery (`discover_creative_assets: false`) and omit any explicit asset list, or pass `creative_assets: []` to override discovery or a configured list. Use `overwrite_creative_assets: true` only when you intend to upload the images again and replace their placements.
 
 Placement groups and image requirements come from Apple's current reference data, not from screenshot display types. Authenticate with an App Store Connect API key, then inspect the catalog:
 
