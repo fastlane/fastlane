@@ -35,7 +35,7 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { xcode: '16.4.0', ruby: '3.3', rubyopt: '', os: 'macos-15' }
+          - { xcode: '16.4.0', ruby: '3.3', rubyopt: '', os: 'macos-15', json: '2' }
           - { xcode: '16.4.0', ruby: '3.4', rubyopt: '', os: 'macos-15' }
           - { xcode: '26.5', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26', imagemagick: true }
@@ -70,6 +70,17 @@ jobs:
       - name: Debug | Ruby version
         shell: bash
         run: ruby -v
+
+      # Gemfile.lock has json 3
+      - name: Install json ${{ matrix.json }}
+        if: matrix.json
+        shell: bash
+        run: |
+          echo 'gem "json", "~> ${{ matrix.json }}.0"' >> Gemfile
+          bundle config set --local deployment false
+          bundle config set --local frozen false
+          bundle install
+          bundle exec ruby -rjson -e 'puts JSON::VERSION; exit JSON::VERSION.start_with?("${{ matrix.json }}.")'
 
       # For frameit's specs that run ImageMagick: 6 from apt, 7 from Homebrew
       - name: Install ImageMagick
