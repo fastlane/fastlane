@@ -54,8 +54,12 @@ module Scan
 
       default_derived_data
 
-      # xcodebuild runs from the package directory, scan reads derived data from the current one
-      Scan.config[:derived_data_path] = Helper.resolve_path(Scan.config[:derived_data_path], absolute: true) if Scan.config[:package_path] && Scan.config[:derived_data_path].to_s != ""
+      # Resolve paths shared with scan before xcodebuild changes to the package directory.
+      if Scan.config[:package_path]
+        [:derived_data_path, :result_bundle_path].each do |key|
+          Scan.config[key] = Helper.resolve_path(Scan.config[key], absolute: true) unless Scan.config[key].nil?
+        end
+      end
 
       coerce_to_array_of_strings(:only_testing)
       coerce_to_array_of_strings(:skip_testing)

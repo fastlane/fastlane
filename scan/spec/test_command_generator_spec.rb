@@ -1062,6 +1062,16 @@ describe Scan do
           expect(argument_after(args, "-skip-test-configuration")).to eq(["Kaldi's Kafe Dark"])
         end
 
+        it "uses the same result bundle for xcodebuild and scan after changing directories", requires_xcodebuild: true do
+          options = { package_path: "./scan/examples/package/", scheme: "package", result_bundle_path: "out/My Tests.xcresult" }
+          Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+          args = Shellwords.split(@test_command_generator.generate.join(" "))
+          expected = File.expand_path("out/My Tests.xcresult")
+
+          expect(argument_after(args, "-resultBundlePath")).to eq([expected])
+          expect(Scan.cache[:result_bundle_path]).to eq(expected)
+        end
+
         it "expands the xctestrun path before escaping it", requires_xcodebuild: true do
           options = { project: "./scan/examples/standard/app.xcodeproj", xctestrun: "~/My Tests.xctestrun" }
           Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
