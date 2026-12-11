@@ -860,4 +860,16 @@ describe FastlaneCore do
       end
     end
   end
+
+  it "passes the project it checked under the home directory to xcodebuild" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        path = File.join(home, "My App.xcodeproj")
+        FileUtils.mkdir(path)
+        project = FastlaneCore::Project.new(project: "~/My App.xcodeproj")
+
+        expect(Shellwords.split(project.xcodebuild_parameters.join(" "))).to include("-project", path)
+      end
+    end
+  end
 end
