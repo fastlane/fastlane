@@ -1,0 +1,20 @@
+{
+  "constraints": {
+    "cccccccc-1111-2222-3333-444444444444": {
+      "presentation": {
+        "label": "PPM.compliance.form.SECURITYASF395E.field.doesyourap2852f.label",
+        "options": [
+          {
+            "valueId": "YES"
+          },
+          {
+            "valueId": "NO"
+          }
+        ]
+      },
+      "validation": {
+        "editable": true
+      }
+    }
+  }
+}
