@@ -376,6 +376,19 @@ describe Scan do
             end
           end
 
+          it "checks link/.. logically like cd when the link points outside the package parent", requires_xcodebuild: true, unless: FastlaneCore::Helper.windows? do
+            Dir.mktmpdir do |dir|
+              FileUtils.mkdir_p(File.join(dir, "storage", "child"))
+              FileUtils.mkdir_p(File.join(dir, "local", "Package"))
+              File.symlink("../storage/child", File.join(dir, "local", "link"))
+              path = File.join(dir, "local", "link", "..", "Package")
+              options = { package_path: path, scheme: "package" }
+              Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+
+              expect(@test_command_generator.prefix).to include("cd #{path.shellescape} &&")
+            end
+          end
+
           it "rejects an empty package path rather than running from the current directory", requires_xcodebuild: true do
             expect do
               FastlaneCore::Configuration.create(Scan::Options.available_options, { package_path: "", scheme: "package" })
