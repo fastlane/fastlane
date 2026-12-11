@@ -302,14 +302,16 @@ describe Match do
       end
 
       it "lists the Developer ID Installer certificates and their files" do
-        installer_cert = double("installer_cert")
+        installer_cert = double("installer_cert", id: "1")
+        installer_g2_cert = double("installer_g2_cert", id: "2")
         allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
         allow(Spaceship::ConnectAPI::Certificate).to receive(:all).with(filter: { certificateType: "DEVELOPER_ID_INSTALLER" }).and_return([installer_cert])
+        allow(Spaceship::ConnectAPI::Certificate).to receive(:all).with(filter: { certificateType: "DEVELOPER_ID_INSTALLER_G2" }).and_return([installer_g2_cert])
         allow(nuke.storage).to receive(:list_files).with(file_name: "developer_id_installer", file_ext: "cer").and_return(["/tmp/certs/developer_id_installer/3333333333.cer"])
 
         nuke.prepare_list
 
-        expect(nuke.certs).to eq([installer_cert])
+        expect(nuke.certs).to eq([installer_cert, installer_g2_cert])
         expect(nuke.files).to eq(["/tmp/certs/developer_id_installer/3333333333.cer"])
       end
 
