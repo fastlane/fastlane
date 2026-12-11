@@ -49,7 +49,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --output \"~/Desktop\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --output #{File.join(Dir.home, 'Desktop').shellescape} --exit-threshold \"2\" input/dir")
       end
 
       it "adds templates param to command" do
@@ -62,7 +62,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --templates \"path/to/templates\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --templates path/to/templates --exit-threshold \"2\" input/dir")
       end
 
       it "adds docset_install_path param to command" do
@@ -75,7 +75,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --docset-install-path \"docs/install/path\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --docset-install-path docs/install/path --exit-threshold \"2\" input/dir")
       end
 
       it "adds include param to command" do
@@ -88,7 +88,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --include \"path/to/include\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --include path/to/include --exit-threshold \"2\" input/dir")
       end
 
       it "adds ignore param to command" do
@@ -101,7 +101,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --ignore \"ignored/path\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --ignore ignored/path --exit-threshold \"2\" input/dir")
       end
 
       it "adds multiple ignore params to command" do
@@ -114,7 +114,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --ignore \"ignored/path\" --ignore \"ignored/path2\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --ignore ignored/path --ignore ignored/path2 --exit-threshold \"2\" input/dir")
       end
 
       it "adds exclude_output param to command" do
@@ -140,7 +140,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --index-desc \"index_desc/path\" --exit-threshold \"2\" input/dir")
+        expect(result).to eq("appledoc --project-name \"Project Name\" --project-company \"Company\" --index-desc index_desc/path --exit-threshold \"2\" input/dir")
       end
 
       it "adds project_version param to command" do
