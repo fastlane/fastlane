@@ -224,6 +224,14 @@ describe Match do
     end
 
     describe "#authentication" do
+      it "clones normally when the private key environment value is empty" do
+        expect_command_execution("git clone #{git_url.shellescape} #{@path.shellescape}")
+        expect_command_execution(branch_checkout_commands(git_branch))
+
+        storage = Match::Storage::GitStorage.new(git_url: git_url, branch: git_branch, git_private_key: "")
+        storage.download
+      end
+
       describe "when using a private key file" do
         it "wraps the git command in ssh-agent shell" do
           expect(File).to receive(:file?).twice.and_return(true)

@@ -70,7 +70,7 @@ module Match
       end
 
       def convert_private_key_path_to_absolute(git_private_key)
-        return if git_private_key.nil?
+        return if git_private_key.to_s.empty?
 
         path = Helper.resolve_path(git_private_key, absolute: true)
         File.file?(path) ? path : git_private_key
