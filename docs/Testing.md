@@ -68,6 +68,10 @@ A spec for a fix has to fail against the code before the fix. Revert the fix, ru
 
 A spec should not depend on the developer's environment. The suite unsets every environment variable an option reads (its `env_name`) before the first example; a spec that needs one sets it with `FastlaneSpec::Env.with_env_values`.
 
+#### Requests to the App Store Connect API
+
+A spec that stubs a request only shows the code sends what the stub expects, not that Apple accepts it. When a change adds or changes a request in _spaceship_'s ConnectAPI, run `bundle exec rake asc_api_check`: it checks every request against Apple's current OpenAPI spec ([internal/asc_api_check](../internal/asc_api_check/README.md)). To see Apple's answer, send the request with your own credentials: `fastlane spaceship api PATCH /v1/... --body @body.json --api_key_path key.json`.
+
 #### Running the suite as several processes
 
 This is what CI runs, so it is the one to run before pushing. The suite is a lot faster split across processes, and a split is also a harsher test than any seed: a worker gets a subset no random order produces, so a spec that depends on another file having run first fails there.
