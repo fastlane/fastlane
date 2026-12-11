@@ -155,4 +155,14 @@ describe Fastlane do
     option = Fastlane::Actions::IncrementBuildNumberAction.available_options.find { |item| item.key == :xcodeproj }
     expect { option.verify!("") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
   end
+
+  it "accepts a project with spaces under the home directory" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        FileUtils.mkdir(File.join(home, "My App.xcodeproj"))
+        option = Fastlane::Actions::IncrementBuildNumberAction.available_options.find { |item| item.key == :xcodeproj }
+        expect { option.verify!("~/My App.xcodeproj") }.not_to raise_error
+      end
+    end
+  end
 end

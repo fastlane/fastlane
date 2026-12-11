@@ -16,7 +16,8 @@ module Fastlane
         # More information about how to set up your project and how it works:
         # https://developer.apple.com/library/ios/qa/qa1827/_index.html
 
-        folder = params[:xcodeproj] ? File.join(params[:xcodeproj], '..') : '.'
+        project_path = Helper.resolve_path(params[:xcodeproj], absolute: true) if params[:xcodeproj]
+        folder = project_path ? File.dirname(project_path) : '.'
 
         command_prefix = [
           'cd',
@@ -36,7 +37,7 @@ module Fastlane
           if current_version =~ /\$\(([\w\-]+)\)/ || current_version =~ /\$\{([\w\-]+)\}/
             version_number_build_setting = $1
             UI.verbose("agvtool returned #{current_version}, resolving it...")
-            current_version = GetVersionNumberAction.run(xcodeproj: params[:xcodeproj])
+            current_version = GetVersionNumberAction.run(xcodeproj: project_path)
           end
         rescue
           current_version = ''
@@ -89,7 +90,7 @@ module Fastlane
           Fastlane::Helper::AgvtoolHelper.run(command, folder: folder)
           version_number_build_setting ||= "MARKETING_VERSION"
           update_project_version_build_setting(
-            params[:xcodeproj],
+            project_path,
             version_number_build_setting,
             next_version_number.to_s.strip
           )
