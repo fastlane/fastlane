@@ -22,7 +22,7 @@ module Fastlane
       def self.verify_codesign(params)
         UI.message("Verifying Xcode was signed by Apple Inc.")
 
-        codesign_output = Actions.sh("codesign --display --verbose=4 #{params[:xcode_path].shellescape}")
+        codesign_output = Actions.sh("codesign --display --verbose=4 #{Helper.shell_path(params[:xcode_path])}")
 
         # If the returned codesign info contains all entries for any one of these sets, we'll consider it valid
         accepted_codesign_detail_sets = [
@@ -72,7 +72,7 @@ module Fastlane
         UI.message("Verifying Xcode using GateKeeper...")
         UI.message("This will take up to a few minutes, now is a great time to go for a coffee ☕...")
 
-        command = "/usr/sbin/spctl --assess --verbose #{params[:xcode_path].shellescape}"
+        command = "/usr/sbin/spctl --assess --verbose #{Helper.shell_path(params[:xcode_path])}"
         must_includes = ['accepted']
 
         output = verify(command: command, must_includes: must_includes, params: params)
@@ -131,7 +131,7 @@ module Fastlane
                                        default_value: File.expand_path('../../', FastlaneCore::Helper.xcode_path),
                                        default_value_dynamic: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find Xcode at path '#{value}'") unless File.exist?(value)
+                                         UI.user_error!("Couldn't find Xcode at path '#{value}'") unless File.exist?(Helper.resolve_path(value))
                                        end)
         ]
       end
