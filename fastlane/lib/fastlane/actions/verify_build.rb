@@ -20,12 +20,13 @@ module Fastlane
       def self.app_path(params, dir)
         build_path = params[:ipa_path] || params[:build_path] || Actions.lane_context[SharedValues::IPA_OUTPUT_PATH]
         UI.user_error!("Pass :ipa_path or :build_path, or run build_app before verify_build") unless build_path
-        UI.user_error!("Unable to find file '#{build_path}'") unless File.exist?(build_path)
-        build_path = File.expand_path(build_path)
+        resolved_path = Helper.resolve_path(build_path, absolute: true)
+        UI.user_error!("Unable to find file '#{build_path}'") unless File.exist?(resolved_path)
+        build_path = resolved_path
 
         case File.extname(build_path)
         when ".ipa", ".zip"
-          `unzip #{build_path.shellescape} -d #{dir.shellescape} -x '__MACOSX/*' '*.DS_Store' 2>&1`
+          `unzip #{Helper.shell_path(build_path)} -d #{dir.shellescape} -x '__MACOSX/*' '*.DS_Store' 2>&1`
           UI.user_error!("Unable to unzip ipa") unless $? == 0
           # Adding extra ** for edge-case ipas where Payload directory is nested.
           app_path = Dir["#{dir}/**/Payload/*.app"].first
