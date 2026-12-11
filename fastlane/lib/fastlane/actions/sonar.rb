@@ -15,7 +15,11 @@ module Fastlane
         sonar_scanner_args << "-Dsonar.projectKey=#{params[:project_key].shellescape}" if params[:project_key]
         sonar_scanner_args << "-Dsonar.projectName=#{params[:project_name].shellescape}" if params[:project_name]
         sonar_scanner_args << "-Dsonar.projectVersion=#{params[:project_version].shellescape}" if params[:project_version]
-        sonar_scanner_args << "-Dsonar.sources=#{Helper.shell_path(params[:sources_path])}" if params[:sources_path]
+        if params[:sources_path]
+          UI.user_error!("sources_path can't be empty") if params[:sources_path].empty?
+          sources = params[:sources_path].split(',', -1).map { |path| Helper.resolve_path(path) }
+          sonar_scanner_args << "-Dsonar.sources=#{sources.join(',').shellescape}"
+        end
         sonar_scanner_args << "-Dsonar.exclusions=#{params[:exclusions].shellescape}" if params[:exclusions]
         sonar_scanner_args << "-Dsonar.language=#{params[:project_language].shellescape}" if params[:project_language]
         sonar_scanner_args << "-Dsonar.sourceEncoding=#{params[:source_encoding].shellescape}" if params[:source_encoding]
