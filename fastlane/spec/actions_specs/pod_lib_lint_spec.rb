@@ -98,7 +98,7 @@ describe Fastlane do
           pod_lib_lint(include_podspecs: '**/*.podspec')
         end").runner.execute(:test)
 
-        expect(result).to eq("bundle exec pod lib lint --include-podspecs=\\*\\*/\\*.podspec")
+        expect(result).to eq("bundle exec pod lib lint --include-podspecs=#{'**/*.podspec'.shellescape}")
       end
 
       it "generates the correct pod lib lint command with external_podspecs parameter" do
@@ -106,7 +106,7 @@ describe Fastlane do
           pod_lib_lint(external_podspecs: '**/*.podspec')
         end").runner.execute(:test)
 
-        expect(result).to eq("bundle exec pod lib lint --external-podspecs=\\*\\*/\\*.podspec")
+        expect(result).to eq("bundle exec pod lib lint --external-podspecs=#{'**/*.podspec'.shellescape}")
       end
 
       it "generates the correct pod lib lint command with no_clean parameter" do
