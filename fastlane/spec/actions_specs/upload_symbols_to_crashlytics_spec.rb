@@ -376,4 +376,16 @@ describe Fastlane do
       end
     end
   end
+
+  it "names the plist option when it is empty" do
+    option = Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options.find { |item| item.key == :gsp_path }
+    expect { option.verify!("") }.to raise_error(FastlaneCore::Interface::FastlaneError, /gsp_path/)
+  end
+
+  [:binary_path, :dsym_path, :dsym_paths].each do |key|
+    it "names #{key} when the path is empty" do
+      option = Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options.find { |item| item.key == key }
+      expect { option.verify!(key == :dsym_paths ? [""] : "") }.to raise_error(FastlaneCore::Interface::FastlaneError, /#{key}/)
+    end
+  end
 end

@@ -172,6 +172,7 @@ module Fastlane
                                        default_value_dynamic: true,
                                        optional: true,
                                        verify_block: proc do |value|
+                                         UI.user_error!("dsym_path can't be empty: pass a path or leave it out") if value.to_s.empty?
                                          path = Helper.resolve_path(value, absolute: true)
                                          UI.user_error!("Couldn't find file at path '#{path}'") unless File.exist?(path)
                                          UI.user_error!("Symbolication file needs to be dSYM or zip") unless value.end_with?(".zip", ".dSYM")
@@ -183,6 +184,7 @@ module Fastlane
                                        type: Array,
                                        verify_block: proc do |values|
                                          values.each do |value|
+                                           UI.user_error!("dsym_paths can't be empty: pass a path or leave it out") if value.to_s.empty?
                                            path = Helper.resolve_path(value, absolute: true)
                                            UI.user_error!("Couldn't find file at path '#{path}'") unless File.exist?(path)
                                            UI.user_error!("Symbolication file needs to be dSYM or zip") unless value.end_with?(".zip", ".dSYM")
@@ -202,9 +204,9 @@ module Fastlane
                                        optional: true,
                                        description: "Path to GoogleService-Info.plist",
                                        verify_block: proc do |value|
+                                         UI.user_error!("No Path to GoogleService-Info.plist for Firebase Crashlytics given, pass using `gsp_path: 'path'`") if value.to_s.empty?
                                          path = Helper.resolve_path(value, absolute: true)
                                          UI.user_error!("Couldn't find file at path '#{path}'") unless File.exist?(path)
-                                         UI.user_error!("No Path to GoogleService-Info.plist for Firebase Crashlytics given, pass using `gsp_path: 'path'`") if value.to_s.length == 0
                                        end),
           FastlaneCore::ConfigItem.new(key: :app_id,
                                        env_name: "CRASHLYTICS_APP_ID",
@@ -219,6 +221,7 @@ module Fastlane
                                        description: "The path to the upload-symbols file of the Fabric app",
                                        optional: true,
                                        verify_block: proc do |value|
+                                         UI.user_error!("binary_path can't be empty: pass a path or leave it out") if value.to_s.empty?
                                          value = Helper.resolve_path(value, absolute: true)
                                          UI.user_error!("Couldn't find file at path '#{value}'") unless File.exist?(value)
                                        end),
