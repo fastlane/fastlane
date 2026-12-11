@@ -159,11 +159,10 @@ module Sigh
       #   ]
       provisioning_profiles.map do |app_id, app_id_prov|
         if app_id_prov
-          app_id_prov = File.expand_path(app_id_prov)
+          "-p #{app_id.shellescape}=#{Helper.shell_path(app_id_prov, absolute: true)}"
         else
-          app_id = File.expand_path(app_id)
+          "-p #{Helper.shell_path(app_id, absolute: true)}"
         end
-        "-p #{[app_id, app_id_prov].compact.map(&:shellescape).join('=')}"
       end.join(' ')
     end
 

@@ -152,4 +152,14 @@ describe Sigh do
 
     expect(Shellwords.split(options)).to eq(["-e", File.join(Dir.home, "My App.entitlements")])
   end
+
+  it "leaves an unknown user in profile paths for both input forms" do
+    path = "~no-such-fastlane-user/My Profile.mobileprovision"
+    resign = Sigh::Resign.new
+    single = resign.send(:create_provisioning_options, [path])
+    mapped = resign.send(:create_provisioning_options, { "com.example" => path })
+
+    expect(Shellwords.split(single)).to eq(["-p", path])
+    expect(Shellwords.split(mapped)).to eq(["-p", "com.example=#{path}"])
+  end
 end

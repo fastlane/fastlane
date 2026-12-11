@@ -88,7 +88,7 @@ module Fastlane
                                                  else [value]
                                                  end
                                          files.each do |file|
-                                           UI.user_error!("Couldn't find provisioning profile at path '#{file}'") unless File.exist?(file)
+                                           UI.user_error!("Couldn't find provisioning profile at path '#{file}'") unless File.exist?(Helper.resolve_path(file, absolute: true))
                                          end
                                        end),
           FastlaneCore::ConfigItem.new(key: :version,
