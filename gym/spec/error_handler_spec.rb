@@ -121,12 +121,39 @@ Code signing is required for product type 'Application' in SDK 'iOS 11.0'
       mock_gym_path(@output)
       expect(UI).to receive(:build_failure!).with("Error building the application - see the log above", error_info: @output)
 
-      Gym.config[:export_method] = 'app-store'
+      Gym.config[:export_method] = 'app-store-connect'
       Gym.config[:export_options][:provisioningProfiles] = {
         'com.sample.app' => 'In House Ad Hoc'
       }
 
       expect(UI).to receive(:error).with(/There seems to be a mismatch between/).once
+      allow(UI).to receive(:error)
+
+      Gym::ErrorHandler.handle_build_error(@output)
+    end
+
+    it "does not print mismatch for an Xcode 16 export method and a profile named after its old name" do
+      mock_gym_path(@output)
+      expect(UI).to receive(:build_failure!).with("Error building the application - see the log above", error_info: @output)
+
+      Gym.config[:export_method] = 'release-testing'
+      Gym.config[:export_options][:provisioningProfiles] = {
+        'com.sample.app' => 'match AdHoc com.sample.app'
+      }
+
+      expect(UI).to receive(:error).with(/There seems to be a mismatch between/).never
+      allow(UI).to receive(:error)
+
+      Gym::ErrorHandler.handle_build_error(@output)
+    end
+
+    it "warns about the Xcode 16 export method debugging as about development" do
+      mock_gym_path(@output)
+      expect(UI).to receive(:build_failure!).with("Error building the application - see the log above", error_info: @output)
+
+      Gym.config[:export_method] = 'debugging'
+
+      expect(UI).to receive(:error).with("Your `export_method` in gym is defined as `debugging`")
       allow(UI).to receive(:error)
 
       Gym::ErrorHandler.handle_build_error(@output)

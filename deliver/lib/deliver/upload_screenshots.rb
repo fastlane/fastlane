@@ -66,14 +66,14 @@ module Deliver
       tries -= 1
 
       worker = FastlaneCore::QueueWorker.new do |job|
-        start_time = Time.now
+        start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         target = "#{job.localization.locale} #{job.app_screenshot_set.screenshot_display_type}"
         begin
           UI.verbose("Deleting '#{target}'")
           job.app_screenshot_set.delete!
-          UI.message("Deleted '#{target}' -  (#{Time.now - start_time} secs)")
+          UI.message("Deleted '#{target}' -  (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
         rescue => error
-          UI.error("Failed to delete screenshot #{target} - (#{Time.now - start_time} secs)")
+          UI.error("Failed to delete screenshot #{target} - (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
           UI.error(error.message)
         end
       end
@@ -116,9 +116,9 @@ module Deliver
       worker = FastlaneCore::QueueWorker.new do |job|
         begin
           UI.verbose("Uploading '#{job.path}'...")
-          start_time = Time.now
+          start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           job.app_screenshot_set.upload_screenshot(path: job.path, wait_for_processing: false)
-          UI.message("Uploaded '#{job.path}'... (#{Time.now - start_time} secs)")
+          UI.message("Uploaded '#{job.path}'... (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
         rescue => error
           UI.error(error)
         end
@@ -167,7 +167,7 @@ module Deliver
 
     # Verify all screenshots have been processed
     def wait_for_complete(iterator, timeout_seconds)
-      start_time = Time.now
+      start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       loop do
         # App Store Connect publishes a screenshot's `sourceFileChecksum` asynchronously,
         # shortly after its state becomes COMPLETE. (#30094)
@@ -182,7 +182,7 @@ module Deliver
         is_processing = states.fetch('UPLOAD_COMPLETE', 0) > 0 || number_of_screenshots_missing_checksum > 0
         return states unless is_processing
 
-        if Time.now - start_time > timeout_seconds
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time > timeout_seconds
           UI.important("Screenshot upload reached the timeout limit of #{timeout_seconds} seconds. We'll now retry uploading the screenshots that couldn't be uploaded in time.")
           return states
         end

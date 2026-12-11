@@ -35,6 +35,9 @@ public protocol SnapshotfileProtocol: AnyObject {
     /// Don't open the HTML summary after running _snapshot_
     var skipOpenSummary: Bool { get }
 
+    /// Only generate the HTML summary from the screenshots in output_directory, without running the UI tests
+    var reportOnly: Bool { get }
+
     /// Do not check for most recent SnapshotHelper code
     var skipHelperVersionCheck: Bool { get }
 
@@ -101,7 +104,7 @@ public protocol SnapshotfileProtocol: AnyObject {
     /// The directory where build products and other derived data will go
     var derivedDataPath: String? { get }
 
-    /// Should an Xcode result bundle be generated in the output directory
+    /// Should an Xcode result bundle be generated in the output directory (always on macOS, where the screenshots come from it)
     var resultBundle: Bool { get }
 
     /// The name of the target you want to test (if you desire to override the Target Application from Xcode)
@@ -110,7 +113,7 @@ public protocol SnapshotfileProtocol: AnyObject {
     /// Separate the log files per device and per language
     var namespaceLogFiles: String? { get }
 
-    /// Take snapshots on multiple simulators concurrently. Note: This option is only applicable when running against Xcode 9
+    /// Take snapshots on multiple simulators concurrently
     var concurrentSimulators: Bool { get }
 
     /// Disable the simulator from showing the 'Slide to type' prompt
@@ -125,7 +128,7 @@ public protocol SnapshotfileProtocol: AnyObject {
     /// Skips resolution of Swift Package Manager dependencies
     var skipPackageDependenciesResolution: Bool { get }
 
-    /// Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error names the required build setting, so the corresponding option can be specified manually
+    /// Raises an error instead of fetching build settings by running `xcodebuild -showBuildSettings`, which can take a long time on large projects. The error says what to set instead
     var disallowXcodebuildSettingsLookup: Bool { get }
 
     /// Prevents packages from automatically being resolved to versions other than those recorded in the `Package.resolved` file. This translates in the option `-disableAutomaticPackageResolution` being passed to xcodebuild
@@ -207,6 +210,10 @@ public extension SnapshotfileProtocol {
     }
 
     var skipOpenSummary: Bool {
+        return false
+    }
+
+    var reportOnly: Bool {
         return false
     }
 
@@ -385,4 +392,4 @@ public extension SnapshotfileProtocol {
 
 // Please don't remove the lines below
 // They are used to detect outdated files
-// FastlaneRunnerAPIVersion [0.9.151]
+// FastlaneRunnerAPIVersion [0.9.152]

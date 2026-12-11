@@ -93,6 +93,11 @@ describe Frameit::Device do
         expect_screen_size_from_file("iPad Pro (10.5-inch)-Portrait{1668x2224}.jpg", Platform::IOS).to eq(Devices::IPAD_PRO_10_5)
       end
 
+      it "should detect iPad Pro 13-inch (M5) in portrait and landscape" do
+        expect_screen_size_from_file("screenshot-Portrait{2064x2752}.jpg", Platform::IOS).to eq(Devices::IPAD_PRO_13_M5)
+        expect_screen_size_from_file("screenshot-Landscape{2752x2064}.jpg", Platform::IOS).to eq(Devices::IPAD_PRO_13_M5)
+      end
+
       it "should detect iPhone X instead of iPhone XS because of CLI parameters or fastfile" do
         allow(Frameit.config).to receive(:[]).with(:use_legacy_iphonex).and_return(true)
         expect_screen_size_from_file("screenshot-Portrait{1125x2436}.jpg", Platform::IOS).to eq(Devices::IPHONE_X)
@@ -179,6 +184,14 @@ describe Frameit::Device do
 
       it "should force iPhone 17 Pro Max via display type string" do
         expect_forced_screen_size("iOS-6.7-in").to eq(Devices::IPHONE_17_PRO_MAX)
+      end
+
+      it "should force iPad Pro 13-inch (M5) via device ID" do
+        expect_forced_screen_size("ipad-pro-13-m5").to eq(Devices::IPAD_PRO_13_M5)
+      end
+
+      it "should keep forcing the 2048x2732 iPad Pro (12.9-inch) via display type string" do
+        expect_forced_screen_size("iOS-iPad-Pro-12.9").to eq(Devices::IPAD_PRO_12_9_4)
       end
     end
 

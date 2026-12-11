@@ -1,3 +1,4 @@
+require 'open3'
 require_relative 'module'
 
 module Frameit
@@ -14,7 +15,7 @@ module Frameit
       if encoding.include?('utf-8') || encoding.include?('us-ascii')
         content = File.read(path)
       else
-        content = `iconv -f UTF-16 -t UTF-8 "#{path}" 2>&1` # note: double quotes around path so command also works on Windows
+        content, = Open3.capture2e('iconv', '-f', 'UTF-16', '-t', 'UTF-8', path)
       end
 
       content.split("\n").each_with_index do |line, index|

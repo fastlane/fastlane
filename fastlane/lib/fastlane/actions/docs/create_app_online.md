@@ -141,6 +141,8 @@ fastlane produce enable_services --help
 --custom-network-protocol             Enable Custom Network Protocol
 --data-protection STRING              Enable Data Protection, suitable values are "complete", "unlessopen" and "untilfirstauth"
 --extended-virtual-address-space      Enable Extended Virtual Address Space
+--increased-memory-limit              Enable Increased Memory Limit
+--increased-memory-limit-debugging    Enable Increased Debugging Memory Limit
 --declared-age-range                  Enable Declared Age Range capability
 --game-center STRING                  Enable Game Center, suitable values are "ios" and "macos
 --health-kit                          Enable Health Kit
@@ -205,6 +207,8 @@ fastlane produce disable_services --help
 --custom-network-protocol             Disable Custom Network Protocol
 --data-protection STRING              Disable Data Protection
 --extended-virtual-address-space      Disable Extended Virtual Address Space
+--increased-memory-limit              Disable Increased Memory Limit
+--increased-memory-limit-debugging    Disable Increased Debugging Memory Limit
 --declared-age-range                  Disable Declared Age Range capability
 --game-center STRING                  Disable Game Center
 --health-kit                          Disable Health Kit
@@ -324,6 +328,8 @@ lane :release do
       custom_network_protocol: "on",            # Valid values: "on", "off"
       data_protection: "complete",              # Valid values: "complete", "unlessopen", "untilfirstauth", "off"
       extended_virtual_address_space: "on",     # Valid values: "on", "off"
+      increased_memory_limit: "on",             # Valid values: "on", "off"
+      increased_memory_limit_debugging: "on",   # Valid values: "on", "off"
       file_provider_testing_mode: "on",         # Valid values: "on", "off"
       fonts: "on",                              # Valid values: "on", "off"
       game_center: "ios",                       # Valid values: "ios", "macos", off"
@@ -373,13 +379,7 @@ lane :release do
 end
 ```
 
-To use the newly generated app in _deliver_, you need to add this line to your `Deliverfile`:
-
-```ruby-skip-tests
-apple_id(ENV['PRODUCE_APPLE_ID'])
-```
-
-This will tell _deliver_, which `App ID` to use, since the app is not yet available in the App Store.
+_deliver_ finds the newly created app by its bundle identifier (`app_identifier`), so no extra configuration is needed, even though the app is not yet available in the App Store.
 
 You'll still have to fill out the remaining information (like screenshots, app description and pricing). You can use [_deliver_](https://docs.fastlane.tools/actions/deliver/) to upload your app metadata using a CLI
 

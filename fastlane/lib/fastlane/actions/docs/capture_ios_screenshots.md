@@ -2,7 +2,7 @@
   <img src="/img/actions/snapshot.png" width="250">
 </p>
 
-###### Automate taking localized screenshots of your iOS, tvOS, and watchOS apps on every device
+###### Automate taking localized screenshots of your iOS, tvOS, watchOS, and macOS apps on every device
 
 <hr />
 <h4 align="center">
@@ -142,6 +142,12 @@ Also by default, _snapshot_ will open the HTML after all is done. This can be sk
 fastlane snapshot --stop_after_first_error --skip_open_summary
 ```
 
+To regenerate the HTML from the screenshots already in `output_directory`, without running the UI tests, use `report_only`, on the command line or in your lane
+
+```no-highlight
+fastlane snapshot --report_only
+```
+
 There are a lot of options available that define how to build your app, for example
 
 ```no-highlight
@@ -247,6 +253,12 @@ fastlane snapshot update
 ```
 
 to update your `SnapshotHelper.swift` files. In case you modified your `SnapshotHelper.swift` and want to manually update the file, check out [SnapshotHelper.swift](https://github.com/fastlane/fastlane/blob/master/snapshot/lib/assets/SnapshotHelper.swift).
+
+## macOS apps
+
+When the scheme builds for macOS and `devices` isn't set, _snapshot_ runs the UI tests on this Mac (`devices(["Mac"])`). If the scheme also builds for iOS, set `devices` to use iOS simulators instead. Add `SnapshotHelper.swift` to the macOS UI test target, as for iOS.
+
+The macOS UI test runner is sandboxed and can't write where _snapshot_ reads the screenshots, so the helper attaches them to the test results, and _snapshot_ exports them from the result bundle it always writes on macOS. Update the helper to version 1.31 or newer (see [Update snapshot helpers](#update-snapshot-helpers)).
 
 ## Launch Arguments
 

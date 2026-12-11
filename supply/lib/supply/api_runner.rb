@@ -7,8 +7,9 @@ module Supply
   # Sends one Google Play Developer API request and returns Google's JSON response.
   class ApiRunner
     METHODS = %w(GET POST PUT PATCH DELETE).freeze
+    EDIT = "{edit}".freeze
 
-    def initialize(method:, path:, body: nil, paginate: false, json_key: nil, json_key_data: nil, yes: false)
+    def initialize(method:, path:, body: nil, paginate: false, json_key: nil, json_key_data: nil, yes: false, edit: false, service: nil)
       @method = method.to_s.upcase
       @path = path.to_s.delete_prefix("/")
       @body = body
@@ -16,6 +17,8 @@ module Supply
       @json_key = json_key || ENV['SUPPLY_JSON_KEY']
       @json_key_data = json_key_data || ENV['SUPPLY_JSON_KEY_DATA']
       @yes = yes
+      @edit = edit
+      @service = service
     end
 
     # The response as JSON text, or nil when Google sends no body.
@@ -35,15 +38,35 @@ module Supply
     def response
       validate!
       body = parse_body
-      pages = [send_request(@path, body)]
-      while @paginate && success?(pages.last) && (next_path = next_page_path(pages.last[:json]))
-        pages << send_request(next_path, nil)
-      end
-      last = pages.last
-      return last unless pages.size > 1 && success?(last)
+      return send_pages(@path, body) unless @edit
+      return in_edit { |id| send_pages(@path.sub(EDIT, id), body) }
+    end
 
-      merged = merge_pages(pages.map { |page| page[:json] })
-      return { status: last[:status], body: merged.to_json, json: merged }
+    # Opens an edit, yields an Edit to send requests in it, and always deletes the edit. Returns the block's value.
+    def with_edit
+      UI.user_error!("A block needs edit: true and a path ending in /edits/#{EDIT}") unless @edit && @path.end_with?("/edits/#{EDIT}")
+      validate!
+      return in_edit(raise_open_error: true) do |id|
+        edit = Edit.new(@path.sub(EDIT, id), service: service, json_key: @json_key, json_key_data: @json_key_data)
+        yield(edit)
+      end
+    end
+
+    # Requests inside an open edit. Paths are relative to it: "tracks/production", or ":validate".
+    class Edit
+      attr_reader :path
+
+      def initialize(path, **options)
+        @path = path
+        @options = options
+      end
+
+      METHODS.each do |method|
+        define_method(method.downcase) do |path = "", body: nil, paginate: false|
+          full = path.empty? || path.start_with?(":") ? "#{@path}#{path}" : "#{@path}/#{path}"
+          ApiRunner.new(method: method, path: full, body: body, paginate: paginate, yes: true, **@options).request
+        end
+      end
     end
 
     # Google's error message, or the body when it has none.
@@ -53,6 +76,43 @@ module Supply
 
     private
 
+    def send_pages(path, body)
+      pages = [send_request(path, body)]
+      while @paginate && success?(pages.last) && (next_path = next_page_path(path, pages.last[:json]))
+        pages << send_request(next_path, nil)
+      end
+      last = pages.last
+      return last unless pages.size > 1 && success?(last)
+
+      merged = merge_pages(pages.map { |page| page[:json] })
+      return { status: last[:status], body: merged.to_json, json: merged }
+    end
+
+    # Opens an edit, yields its id, and always deletes it: nothing done in the edit is committed.
+    # When the edit cannot be opened, returns Google's error, or raises it with raise_open_error.
+    def in_edit(raise_open_error: false)
+      edits = @path[%r{\A.*/edits(?=/\{edit\})}]
+      opened = send_request(edits, nil, "POST")
+      unless success?(opened)
+        UI.user_error!(self.class.error_message(opened)) if raise_open_error
+        return opened
+      end
+      id = opened[:json]["id"]
+      UI.user_error!("No edit id in Google's response: #{opened[:body]}") unless id
+      begin
+        return yield(id)
+      ensure
+        delete_edit("#{edits}/#{id}", id)
+      end
+    end
+
+    def delete_edit(path, id)
+      closed = send_request(path, nil, "DELETE")
+      UI.important("Could not delete edit #{id}: #{self.class.error_message(closed)}") unless success?(closed)
+    rescue StandardError => e
+      UI.important("Could not delete edit #{id}: #{e.message}")
+    end
+
     def validate!
       UI.user_error!("Unsupported method '#{@method}', use one of #{METHODS.join(', ')}") unless METHODS.include?(@method)
       UI.user_error!("A path is required, e.g. /androidpublisher/v3/applications/com.example/reviews") if @path.empty?
@@ -61,6 +121,8 @@ module Supply
       UI.user_error!("--paginate only applies to GET") if @paginate && @method != "GET"
       UI.user_error!("GET takes no --body") if @body && @method == "GET"
       UI.user_error!("DELETE needs --yes to confirm") if @method == "DELETE" && !@yes
+      UI.user_error!("--edit needs #{EDIT} in the path, e.g. /androidpublisher/v3/applications/com.example/edits/#{EDIT}/tracks") if @edit && !@path.include?("/edits/#{EDIT}")
+      UI.user_error!("#{EDIT} in the path needs --edit") if !@edit && @path.include?(EDIT)
     end
 
     def parse_body
@@ -88,11 +150,11 @@ module Supply
     end
 
     # What BaseService#http does, keeping the status. Error statuses come back as results.
-    def send_request(path, body)
+    def send_request(path, body, method = @method)
       options = Google::Apis::RequestOptions.new(header: { 'Content-Type' => 'application/json' }) if body
       # An empty body keeps the client from form-encoding the query into a POST.
-      body ||= "" if %w(POST PUT PATCH).include?(@method)
-      command = StatusCommand.new(@method.downcase.to_sym, service.root_url + path, body: body)
+      body ||= "" if %w(POST PUT PATCH).include?(method)
+      command = StatusCommand.new(method.downcase.to_sym, service.root_url + path, body: body)
       command.options = service.request_options.merge(options)
       text = command.execute(service.client)
       return result(command.status, text)
@@ -116,12 +178,12 @@ module Supply
 
     # Older endpoints (reviews, in-app products, users) page with `token` and `tokenPagination`,
     # newer ones with `pageToken` and `nextPageToken`.
-    def next_page_path(json)
+    def next_page_path(path, json)
       return nil unless json.kind_of?(Hash)
       if (token = json["nextPageToken"])
-        return with_query(@path, "pageToken", token)
+        return with_query(path, "pageToken", token)
       elsif (token = json.dig("tokenPagination", "nextPageToken"))
-        return with_query(@path, "token", token)
+        return with_query(path, "token", token)
       end
       return nil
     end

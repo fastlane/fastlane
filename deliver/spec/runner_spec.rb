@@ -58,6 +58,85 @@ describe Deliver::Runner do
     })
   end
 
+  describe :run do
+    context 'with creative assets configured' do
+      before do
+        entry = {
+          locale: 'en-US',
+          path: './fastlane/spec/fixtures/screenshots/screenshot1.png',
+          placement_type: 'PRODUCT_PAGE_HEADER_ASSET',
+          placement_group: 'header-group'
+        }
+        runner.options = FastlaneCore::Configuration.create(
+          Deliver::Options.available_options, creative_assets: [entry], app_version: '1.0.7', reject_if_possible: true
+        )
+        expect(runner).not_to receive(:verify_version)
+        expect(runner).not_to receive(:reject_version_if_possible)
+        expect(runner).not_to receive(:upload_metadata)
+      end
+
+      it 'stops before writes when edit_live is enabled in the environment' do
+        FastlaneSpec::Env.with_env_values('DELIVER_EDIT_LIVE' => 'true') do
+          expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /creative_assets.*editable version/)
+        end
+      end
+
+      it 'stops before writes when use_live_version is enabled in the Deliverfile' do
+        runner.options.config_file_options = { use_live_version: true }
+        expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /creative_assets.*editable version/)
+      end
+    end
+
+    it 'allows live metadata updates without creative assets' do
+      options[:edit_live] = true
+      expect(runner).to receive(:verify_version)
+      expect(runner).to receive(:upload_metadata)
+      allow(runner).to receive(:upload_binary)
+      allow(runner).to receive(:precheck_app).and_return(true)
+
+      expect { runner.run }.not_to raise_error
+    end
+
+    context 'with reset_ratings' do
+      before do
+        options[:reset_ratings] = true
+        allow(runner).to receive(:verify_version)
+        allow(runner).to receive(:upload_binary)
+        allow(runner).to receive(:precheck_app).and_return(true)
+      end
+
+      it 'stops before any upload with an App Store Connect API key' do
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(double('token'))
+        expect(runner).not_to receive(:upload_metadata)
+
+        expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, %r{reset_ratings' needs a username/password login session})
+      end
+
+      it 'goes on with an API key when metadata is skipped, as ratings are not reset then' do
+        options[:skip_metadata] = true
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(double('token'))
+        expect(runner).to receive(:upload_metadata)
+
+        expect { runner.run }.not_to raise_error
+      end
+
+      it 'goes on with an Apple ID login' do
+        allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
+        expect(runner).to receive(:upload_metadata)
+
+        expect { runner.run }.not_to raise_error
+      end
+    end
+
+    it 'keeps verify_only limited to binary validation' do
+      options.merge!(verify_only: true, edit_live: true, creative_assets: [{ locale: 'en-US' }])
+      expect(runner).to receive(:verify_binary)
+      expect(runner).not_to receive(:upload_metadata)
+
+      runner.run
+    end
+  end
+
   describe :upload_binary do
     let(:transporter) { MockTransporter.new }
     before do
@@ -308,6 +387,80 @@ describe Deliver::Runner do
     end
   end
 
+  describe 'pricing preflight' do
+    around do |example|
+      FastlaneSpec::Env.with_env_values(
+        'DELIVER_PRICE_TIER' => nil,
+        'DELIVER_PRICE_POINT_ID' => nil,
+        'DELIVER_PRICE_BASE_TERRITORY' => nil,
+        'DELIVER_PRICE' => nil
+      ) { example.run }
+    end
+
+    def expect_no_uploads
+      expect(runner).not_to receive(:verify_version)
+      expect(runner).not_to receive(:reject_version_if_possible)
+      expect(runner).not_to receive(:upload_metadata)
+      expect(runner).not_to receive(:upload_binary)
+      expect(runner).not_to receive(:submit_for_review)
+    end
+
+    it 'rejects an unmatched customer price before creating or rejecting a version' do
+      app = Spaceship::ConnectAPI::App.new('app-id', {})
+      allow(Deliver).to receive(:cache).and_return(app: app)
+      allow(app).to receive(:fetch_app_price_schedule).and_return(nil)
+      allow(app).to receive(:get_app_price_points).with(filter: { territory: 'USA' }).and_return([])
+      options.merge!(price: '1.23', reject_if_possible: true)
+      expect_no_uploads
+      expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /No matching price point/)
+    end
+
+    it 'rejects a decimal price from the environment and a point ID from the Deliverfile' do
+      FastlaneSpec::Env.with_env_values('DELIVER_PRICE' => '0.99') do
+        config = FastlaneCore::Configuration.create(Deliver::Options.available_options, {})
+        config.config_file_options = { price_point_id: 'paid-point' }
+        runner.options = config
+        expect_no_uploads
+        expect { runner.run }.to raise_error(FastlaneCore::Interface::FastlaneError, /price and price_point_id/)
+      end
+    end
+
+    it 'does not validate unused pricing options when only verifying a binary' do
+      options.merge!(verify_only: true, price: '0.99', price_tier: 0)
+      expect_no_uploads
+      expect(runner).to receive(:verify_binary)
+      runner.run
+    end
+  end
+
+  describe 'initial availability' do
+    before do
+      options.merge!(initial_availability_territories: ['USA'], app_version: nil,
+                     skip_binary_upload: true, submit_for_review: true)
+    end
+
+    it 'applies availability after metadata and before submitting' do
+      availability = instance_double(Deliver::UploadAppAvailability)
+      apply = double('apply availability')
+      expect(Deliver::UploadAppAvailability).to receive(:new).and_return(availability)
+      expect(availability).to receive(:prepare).with(options).ordered.and_return(apply)
+      expect(runner).to receive(:upload_metadata).with(nil).ordered
+      expect(apply).to receive(:call).ordered
+      expect(runner).to receive(:precheck_app).ordered.and_return(true)
+      expect(runner).to receive(:submit_for_review).ordered
+      runner.run
+    end
+
+    it 'does not submit if availability cannot be applied' do
+      availability = instance_double(Deliver::UploadAppAvailability)
+      allow(Deliver::UploadAppAvailability).to receive(:new).and_return(availability)
+      allow(availability).to receive(:prepare).and_return(-> { raise Spaceship::UnexpectedResponse, 'Availability error' })
+      allow(runner).to receive(:upload_metadata)
+      expect(runner).not_to receive(:submit_for_review)
+      expect { runner.run }.to raise_error(Spaceship::UnexpectedResponse, 'Availability error')
+    end
+  end
+
   describe :precheck_app do
     let(:precheck_runner) { instance_double(Precheck::Runner) }
 
@@ -345,6 +498,15 @@ describe Deliver::Runner do
         'precheck could not run'
       )
     end
+
+    it 'names the error when precheck fails to finish' do
+      expect(precheck_runner).to receive(:run).and_raise(Spaceship::UnexpectedResponse, 'could not read in-app purchases')
+      allow(runner).to receive(:submit_for_review)
+
+      expect(UI).to receive(:error).with(/Spaceship::UnexpectedResponse: could not read in-app purchases/)
+
+      runner.run
+    end
   end
 
   describe :upload_metadata do
@@ -356,6 +518,47 @@ describe Deliver::Runner do
       allow(Deliver::UploadMetadata).to receive(:new).and_return(fake_upload_metadata)
       allow(Deliver::UploadScreenshots).to receive(:new).and_return(fake_upload_screenshots)
       allow(Deliver::HtmlGenerator).to receive(:new).and_return(fake_html_generator)
+    end
+
+    it 'uploads configured creative assets after metadata and screenshots' do
+      options[:creative_assets] = [{ locale: 'en-US' }]
+      uploader = instance_double(Deliver::UploadCreativeAssets)
+      expect(Deliver::UploadCreativeAssets).to receive(:new).and_return(uploader)
+      expect(uploader).to receive(:check).with(options).ordered
+      expect(fake_upload_metadata).to receive(:upload).ordered
+      expect(fake_upload_screenshots).to receive(:upload).ordered
+      expect(uploader).to receive(:upload).with(options).ordered
+      runner.upload_metadata
+    end
+
+    it 'stops before the HTML report and uploads when a creative asset target is already occupied' do
+      type = 'PRODUCT_PAGE_HEADER_ASSET'
+      group = 'header-group'
+      entry = { locale: 'en-US', path: './fastlane/spec/fixtures/screenshots/screenshot1.png', placement_type: type, placement_group: group }
+      options[:creative_assets] = [entry]
+      localization = double('localization', id: 'loc-id', locale: 'en-US')
+      version = double('version', app_version_state: 'PREPARE_FOR_SUBMISSION', get_app_store_version_localizations: [localization])
+      allow(Deliver.cache[:app]).to receive(:get_edit_app_store_version).and_return(version)
+      reference = double('reference',
+                         features: [{ 'featureId' => 'APP_STORE_VERSIONS', 'placementPolicies' => [
+                           { 'placementType' => type, 'groupLimits' => [{ 'groupIds' => [group], 'maxCount' => 1 }] }
+                         ] }],
+                         placement_types: [{ 'placementTypeId' => type, 'acceptsAssetCategories' => ['CREATIVE_ASSETS'],
+                                             'specMappings' => [{ 'placementGroupId' => group, 'specs' => ['header-spec'] }] }])
+      allow(Spaceship::ConnectAPI::AppAssetLibraryRefDatum).to receive(:all).and_return([reference])
+      placement = double('placement', placement_type: type, placement_group: group)
+      allow(Spaceship::ConnectAPI::AppAssetLibraryPlacement).to receive(:all).with(app_store_version_localization_id: localization.id).and_return([placement])
+
+      expect(Deliver::UploadAppClipDefaultExperienceMetadata).not_to receive(:new)
+      expect(runner).not_to receive(:validate_html)
+      expect(fake_upload_metadata).not_to receive(:upload)
+      expect(fake_upload_screenshots).not_to receive(:upload)
+      expect { runner.upload_metadata }.to raise_error(/already placed.*overwrite_creative_assets/)
+    end
+
+    it 'does not instantiate a creative asset uploader without configuration' do
+      expect(Deliver::UploadCreativeAssets).not_to receive(:new)
+      runner.upload_metadata
     end
 
     it 'invokes SyncAppPreviews when app_previews_path is provided' do
@@ -387,7 +590,8 @@ describe Deliver::Runner do
       screenshots_double = instance_double(Deliver::SyncScreenshots)
       expect(Deliver::SyncScreenshots).to receive(:new).with(
         app: Deliver.cache[:app],
-        platform: Spaceship::ConnectAPI::Platform.map(options[:platform])
+        platform: Spaceship::ConnectAPI::Platform.map(options[:platform]),
+        processing_timeout: options[:screenshot_processing_timeout]
       ).and_return(screenshots_double)
       expect(screenshots_double).to receive(:sync).with([])
       expect(fake_upload_screenshots).not_to receive(:upload)
@@ -401,6 +605,102 @@ describe Deliver::Runner do
       expect(fake_upload_screenshots).to receive(:upload).with(options, [])
 
       runner.upload_metadata
+    end
+  end
+
+  describe :reject_version_if_possible do
+    let(:app) { double('app') }
+    let(:items_only_submission) { double('items_only_submission', id: 'page-review', includes_app_store_version?: false) }
+    let(:app_version_submission) { double('app_version_submission', id: 'version-review', includes_app_store_version?: true) }
+    let(:api_platform) { Spaceship::ConnectAPI::Platform::IOS }
+
+    before do
+      allow(Deliver).to receive(:cache).and_return({ app: app })
+      allow(runner).to receive(:sleep)
+    end
+
+    it 'cancels the app-version review and leaves an items-only review running' do
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform)
+        .exactly(3).times.and_return(
+          [items_only_submission, app_version_submission],
+          [items_only_submission, app_version_submission],
+          [items_only_submission]
+        )
+      expect(items_only_submission).not_to receive(:cancel_submission)
+      expect(app_version_submission).to receive(:cancel_submission)
+      expect(runner).to receive(:sleep).with(15).once
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does nothing when only an items-only review is in progress' do
+      expect(app).to receive(:get_in_progress_review_submissions).once.and_return([items_only_submission])
+      expect(items_only_submission).not_to receive(:cancel_submission)
+      expect(runner).not_to receive(:sleep)
+
+      runner.reject_version_if_possible
+    end
+
+    it 'keeps waiting if cancellation takes longer than ten polls' do
+      pending_reviews = Array.new(12) { [app_version_submission] }
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform)
+        .exactly(13).times.and_return(*pending_reviews, [])
+      expect(app_version_submission).to receive(:cancel_submission)
+      expect(runner).to receive(:sleep).with(15).exactly(11).times
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does not cancel a review with missing app-version linkage' do
+      submission = Spaceship::ConnectAPI::ReviewSubmission.new('unknown-review', {})
+      response = Spaceship::ConnectAPI::Response.new(body: {
+        'data' => [{ 'type' => 'reviewSubmissionItems', 'id' => 'unknown-item' }]
+      })
+      allow(Spaceship::ConnectAPI).to receive(:get_review_submission_items)
+        .with(review_submission_id: submission.id, includes: 'appStoreVersion').and_return(response)
+      expect(app).to receive(:get_in_progress_review_submissions)
+        .with(platform: api_platform).and_return([submission])
+      expect(submission).not_to receive(:cancel_submission)
+
+      runner.reject_version_if_possible
+    end
+
+    it 'does nothing when no review is in progress' do
+      expect(app).to receive(:get_in_progress_review_submissions).once.and_return([])
+      expect(runner).not_to receive(:sleep)
+
+      runner.reject_version_if_possible
+    end
+  end
+
+  describe :run do
+    context 'with custom_product_page_id' do
+      let(:fake_upload_screenshots) { instance_double(Deliver::UploadScreenshots) }
+      let(:fake_cpp_upload) { instance_double(Deliver::UploadCustomProductPageScreenshots) }
+      let(:screenshots) { [double('Deliver::AppScreenshot')] }
+
+      before do
+        options[:custom_product_page_id] = 'cpp-123'
+        options[:submit_for_review] = true
+        allow(Deliver::UploadScreenshots).to receive(:new).and_return(fake_upload_screenshots)
+        allow(fake_upload_screenshots).to receive(:collect_screenshots).with(options).and_return(screenshots)
+        allow(Deliver::UploadCustomProductPageScreenshots).to receive(:new).and_return(fake_cpp_upload)
+      end
+
+      it 'uploads the screenshots to the custom product page and does nothing else' do
+        expect(fake_cpp_upload).to receive(:upload).with(options, screenshots)
+
+        expect(runner).not_to receive(:verify_version)
+        expect(runner).not_to receive(:upload_metadata)
+        expect(runner).not_to receive(:upload_binary)
+        expect(runner).not_to receive(:precheck_app)
+        expect(runner).not_to receive(:submit_for_review)
+        expect(fake_upload_screenshots).not_to receive(:upload)
+
+        runner.run
+      end
     end
   end
 end

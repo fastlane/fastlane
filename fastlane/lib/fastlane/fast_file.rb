@@ -150,8 +150,8 @@ module Fastlane
     end
 
     # Is used to look if the method is implemented as an action
-    def method_missing(method_sym, *arguments, &_block)
-      self.runner.trigger_action_by_name(method_sym, nil, false, *arguments)
+    def method_missing(method_sym, *arguments, &block)
+      self.runner.trigger_action_by_name(method_sym, nil, false, *arguments, &block)
     end
 
     #####################################################

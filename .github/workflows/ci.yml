@@ -26,6 +26,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    env:
+      # Keeps Bundler from switching back to the lockfile's 2.7.2 during bundle install; empty on the other legs
+      BUNDLER_VERSION: ${{ matrix.bundler }}
+    # A Ruby preview can fail without failing the run or cancelling the other legs
+    continue-on-error: ${{ matrix.preview == true }}
     strategy:
       fail-fast: true
       matrix:
@@ -33,11 +38,12 @@ jobs:
           - { xcode: '16.4.0', ruby: '3.3', rubyopt: '', os: 'macos-15' }
           - { xcode: '16.4.0', ruby: '3.4', rubyopt: '', os: 'macos-15' }
           - { xcode: '26.5', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
-          - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26' }
+          - { xcode: '26.6', ruby: '3.4', rubyopt: '-W0', os: 'macos-26', imagemagick: true }
           - { xcode: '26.6', ruby: '4.0', rubyopt: '-W0', os: 'macos-26' }
           - { xcode: '27.0', ruby: '4.0', rubyopt: '-W0', os: 'xcode-27' }
+          - { xcode: '26.6', ruby: '4.1.0-preview2', rubyopt: '-W0', os: 'macos-26', preview: true, bundler: '4' }
           - { xcode: '', ruby: '3.3', rubyopt: '', os: 'windows-2022' }
-          - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04' }
+          - { xcode: '', ruby: '3.3', rubyopt: '', os: 'ubuntu-24.04', imagemagick: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -54,14 +60,28 @@ jobs:
           xcode-select -p
 
       - name: Set up Ruby ${{ matrix.ruby }}
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: ${{ matrix.ruby }}
+          # Bundler 2.7.2, from Gemfile.lock, fails on Ruby 4.1; fixed in Bundler 4.0.12 (ruby/rubygems#9529)
+          bundler: ${{ matrix.bundler || 'Gemfile.lock' }}
           bundler-cache: true
 
       - name: Debug | Ruby version
         shell: bash
         run: ruby -v
+
+      # For frameit's specs that run ImageMagick: 6 from apt, 7 from Homebrew
+      - name: Install ImageMagick
+        if: matrix.imagemagick
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+          else
+            brew install imagemagick
+          fi
+          if command -v magick >/dev/null; then magick -version; else convert -version; fi | head -1
 
       - name: Increase Open File Limit
         if: runner.os != 'Windows'
@@ -71,6 +91,8 @@ jobs:
       - name: Run tests
         env:
           RUBYOPT: ${{ matrix.rubyopt }}
+          # Fails the specs that need ImageMagick instead of skipping them; empty on the legs without it
+          FRAMEIT_REQUIRE_IMAGEMAGICK: ${{ matrix.imagemagick && '1' || '' }}
           # Four measured best on both runner shapes. The task would otherwise
           # take min(cores, 8), which is three on the macOS runners, and each
           # worker spends much of its time waiting on an xcodebuild child rather
@@ -102,7 +124,7 @@ jobs:
 
       - name: RSpec report
         if: always()
-        uses: SonicGarden/rspec-report-action@85aee0edd05bd561aa68d1579144df914537ef9b # v8.0.0
+        uses: SonicGarden/rspec-report-action@5c6173e15268fc470849be0cce565106ecb2eca0 # v9.0.0
         with:
           json-path: rspec_logs.json
           comment: 'false'
@@ -118,7 +140,7 @@ jobs:
         with:
           xcode-version: '26.3'
 
-      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
           bundler-cache: true
@@ -168,7 +190,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
           bundler-cache: true
@@ -182,7 +204,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: '3.4'
           bundler-cache: true

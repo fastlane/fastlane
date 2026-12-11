@@ -1,6 +1,5 @@
 require 'tmpdir'
 require 'terminal-table'
-require 'emoji_regex'
 
 require 'fastlane_core/itunes_transporter'
 require 'fastlane_core/build_watcher'
@@ -218,28 +217,28 @@ module Pilot
       end
 
       # Get processing builds
-      build_deliveries = app.get_build_deliveries.map do |build_delivery|
+      processing_builds = app.get_builds(filter: { processingState: "PROCESSING" }, includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
-          build_delivery.cf_build_short_version_string,
-          build_delivery.cf_build_version
+          build.app_version,
+          build.version
         ]
       end
 
       # Get processed builds
-      builds = app.get_builds(includes: "betaBuildMetrics,preReleaseVersion", sort: "-uploadedDate").map do |build|
+      builds = app.get_builds(includes: "preReleaseVersion", sort: "-uploadedDate").map do |build|
         [
           build.app_version,
           build.version,
-          (build.beta_build_metrics || []).map(&:install_count).compact.reduce(:+)
+          build.fetch_install_count
         ]
       end
 
-      # Only show table if there are any build deliveries
-      unless build_deliveries.empty?
+      # Only show table if there are any processing builds
+      unless processing_builds.empty?
         puts(Terminal::Table.new(
                title: "#{app.name} Processing Builds".green,
                headings: ["Version #", "Build #"],
-               rows: FastlaneCore::PrintTable.transform_output(build_deliveries)
+               rows: FastlaneCore::PrintTable.transform_output(processing_builds)
         ))
       end
 
@@ -321,10 +320,18 @@ module Pilot
       changelog
     end
 
+    # An emoji, its skin tone and the emoji joined to it, or a flag or keycap, as Unicode lists them in emoji-test.txt.
+    # It knows the emoji of the Unicode version of the running Ruby. Characters shown as text, such as © or ™, stay.
+    EMOJI_ELEMENT = /(?:\p{Emoji_Modifier_Base}\p{Emoji_Modifier}|\p{Emoji_Presentation}|\p{Emoji}\uFE0F)\uFE0F?\p{Emoji_Modifier}?/
+    EMOJI = /
+      \p{Regional_Indicator}{2}
+      | [0-9#*]\uFE0F?\u20E3
+      | \u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}
+      | #{EMOJI_ELEMENT}(?:\u200D(?:#{EMOJI_ELEMENT}|\p{Emoji}))*
+    /x
+
     def self.emoji_regex
-      # EmojiRegex::RGIEmoji is now preferred over EmojiRegex::Regex which is deprecated as of 3.2.0
-      # https://github.com/ticky/ruby-emoji-regex/releases/tag/v3.2.0
-      return defined?(EmojiRegex::RGIEmoji) ? EmojiRegex::RGIEmoji : EmojiRegex::Regex
+      EMOJI
     end
 
     def self.strip_emoji(changelog)
@@ -455,7 +462,7 @@ module Pilot
         if uploaded_build.ready_for_beta_submission?
           uploaded_build.post_beta_app_review_submission
         else
-          UI.message("Build #{uploaded_build.app_version} - #{uploaded_build.version} already submitted for review")
+          log_beta_review_submission_state(uploaded_build)
         end
       end
 
@@ -477,6 +484,24 @@ module Pilot
       end
 
       true
+    end
+
+    def log_beta_review_submission_state(uploaded_build)
+      external_state = uploaded_build.build_beta_detail.external_build_state
+      build_description = "Build #{uploaded_build.app_version} - #{uploaded_build.version}"
+
+      case external_state
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::WAITING_FOR_BETA_REVIEW,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_REVIEW
+        UI.message("#{build_description} has already been submitted for beta review (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_APPROVED,
+           Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::IN_BETA_TESTING
+        UI.message("#{build_description} has already been approved for beta testing (external state: #{external_state})")
+      when Spaceship::ConnectAPI::BuildBetaDetail::ExternalState::BETA_REJECTED
+        UI.important("#{build_description} was rejected during beta review (external state: #{external_state})")
+      else
+        UI.message("#{build_description} cannot be submitted for beta review (external state: #{external_state})")
+      end
     end
 
     def set_export_compliance_if_needed(uploaded_build, options)

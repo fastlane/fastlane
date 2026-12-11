@@ -5,15 +5,19 @@ module Fastlane
         require 'supply'
         require 'supply/api_runner'
 
-        result = Supply::ApiRunner.new(
+        runner = Supply::ApiRunner.new(
           method: params[:http_method],
           path: params[:path],
           body: params[:body],
           paginate: params[:paginate],
           json_key: params[:json_key],
           json_key_data: params[:json_key_data],
-          yes: true
-        ).response
+          yes: true,
+          edit: params[:edit]
+        )
+        return runner.with_edit { |edit| yield(edit) } if block_given?
+
+        result = runner.response
 
         unless result[:status].between?(200, 299)
           handler = params[:error_handlers][result[:status]] || params[:error_handlers]['*']
@@ -53,6 +57,10 @@ module Fastlane
                                        optional: true),
           FastlaneCore::ConfigItem.new(key: :paginate,
                                        description: "Follow the next page token and return all pages as one response (GET only)",
+                                       type: Boolean,
+                                       default_value: false),
+          FastlaneCore::ConfigItem.new(key: :edit,
+                                       description: "Open an edit, send the request with its id in place of {edit} in the path, then delete the edit. Nothing is committed",
                                        type: Boolean,
                                        default_value: false),
           FastlaneCore::ConfigItem.new(key: :error_handlers,
@@ -106,7 +114,13 @@ module Fastlane
             json_key: "play.json",
             error_handlers: { 404 => proc { |result| UI.message("No such edit") } }
           )',
-          'edit = google_play_api(http_method: "POST", path: "/androidpublisher/v3/applications/com.example/edits", json_key: "play.json")'
+          'edit = google_play_api(http_method: "POST", path: "/androidpublisher/v3/applications/com.example/edits", json_key: "play.json")',
+          'track = google_play_api(path: "/androidpublisher/v3/applications/com.example/edits/{edit}/tracks/production", edit: true, json_key: "play.json") # track[:json]["releases"]',
+          '# With a block: several requests in one edit, which is deleted afterwards. Paths are relative to the edit
+          google_play_api(path: "/androidpublisher/v3/applications/com.example/edits/{edit}", edit: true, json_key: "play.json") do |edit|
+            releases = edit.get("tracks/production")["releases"]
+            listings = edit.get("listings")["listings"]
+          end'
         ]
       end
 

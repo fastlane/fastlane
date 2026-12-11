@@ -54,6 +54,33 @@ describe "resign.sh" do
     OpenSSL::PKCS7.sign(cert, key, plist, [], OpenSSL::PKCS7::BINARY).to_der
   end
 
+  # Stubs `security`, which logs its arguments and fails, and `xcodebuild`, and signs ad hoc ("-"), so no keychain is used.
+  def resign_ipa(dir, input: "ipa", args: [])
+    bin = File.join(dir, "bin")
+    FileUtils.mkdir_p(bin)
+    File.write(File.join(bin, "xcodebuild"), "#!/bin/bash\necho 'Xcode 16.0'\n")
+    File.write(File.join(bin, "security"), "#!/bin/bash\necho \"$*\" >> '#{File.join(dir, 'security.log')}'\nexit 1\n")
+    FileUtils.chmod(0o755, Dir[File.join(bin, "*")])
+    File.binwrite(File.join(dir, "new.mobileprovision"), signed_profile('<plist version="1.0"><dict><key>Entitlements</key><dict><key>application-identifier</key><string>ABCDE12345.com.example.test</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></dict></plist>'))
+
+    app = File.join(dir, "content", "Payload", "Test.app")
+    FileUtils.mkdir_p(app)
+    File.write(File.join(app, "Info.plist"), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.test</string><key>CFBundleExecutable</key><string>Test</string></dict></plist>')
+    FileUtils.cp("/usr/bin/true", File.join(app, "Test"))
+    yield(app)
+    original = app
+    if input == "ipa"
+      content = File.join(dir, "content")
+      expect(system("zip", "-qry", "../test.ipa", *Dir.children(content), chdir: content)).to be(true)
+      original = File.join(dir, "test.ipa")
+    end
+
+    work = File.join(dir, "work")
+    FileUtils.mkdir_p(work)
+    env = { "PATH" => "#{bin}:#{ENV.fetch('PATH')}" }
+    Open3.capture3(env, "bash", RESIGN_SH_PATH, original, "-", "-p", File.join(dir, "new.mobileprovision"), *args, File.join(dir, "resigned.ipa"), chdir: work)
+  end
+
   describe "decode_provision" do
     before(:each) do
       skip("/usr/bin/openssl required") unless File.executable?("/usr/bin/openssl")
@@ -215,6 +242,35 @@ describe "resign.sh" do
         "com.example.app" => "/path/to/second.mobileprovision"
       }
       expect(find_provision(provisions, "com.example.app")).to eq("/path/to/first.mobileprovision")
+    end
+  end
+
+  describe "entitlements_for_bundle_id" do
+    before(:all) do
+      skip("resign.sh not found") unless File.exist?(RESIGN_SH_PATH)
+      @match_func = extract_function(@resign_sh_content, "does_bundle_id_match")
+      @entitlements_func = extract_function(@resign_sh_content, "entitlements_for_bundle_id")
+    end
+
+    def find_entitlements(entitlements, bundle_id)
+      entitlements_bash = entitlements.map { |k, v| "\"#{k}=#{v}\"" }.join(" ")
+      script = <<~BASH
+        #{@match_func}
+        #{@entitlements_func}
+        ENTITLEMENTS_BY_ID=(#{entitlements_bash})
+        entitlements_for_bundle_id "#{bundle_id}"
+      BASH
+      stdout, = run_bash(script)
+      stdout.strip
+    end
+
+    it "returns the entitlements file given for the bundle identifier" do
+      entitlements = { "com.example.app" => "/path/app.entitlements", "com.example.app.ext" => "/path/ext.entitlements" }
+      expect(find_entitlements(entitlements, "com.example.app.ext")).to eq("/path/ext.entitlements")
+    end
+
+    it "returns an empty string when none was given for it, so the default applies" do
+      expect(find_entitlements({ "com.example.app" => "/path/app.entitlements" }, "com.example.app.ext")).to eq("")
     end
   end
 
@@ -462,32 +518,6 @@ describe "resign.sh" do
       skip("PlistBuddy and codesign required (macOS only)") unless RUBY_PLATFORM.include?("darwin")
     end
 
-    # Stubs `security`, which logs its arguments and fails, and `xcodebuild`, and signs ad hoc ("-"), so no keychain is used.
-    def resign_ipa(dir, input: "ipa", args: [])
-      bin = File.join(dir, "bin")
-      FileUtils.mkdir_p(bin)
-      File.write(File.join(bin, "xcodebuild"), "#!/bin/bash\necho 'Xcode 16.0'\n")
-      File.write(File.join(bin, "security"), "#!/bin/bash\necho \"$*\" >> '#{File.join(dir, 'security.log')}'\nexit 1\n")
-      FileUtils.chmod(0o755, Dir[File.join(bin, "*")])
-      File.binwrite(File.join(dir, "new.mobileprovision"), signed_profile('<plist version="1.0"><dict><key>Entitlements</key><dict><key>application-identifier</key><string>ABCDE12345.com.example.test</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></dict></plist>'))
-
-      app = File.join(dir, "content", "Payload", "Test.app")
-      FileUtils.mkdir_p(app)
-      File.write(File.join(app, "Info.plist"), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.test</string><key>CFBundleExecutable</key><string>Test</string></dict></plist>')
-      FileUtils.cp("/usr/bin/true", File.join(app, "Test"))
-      yield(app)
-      original = app
-      if input == "ipa"
-        expect(system("zip", "-qry", "../test.ipa", "Payload", chdir: File.join(dir, "content"))).to be(true)
-        original = File.join(dir, "test.ipa")
-      end
-
-      work = File.join(dir, "work")
-      FileUtils.mkdir_p(work)
-      env = { "PATH" => "#{bin}:#{ENV.fetch('PATH')}" }
-      Open3.capture3(env, "bash", RESIGN_SH_PATH, original, "-", "-p", File.join(dir, "new.mobileprovision"), *args, File.join(dir, "resigned.ipa"), chdir: work)
-    end
-
     it "stops when a link points outside the ipa and leaves its target unchanged" do
       Dir.mktmpdir do |outside|
         sentinel = File.join(outside, "sentinel.mobileprovision")
@@ -547,6 +577,103 @@ describe "resign.sh" do
         expect(stdout + stderr).to include("WARNING: Changing team while resigning")
         security_calls = File.exist?(File.join(dir, "security.log")) ? File.read(File.join(dir, "security.log")) : ""
         expect(security_calls).not_to include("cms")
+      end
+    end
+  end
+
+  # ─── Group F: one entitlements file for the app and its extensions ────
+  describe "-e with an app extension" do
+    before(:each) do
+      skip("PlistBuddy and codesign required (macOS only)") unless RUBY_PLATFORM.include?("darwin")
+    end
+
+    # Resigns an app with a widget extension, `-e entitlements` and a profile for each, and returns the application-identifier each was signed with
+    def signed_application_identifiers(dir, entitlements, widget_prefix)
+      widget_profile = File.join(dir, "widget.mobileprovision")
+      File.binwrite(widget_profile, signed_profile("<plist version=\"1.0\"><dict><key>Entitlements</key><dict><key>application-identifier</key><string>#{widget_prefix}.com.example.test.widget</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></dict></plist>"))
+
+      _, stderr, status = resign_ipa(dir, args: ["-p", "com.example.test.widget=#{widget_profile}", "-e", entitlements]) do |app|
+        widget = File.join(app, "PlugIns", "Widget.appex")
+        FileUtils.mkdir_p(widget)
+        File.write(File.join(widget, "Info.plist"), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.test.widget</string><key>CFBundleExecutable</key><string>Widget</string></dict></plist>')
+        FileUtils.cp("/usr/bin/true", File.join(widget, "Widget"))
+      end
+      expect(status.success?).to be(true), stderr
+
+      out = File.join(dir, "out")
+      expect(system("unzip", "-q", File.join(dir, "resigned.ipa"), "-d", out)).to be(true)
+      %w(Test.app Test.app/PlugIns/Widget.appex).to_h do |bundle|
+        signed, = Open3.capture2("codesign", "-d", "--entitlements", "-", "--xml", File.join(out, "Payload", bundle))
+        [bundle, signed[%r{<key>application-identifier</key>\s*<string>([^<]*)</string>}, 1]]
+      end
+    end
+
+    let(:entitlements_plist) { '<plist version="1.0"><dict><key>application-identifier</key><string>ABCDE12345.com.example.test</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></plist>' }
+
+    it "signs the extension with its own application-identifier, not the app's, and leaves the file unchanged" do
+      Dir.mktmpdir do |dir|
+        entitlements = File.join(dir, "app.entitlements")
+        File.write(entitlements, entitlements_plist)
+
+        expect(signed_application_identifiers(dir, entitlements, "ABCDE12345")).to eq("Test.app" => "ABCDE12345.com.example.test", "Test.app/PlugIns/Widget.appex" => "ABCDE12345.com.example.test.widget")
+        expect(File.read(entitlements)).to eq(entitlements_plist)
+      end
+    end
+
+    it "takes the prefix from the profile's App ID, which can differ from the team for older App IDs" do
+      Dir.mktmpdir do |dir|
+        entitlements = File.join(dir, "app.entitlements")
+        File.write(entitlements, entitlements_plist)
+
+        expect(signed_application_identifiers(dir, entitlements, "PPPPPPPPPP")["Test.app/PlugIns/Widget.appex"]).to eq("PPPPPPPPPP.com.example.test.widget")
+      end
+    end
+
+    it "leaves none of its temporary files in the ipa" do
+      Dir.mktmpdir do |dir|
+        entitlements = File.join(dir, "app.entitlements")
+        File.write(entitlements, entitlements_plist)
+
+        signed_application_identifiers(dir, entitlements, "ABCDE12345")
+        entries, = Open3.capture2("zipinfo", "-1", File.join(dir, "resigned.ipa"))
+        expect(entries.lines.map(&:chomp).reject { |entry| entry.start_with?("Payload/") }).to eq([])
+      end
+    end
+  end
+
+  # ─── Group G: what the ipa holds next to Payload/ ─────────────────────
+  describe "entries next to Payload/" do
+    before(:each) do
+      skip("PlistBuddy and codesign required (macOS only)") unless RUBY_PLATFORM.include?("darwin")
+    end
+
+    # Two are named like files resign.sh works with
+    let(:files) { { "profile.plist" => "input", "oldInfo.plist" => "input", "SwiftSupport/iphoneos/libswiftCore.dylib" => "input" } }
+
+    def entries_next_to_payload(ipa)
+      entries, = Open3.capture2("zipinfo", "-1", ipa)
+      entries.lines.map(&:chomp).reject { |entry| entry.start_with?("Payload/") }.sort
+    end
+
+    { "the profile's entitlements" => [], "--use-app-entitlements" => ["--use-app-entitlements"], "-e" => ["-e"] }.each do |name, args|
+      it "keeps the input's, unchanged, and adds none, with #{name}" do
+        Dir.mktmpdir do |dir|
+          entitlements = File.join(dir, "app.entitlements")
+          File.write(entitlements, '<plist version="1.0"><dict><key>application-identifier</key><string>ABCDE12345.com.example.test</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></plist>')
+          _, stderr, status = resign_ipa(dir, args: args == ["-e"] ? ["-e", entitlements] : args) do |app|
+            File.binwrite(File.join(app, "embedded.mobileprovision"), signed_profile('<plist version="1.0"><dict><key>TeamIdentifier</key><array><string>ABCDE12345</string></array></dict></plist>'))
+            files.each do |path, content|
+              path = File.join(app, "..", "..", path)
+              FileUtils.mkdir_p(File.dirname(path))
+              File.write(path, content)
+            end
+          end
+
+          expect(status.success?).to be(true), stderr
+          resigned = File.join(dir, "resigned.ipa")
+          expect(entries_next_to_payload(resigned)).to eq(entries_next_to_payload(File.join(dir, "test.ipa")))
+          expect(files.keys.to_h { |path| [path, Open3.capture2("unzip", "-p", resigned, path).first] }).to eq(files)
+        end
       end
     end
   end

@@ -5,6 +5,7 @@ module Fastlane
         require 'faraday'
         require 'faraday/follow_redirects'
         require 'yaml'
+        require 'date'
 
         class FastlanePluginRating
           attr_accessor :key
@@ -42,7 +43,10 @@ module Fastlane
           attr_accessor :data
           attr_accessor :cache
 
-          # The homepage is later called with GITHUB_API_TOKEN, so only an exact github.com host qualifies
+          # Bump to refetch every plugin, e.g. when a new value is added to the cache
+          CACHE_VERSION = 2
+
+          # The homepage is later called with FL_GITHUB_RELEASE_API_BEARER, so only an exact github.com host qualifies
           def self.github_page?(url)
             uri = URI.parse(url.to_s)
             uri.kind_of?(URI::HTTPS) && uri.host == "github.com"
@@ -51,8 +55,8 @@ module Fastlane
           end
 
           def initialize(hash, cache_path)
-            if ENV["GITHUB_USER_NAME"].to_s.length == 0 || ENV["GITHUB_API_TOKEN"].to_s.length == 0
-              raise "Missing ENV variables GITHUB_USER_NAME and/or GITHUB_API_TOKEN"
+            if ENV["FL_GITHUB_RELEASE_API_BEARER"].to_s.length == 0
+              raise "Missing ENV variable FL_GITHUB_RELEASE_API_BEARER"
             end
 
             self.name = hash["name"]
@@ -68,6 +72,7 @@ module Fastlane
               has_info: self.info.to_s.length > 5,
               downloads: self.downloads,
               has_github_page: has_github_page,
+              public_github_repo: nil, # stays nil unless the homepage is on GitHub
               has_mit_license: includes_license?("MIT"),
               has_gnu_license: includes_license?("GNU") || includes_license?("GPL"),
               major_release: Gem::Version.new(hash["version"]) >= Gem::Version.new("1.0.0"),
@@ -115,16 +120,16 @@ module Fastlane
             [
               FastlanePluginRating.new(key: :contributors,
                                description: "The more contributors a project has, the more likely it is it stays alive",
-                                     value: self.data[:github_contributors].to_i * 6),
+                                     value: log_score(self.data[:github_contributors], 30)),
               FastlanePluginRating.new(key: :subscribers,
                                description: "More subscribers = more popular project",
-                                     value: self.data[:github_subscribers].to_i * 3),
+                                     value: log_score(self.data[:github_subscribers], 20)),
               FastlanePluginRating.new(key: :stars,
                                description: "More stars = more popular project",
-                                     value: self.data[:github_stars].to_i),
+                                     value: log_score(self.data[:github_stars], 30)),
               FastlanePluginRating.new(key: :forks,
                                description: "More forks = more people seem to use/modify this project",
-                                     value: self.data[:github_forks].to_i * 5),
+                                     value: log_score(self.data[:github_forks], 30)),
               FastlanePluginRating.new(key: :has_mit_license,
                                description: "fastlane is MIT licensed, it's good to have plugins use MIT too",
                                      value: (self.data[:has_mit_license] ? 20 : -50)),
@@ -134,6 +139,12 @@ module Fastlane
               FastlanePluginRating.new(key: :age,
                                description: "Project that have been around for longer tend to be more stable",
                                      value: self.data[:age_in_days].to_i / 60),
+              FastlanePluginRating.new(key: :recently_updated,
+                               description: "A commit in the last year (or two) means the plugin is still maintained",
+                                     value: (self.data[:github_archived] ? 0 : recently_updated_score(self.data[:last_commit]))),
+              FastlanePluginRating.new(key: :archived,
+                               description: "An archived repo no longer gets fixes",
+                                     value: (self.data[:github_archived] ? -100 : 0)),
               FastlanePluginRating.new(key: :major_release,
                                description: "Post 1.0 releases are great",
                                      value: (self.data[:major_release] ? 30 : 0)),
@@ -141,16 +152,48 @@ module Fastlane
                                description: "Lots of open issues are not a good sign usually, unless the project is really popular",
                                      value: (self.data[:github_issues].to_i * -1)),
               FastlanePluginRating.new(key: :downloads,
-                               description: "More downloads = more users have been using the plugin for a while",
-                                     value: (self.data[:downloads].to_i / 250)),
+                               description: "More downloads = more users, counted from 1,000 since mirrors and CI download every gem",
+                                     value: log_score(self.data[:downloads].to_i / 1000, 40)),
               FastlanePluginRating.new(key: :tests,
                                description: "The more tests a plugin has, the better",
-                                     value: [self.data[:tests].to_i * 3, 80].min)
+                                     value: [self.data[:tests].to_i * 3, 80].min),
+              FastlanePluginRating.new(key: :public_github_repo,
+                               description: "fastlane is open source, plugins on GitHub should be public too",
+                                     value: public_github_repo_score(self.data[:public_github_repo]))
             ]
+          end
+
+          # Points per order of magnitude (e.g. 30 points: 9 = 30, 99 = 60, 999 = 90), so no single count outweighs everything else
+          def log_score(count, points_per_magnitude)
+            (Math.log10(count.to_i.clamp(0..) + 1) * points_per_magnitude).round
+          end
+
+          def recently_updated_score(last_commit)
+            return 0 unless last_commit
+
+            days = (Date.today - last_commit).to_i
+            if days < 365
+              40
+            elsif days < 730
+              20
+            else
+              0
+            end
+          end
+
+          # Only a GitHub repo that is private or gone is penalized, plugins hosted elsewhere are not rated
+          def public_github_repo_score(public_github_repo)
+            case public_github_repo
+            when true then 20
+            when false then -50
+            else 0
+            end
           end
 
           # What colors should the overall score be printed in
           def color_to_use
+            return '999999' if self.data[:github_archived]
+
             case self.data[:overall_score]
             when -1000...40
               'ff6666'
@@ -179,9 +222,10 @@ module Fastlane
 
             self.cache[self.name] = cache_data
 
-            if self.data[:sha] == cache_data[:sha]
+            if self.data[:sha] == cache_data[:sha] && cache_data[:cache_version] == CACHE_VERSION
               self.data[:initial_commit] = cache_data[:initial_commit]
               self.data[:age_in_days] = (DateTime.now - self.data[:initial_commit]).to_i
+              self.data[:last_commit] = cache_data[:last_commit]
               self.data[:readme_score] = cache_data[:readme_score]
               self.data[:tests] = cache_data[:tests]
               self.data[:actions] = cache_data[:actions]
@@ -192,6 +236,8 @@ module Fastlane
               self.data[:github_issues] = cache_data[:github_issues]
               self.data[:github_forks] = cache_data[:github_forks]
               self.data[:github_contributors] = cache_data[:github_contributors]
+              self.data[:github_archived] = cache_data[:github_archived]
+              self.data[:public_github_repo] = cache_data[:public_github_repo]
 
               return true
             end
@@ -203,7 +249,7 @@ module Fastlane
           def append_git_data
             Dir.mktmpdir("fastlane-plugin") do |tmp|
               clone_folder = File.join(tmp, self.name)
-              system({ "GIT_TERMINAL_PROMPT" => "0" }, "git", "clone", self.homepage, clone_folder)
+              system({ "GIT_TERMINAL_PROMPT" => "0" }, "git", "clone", "--filter=blob:none", self.homepage, clone_folder)
 
               break unless File.directory?(clone_folder)
 
@@ -211,6 +257,7 @@ module Fastlane
                 # Taken from https://github.com/CocoaPods/cocoadocs.org/blob/master/classes/stats_generator.rb
                 self.data[:initial_commit] = DateTime.parse(`git rev-list --all|tail -n1|xargs git show|grep -v diff|head -n3|tail -1|cut -f2-8 -d' '`.strip).to_date
                 self.data[:age_in_days] = (DateTime.now - self.data[:initial_commit]).to_i
+                self.data[:last_commit] = Date.parse(`git log -1 --format=%cI`.strip)
 
                 readme_score = 100
                 if File.exist?("README.md")
@@ -240,10 +287,12 @@ module Fastlane
 
                 cache_data[:initial_commit] = self.data[:initial_commit]
                 cache_data[:age_in_days] = self.data[:age_in_days]
+                cache_data[:last_commit] = self.data[:last_commit]
                 cache_data[:readme_score] = self.data[:readme_score]
                 cache_data[:tests] = self.data[:tests]
                 cache_data[:actions] = self.data[:actions]
                 cache_data[:sha] = self.data[:sha]
+                cache_data[:cache_version] = CACHE_VERSION
               end
             end
           end
@@ -253,18 +302,41 @@ module Fastlane
             # e.g. https://api.github.com/repos/fastlane/fastlane
             url = self.homepage.gsub("github.com/", "api.github.com/repos/")
             url = url[0..-2] if url.end_with?("/") # what is this, 2001? We got to remove the trailing `/` otherwise GitHub will fail
-            puts("Fetching #{url}")
-            conn = Faraday.new(url: url) do |builder|
-              # The order below IS important
-              # See bug here https://github.com/lostisland/faraday_middleware/issues/105
-              builder.response(:follow_redirects)
-              builder.adapter(Faraday.default_adapter)
+            url = url.delete_suffix(".git") # git can clone it, but the API returns 404
+            response = github_get(url)
+            if response.status == 404
+              puts("GitHub repo not found (404) for #{self.name}: #{self.homepage}")
+              # Overwrite the cached stats too, they are from before the repo went away
+              return store_github_data({}, 0, false)
             end
-            conn.headers[:authorization] = Faraday::Utils.basic_header_from(ENV["GITHUB_USER_NAME"], ENV["GITHUB_API_TOKEN"])
-            response = conn.get('')
+            # e.g. a rate limit (403) still has a JSON body, which must not be cached as a repo with no stars
+            raise "GitHub returned #{response.status} for #{url}" unless response.success?
+
             repo_details = JSON.parse(response.body)
 
-            url += "/stats/contributors"
+            # Unlike /stats/contributors, this never answers 202 and counts commit authors without a GitHub account
+            response = github_get("#{url}/contributors", per_page: 1, anon: 1)
+            raise "GitHub returned #{response.status} for #{url}/contributors" unless response.success?
+
+            # With one contributor per page, the last page number is the contributor count
+            last_link = response.headers["link"].to_s.split(",").find { |link| link.include?('rel="last"') }
+            last_page = last_link.to_s[/[?&]page=(\d+)/, 1]
+            contributors = if last_page
+                             last_page.to_i
+                           elsif response.status == 200
+                             JSON.parse(response.body).count
+                           else
+                             0 # 204 means the repo has no commits
+                           end
+
+            store_github_data(repo_details, contributors, repo_details["private"] == false)
+          rescue => ex
+            puts("Error fetching GitHub data for #{self.name}: #{self.homepage}")
+            puts(ex)
+            raise ex
+          end
+
+          def github_get(url, params = {})
             puts("Fetching #{url}")
             conn = Faraday.new(url: url) do |builder|
               # The order below IS important
@@ -272,16 +344,18 @@ module Fastlane
               builder.response(:follow_redirects)
               builder.adapter(Faraday.default_adapter)
             end
+            conn.headers[:authorization] = "Bearer #{ENV['FL_GITHUB_RELEASE_API_BEARER']}"
+            conn.get('', params)
+          end
 
-            conn.headers[:authorization] = Faraday::Utils.basic_header_from(ENV["GITHUB_USER_NAME"], ENV["GITHUB_API_TOKEN"])
-            response = conn.get('')
-            contributor_details = JSON.parse(response.body)
-
+          def store_github_data(repo_details, contributors, public_github_repo)
             self.data[:github_stars] = repo_details["stargazers_count"].to_i
             self.data[:github_subscribers] = repo_details["subscribers_count"].to_i
             self.data[:github_issues] = repo_details["open_issues_count"].to_i
             self.data[:github_forks] = repo_details["forks_count"].to_i
-            self.data[:github_contributors] = contributor_details.count
+            self.data[:github_contributors] = contributors
+            self.data[:github_archived] = repo_details["archived"] == true
+            self.data[:public_github_repo] = public_github_repo
 
             cache_data = self.cache[self.name]
 
@@ -290,13 +364,8 @@ module Fastlane
             cache_data[:github_issues] = self.data[:github_issues]
             cache_data[:github_forks] = self.data[:github_forks]
             cache_data[:github_contributors] = self.data[:github_contributors]
-          rescue => ex
-            puts("error fetching #{self}")
-            puts(self.homepage)
-            puts("Chances are high you exceeded the GitHub API limit")
-            puts(ex)
-            puts(ex.backtrace)
-            raise ex
+            cache_data[:github_archived] = self.data[:github_archived]
+            cache_data[:public_github_repo] = self.data[:public_github_repo]
           end
         end
 

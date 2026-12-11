@@ -40,6 +40,41 @@ describe Screengrab::ReportsGenerator do
     end
   end
 
+  describe "framed screenshots" do
+    around do |example|
+      Dir.mktmpdir do |dir|
+        @dir = dir
+        example.run
+      end
+    end
+
+    before do
+      FileUtils.mkdir_p(File.join(@dir, "en-US", "images", "phoneScreenshots"))
+      allow(Screengrab).to receive(:config).and_return({ output_directory: @dir, skip_open_summary: true })
+    end
+
+    def generate(*names)
+      names.each { |name| File.write(File.join(@dir, "en-US", "images", "phoneScreenshots", name), "") }
+      described_class.new.generate
+      File.read(File.join(@dir, "screenshots.html"))
+    end
+
+    it "lets the page switch to the framed screenshot when frameit wrote one" do
+      html = generate("01Main.png", "01Main_framed.png", "02Detail.png")
+
+      expect(html).to include(%(id="framedToggle"))
+      expect(html).to include(%(data-original="./en-US/images/phoneScreenshots/01Main.png" data-framed="./en-US/images/phoneScreenshots/01Main_framed.png"))
+      expect(html).not_to include(%(data-original="./en-US/images/phoneScreenshots/02Detail.png"))
+    end
+
+    it "has no toggle without framed screenshots" do
+      html = generate("01Main.png")
+
+      expect(html).not_to include(%(id="framedToggle"))
+      expect(html).not_to include("data-framed=")
+    end
+  end
+
   describe "image viewer" do
     # The viewer runs in the browser and cannot be exercised here: this only guards against
     # file names going back into innerHTML (CodeQL js/xss-through-dom)

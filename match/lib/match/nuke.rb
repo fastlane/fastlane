@@ -66,6 +66,14 @@ module Match
       if (self.certs + self.profiles + self.files).count > 0
         unless params[:skip_confirmation]
           UI.error("---")
+          UI.error("Warning: This is a destructive action")
+          if self.safe_remove_certs
+            UI.error("The provisioning profiles listed above will be deleted from the Apple Developer Portal and from match storage;")
+            UI.error("the certificates will be removed from match storage without being revoked.")
+          else
+            UI.error("The certificates listed above will be revoked and the provisioning profiles deleted on the Apple Developer Portal,")
+            UI.error("and both will be deleted from match storage.")
+          end
           remove_or_revoke_message = self.safe_remove_certs ? "remove" : "revoke"
           UI.error("Are you sure you want to completely delete and #{remove_or_revoke_message} all the")
           UI.error("certificates and delete provisioning profiles listed above? (y/n)")
@@ -128,6 +136,7 @@ module Match
       prov_types = [:development] if cert_type == :development
       prov_types = [:appstore, :adhoc, :developer_id] if cert_type == :distribution
       prov_types = [:enterprise] if cert_type == :enterprise
+      prov_types = [:developer_id] if cert_type == :developer_id_application
 
       # Get all iOS and macOS profile
       self.profiles = []
@@ -147,7 +156,7 @@ module Match
         certificate_type(ct).flat_map do |cert|
           Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: cert })
         end
-      end.flatten
+      end.flatten.uniq(&:id) # the G2 query also returns DEVELOPER_ID_APPLICATION certificates
 
       # Finds all the .cer and .p12 files in the file storage
       certs = []
@@ -385,6 +394,12 @@ module Match
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_INSTALLER_DISTRIBUTION
         ]
+      when :developer_id_installer
+        # Same limit as cert, which can't create these with an API key
+        UI.user_error!("As of 2021-11-09, the App Store Connect API does not allow accessing DEVELOPER_ID_INSTALLER with the API Key. Log in with your Apple ID to nuke developer_id_installer certificates.") unless Spaceship::ConnectAPI.token.nil?
+        return [
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER
+        ]
       when :distribution
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_APP_DISTRIBUTION,
@@ -400,6 +415,12 @@ module Match
       when :enterprise
         return [
           Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
+        ]
+      when :developer_id_application
+        # cert creates G2 certificates, which the API can't filter on, so ask for both (#29784)
+        return [
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_APPLICATION,
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_APPLICATION_G2
         ]
       else
         raise "Unknown type '#{type}'"

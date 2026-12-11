@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "type": "certificates",
+      "id": "PAYCERT01",
+      "attributes": {
+        "serialNumber": "1A2B3C4D5E6F7A8",
+        "certificateContent": "content",
+        "displayName": "merchant.com.example",
+        "platform": null,
+        "name": "Apple Pay Payment Processing:merchant.com.example",
+        "expirationDate": "2027-01-08T10:00:00.000+0000",
+        "certificateType": "APPLE_PAY"
+      },
+      "links": {
+        "self": "https://developer.apple.com:443/services-account/v1/certificates/PAYCERT01"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://developer.apple.com:443/services-account/v1/merchantIds/6C88L545BC/certificates"
+  },
+  "meta": {
+    "paging": {
+      "total": 1,
+      "limit": 200
+    }
+  }
+}

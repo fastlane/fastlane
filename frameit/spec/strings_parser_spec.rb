@@ -45,6 +45,19 @@ describe Frameit do
         end
       end
 
+      describe "a path with shell characters" do
+        it "reads the file without running them" do
+          Dir.mktmpdir do |tmp|
+            dir = File.join(tmp, "en-US$(touch${IFS}injected)")
+            FileUtils.mkdir_p(dir)
+            File.binwrite(File.join(dir, "title.strings"), "\"a\" = \"b\";\n".encode("UTF-16"))
+            result = Dir.chdir(tmp) { Frameit::StringsParser.parse(File.join(dir, "title.strings")) }
+            expect(File.exist?(File.join(tmp, "injected"))).to be(false)
+            expect(result).to eq({ "a" => "b" })
+          end
+        end
+      end
+
       describe "failure parsing" do
         it "logs a helpful message on a bad file" do
           expect(Frameit::UI).to receive(:error).with(/.*translations.bad.strings line 2:/)

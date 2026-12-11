@@ -35,6 +35,11 @@ module Match
       (base_environment_variable_name(app_identifier: app_identifier, type: type, platform: platform) + ["certificate-name"]).join("_")
     end
 
+    # The UID in a certificate's subject: for a pass type ID certificate, its Pass Type ID
+    def self.cert_user_id(cert_path)
+      OpenSSL::X509::Certificate.new(File.binread(cert_path)).subject.to_a.find { |key, _value, _type| key == "UID" }&.[](1)
+    end
+
     def self.get_cert_info(cer_certificate)
       # can receive a certificate path or the file data
       begin
@@ -75,6 +80,12 @@ module Match
       cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
       now = Time.now.utc
       return (now <=> cert.not_after) == -1
+    end
+
+    def self.cert_expires_within_days?(cer_certificate_path, days)
+      return false unless days.to_i > 0
+      cert = OpenSSL::X509::Certificate.new(File.binread(cer_certificate_path))
+      return cert.not_after - Time.now.utc < days.to_i * 24 * 60 * 60
     end
 
     def self.base_environment_variable_name(app_identifier: nil, type: nil, platform: :ios)

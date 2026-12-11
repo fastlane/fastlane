@@ -20,6 +20,7 @@ module Snapshot
 
       @data_by_language = {}
       @data_by_screen = {}
+      @framed_paths = {}
 
       Dir[File.join(screens_path, "*")].each do |language_folder|
         language = File.basename(language_folder)
@@ -37,6 +38,7 @@ module Snapshot
             @data_by_screen[screen_name][output_name] ||= {}
 
             resulting_path = File.join('.', language, file_name)
+            @framed_paths[resulting_path] = framed_path(resulting_path) if File.exist?(framed_path(screenshot))
             @data_by_language[language][output_name] << resulting_path
             @data_by_screen[screen_name][output_name][language] = resulting_path
             break # to not include iPhone 6 and 6 Plus (name is contained in the other name)
@@ -54,18 +56,27 @@ module Snapshot
       system("open", export_path) unless Snapshot.config[:skip_open_summary]
     end
 
+    # frameit writes the framed screenshot next to the original
+    def framed_path(path)
+      path.sub(/\.png\z/, '_framed.png')
+    end
+
     def xcode_9_and_above_device_name_mappings
       {
         # snapshot in Xcode 9 saves screenshots with the SIMULATOR_DEVICE_NAME
         # which includes spaces
+        'iPhone Duo' => "iPhone Duo",
+        'iPhone Air' => "iPhone Air",
         'iPhone 18 Pro Max' => "iPhone 18 Pro Max",
         'iPhone 18 Pro' => "iPhone 18 Pro",
         'iPhone 17 Pro Max' => "iPhone 17 Pro Max",
         'iPhone 17 Pro' => "iPhone 17 Pro",
+        'iPhone 17e' => "iPhone 17e",
         'iPhone 17' => "iPhone 17",
         'iPhone 16 Pro Max' => "iPhone 16 Pro Max",
         'iPhone 16 Pro' => "iPhone 16 Pro",
         'iPhone 16 Plus' => "iPhone 16 Plus",
+        'iPhone 16e' => "iPhone 16e",
         'iPhone 16' => "iPhone 16",
         'iPhone 15 Pro Max' => "iPhone 15 Pro Max",
         'iPhone 15 Pro' => "iPhone 15 Pro",
@@ -104,6 +115,23 @@ module Snapshot
         'iPhone 5' => "iPhone 5 (4-Inch)",
         'iPhone SE' => "iPhone SE",
         'iPhone 4s' => "iPhone 4s (3.5-Inch)",
+        'iPad Pro 13-inch (M5) (16GB)' => 'iPad Pro 13-inch (M5) (16GB)',
+        'iPad Pro 13-inch (M5)' => 'iPad Pro 13-inch (M5)',
+        'iPad Pro 13-inch (M4) (16GB)' => 'iPad Pro 13-inch (M4) (16GB)',
+        'iPad Pro 13-inch (M4)' => 'iPad Pro 13-inch (M4)',
+        'iPad Pro 11-inch (M5) (16GB)' => 'iPad Pro 11-inch (M5) (16GB)',
+        'iPad Pro 11-inch (M5)' => 'iPad Pro 11-inch (M5)',
+        'iPad Pro 11-inch (M4) (16GB)' => 'iPad Pro 11-inch (M4) (16GB)',
+        'iPad Pro 11-inch (M4)' => 'iPad Pro 11-inch (M4)',
+        'iPad Air 13-inch (M4)' => 'iPad Air 13-inch (M4)',
+        'iPad Air 13-inch (M3)' => 'iPad Air 13-inch (M3)',
+        'iPad Air 13-inch (M2)' => 'iPad Air 13-inch (M2)',
+        'iPad Air 11-inch (M4)' => 'iPad Air 11-inch (M4)',
+        'iPad Air 11-inch (M3)' => 'iPad Air 11-inch (M3)',
+        'iPad Air 11-inch (M2)' => 'iPad Air 11-inch (M2)',
+        'iPad mini (A20 Pro)' => 'iPad mini (A20 Pro)',
+        'iPad mini (A17 Pro)' => 'iPad mini (A17 Pro)',
+        'iPad (A16)' => 'iPad (A16)',
         'iPad 2' => 'iPad 2',
         'iPad Air (5th generation)' => 'iPad Air (5th generation)',
         'iPad Air (4th generation)' => 'iPad Air (4th generation)',
@@ -136,6 +164,7 @@ module Snapshot
         'iPad Pro (12.9-inch) (4th generation)' => 'iPad Pro (12.9-inch) (4th generation)',
         'iPad Pro (12.9-inch) (3rd generation)' => 'iPad Pro (12.9-inch) (3rd generation)',
         'iPad Pro (12.9-inch) (2nd generation)' => 'iPad Pro (12.9-inch) (2nd generation)',
+        'iPad Pro (12.9-inch) (1st generation)' => 'iPad Pro (12.9-inch) (1st generation)',
         'iPad Pro (12.9-inch)' => 'iPad Pro (12.9-inch)',
         'iPad Pro (12.9 inch)' => 'iPad Pro (12.9-inch)', # iOS 10.3.1 simulator
         'iPad Pro' => 'iPad Pro (12.9-inch)', # iOS 9.3 simulator

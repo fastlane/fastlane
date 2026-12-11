@@ -12,6 +12,9 @@ require_relative 'error_handler'
 
 module Gym
   class Runner
+    # @return (Float) Seconds spent in `xcodebuild archive` or `build`
+    attr_reader :build_time
+
     # @return (String) The path to the resulting ipa
     def run
       unless Gym.config[:skip_build_archive]
@@ -118,12 +121,14 @@ module Gym
     def build_app
       command = BuildCommandGenerator.generate
       print_command(command, "Generated Build Command") if FastlaneCore::Globals.verbose?
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       FastlaneCore::CommandExecutor.execute(command: command,
                                           print_all: true,
                                       print_command: !Gym.config[:silent],
                                               error: proc do |output|
                                                 ErrorHandler.handle_build_error(output)
                                               end)
+      @build_time = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
 
       unless Gym.config[:skip_archive]
         mark_archive_as_built_by_gym(BuildCommandGenerator.archive_path)
@@ -242,7 +247,8 @@ module Gym
                                               end)
       puts("") # new line
 
-      UI.success("Successfully exported and compressed dSYM file")
+      UI.success("Successfully exported and compressed dSYM file:")
+      UI.message(output_path)
     end
 
     # Moves over the binary and dsym file to the output directory
@@ -387,7 +393,7 @@ module Gym
 
     # Create AppStoreInfo.plist using swinfo for iOS app-store exports
     def generate_appstore_info(ipa_path)
-      return unless Gym.config[:generate_appstore_info] && Gym.building_for_ios? && Gym.config[:export_method] == 'app-store'
+      return unless Gym.config[:generate_appstore_info] && Gym.building_for_ios? && Gym.legacy_export_method == 'app-store'
 
       swinfo_plist_path = File.join(File.expand_path(Gym.config[:output_directory]), "AppStoreInfo.plist")
       swinfo_path = File.join(FastlaneCore::Helper.xcode_path, "usr/bin/swinfo")

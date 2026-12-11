@@ -63,4 +63,15 @@ describe Fastlane::Helper::AgvtoolHelper do
     end.to raise_error(described_class::DamagedProjectError)
     expect(File.binread(pbxproj)).to eq(original)
   end
+
+  it 'keeps a real agvtool from nesting the version into the Info.plist', requires_xcode: true do
+    original = File.binread(info_plist)
+    allow(Fastlane::Actions).to receive(:sh).and_wrap_original { |sh, command| sh.call(command, log: false) }
+    stub_const('ENV', ENV.to_h.merge('FORCE_SH_DURING_TESTS' => '1'))
+
+    expect do
+      described_class.run("cd #{@folder.shellescape} && agvtool new-marketing-version '1.0&x'", folder: @folder)
+    end.to raise_error(described_class::DamagedProjectError, %r{Example/Info.plist})
+    expect(File.binread(info_plist)).to eq(original)
+  end
 end

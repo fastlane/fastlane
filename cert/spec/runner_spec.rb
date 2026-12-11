@@ -32,7 +32,7 @@ describe Cert do
       before do
         allow(FastlaneCore::Helper).to receive(:mac?).and_return(false)
         csr = double("csr", to_pem: "csr")
-        allow(Spaceship::ConnectAPI::Certificate).to receive(:create_certificate_signing_request).and_return([csr, "pkey"])
+        allow(Spaceship::ConnectAPI::Certificate).to receive(:create_certificate_signing_request).and_return([csr, double("pkey", to_pem: "pkey")])
         allow(Spaceship::ConnectAPI::Certificate).to receive(:create).and_return(stub_certificate)
         Cert.config = FastlaneCore::Configuration.create(Cert::Options.available_options, output_path: temp)
       end
@@ -54,6 +54,96 @@ describe Cert do
         create_certificate
         expect(File.read(private_key_path)).to eq("pkey")
         expect(File.stat(private_key_path).mode & 0o777).to eq(0o600) unless FastlaneCore::Helper.windows?
+      end
+
+      it "writes an EC private key as PEM" do
+        key = OpenSSL::PKey::EC.generate("prime256v1")
+        allow(Spaceship::ConnectAPI::Certificate).to receive(:create_certificate_signing_request).and_return([double("csr", to_pem: "csr"), key])
+        create_certificate
+        expect(OpenSSL::PKey.read(File.read(private_key_path)).to_der).to eq(key.to_der)
+      end
+    end
+
+    describe "certificates bound to an identifier" do
+      let(:temp) { Dir.mktmpdir('fl_spec_cert') }
+      let(:pass_type_id) { double("pass type ID", id: "PASSID") }
+      let(:merchant_id) { double("merchant ID", id: "MERCHANTID") }
+
+      before do
+        allow(FastlaneCore::Helper).to receive(:mac?).and_return(false)
+        allow(Spaceship::ConnectAPI).to receive(:login).and_return(nil)
+        allow(Spaceship::ConnectAPI::PassTypeId).to receive(:find).with("pass.com.example.mypass").and_return(pass_type_id)
+        allow(Spaceship::ConnectAPI::MerchantId).to receive(:find).with("merchant.com.example").and_return(merchant_id)
+      end
+
+      after do
+        FileUtils.rm_rf(temp)
+        ENV.delete("CER_CERTIFICATE_ID")
+        ENV.delete("CER_FILE_PATH")
+      end
+
+      def configure(options)
+        Cert.config = FastlaneCore::Configuration.create(Cert::Options.available_options, { output_path: temp }.merge(options))
+      end
+
+      it "lists the certificates of the pass type ID" do
+        configure(type: "pass_type_id", identifier: "pass.com.example.mypass")
+        certificate = stub_certificate
+        expect(pass_type_id).to receive(:fetch_all_certificates).with(filter: { certificateType: "PASS_TYPE_ID" }).and_return([certificate])
+        expect(Spaceship::ConnectAPI::Certificate).not_to receive(:all)
+
+        expect(Cert::Runner.new.certificates).to eq([certificate])
+      end
+
+      it "lists the certificates of the merchant ID" do
+        configure(type: "apple_pay", identifier: "merchant.com.example")
+        expect(merchant_id).to receive(:fetch_all_certificates).with(filter: { certificateType: "APPLE_PAY" }).and_return([])
+
+        expect(Cert::Runner.new.certificates).to eq([])
+      end
+
+      it "creates a pass certificate linked to the pass type ID" do
+        configure(type: "pass_type_id", identifier: "pass.com.example.mypass")
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:create_certificate_signing_request).with(certificate_type: "PASS_TYPE_ID").and_call_original
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:create).with(hash_including(certificate_type: "PASS_TYPE_ID", pass_type_id: "PASSID")).and_return(stub_certificate)
+
+        Cert::Runner.new.create_certificate
+      end
+
+      it "creates an Apple Pay certificate linked to the merchant ID" do
+        configure(type: "apple_pay", identifier: "merchant.com.example")
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:create_certificate_signing_request).with(certificate_type: "APPLE_PAY").and_call_original
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:create).with(hash_including(certificate_type: "APPLE_PAY", merchant_id: "MERCHANTID")).and_return(stub_certificate)
+
+        Cert::Runner.new.create_certificate
+      end
+
+      it "checks an Apple Pay certificate is installed as an identity, not a code signing one" do
+        configure(type: "apple_pay", identifier: "merchant.com.example")
+        allow(FastlaneCore::Helper).to receive(:mac?).and_return(true)
+        ENV["CER_FILE_PATH"] = "cert.cer"
+        ENV["CER_KEYCHAIN_PATH"] = "test.keychain"
+        runner = Cert::Runner.new
+        allow(runner).to receive(:run)
+        expect(FastlaneCore::CertChecker).to receive(:installed_identity?).with("cert.cer", in_keychain: "test.keychain").and_return(true)
+        expect(FastlaneCore::CertChecker).not_to receive(:installed?)
+
+        expect(runner.launch).to eq("cert.cer")
+      ensure
+        ENV.delete("CER_KEYCHAIN_PATH")
+      end
+
+      it "needs an identifier" do
+        configure(type: "pass_type_id")
+
+        expect { Cert::Runner.new.run }.to raise_error("Type 'pass_type_id' needs the pass type ID in `identifier`")
+      end
+
+      it "fails when the identifier is not registered" do
+        configure(type: "apple_pay", identifier: "merchant.com.missing")
+        allow(Spaceship::ConnectAPI::MerchantId).to receive(:find).with("merchant.com.missing").and_return(nil)
+
+        expect { Cert::Runner.new.certificates }.to raise_error("Couldn't find the merchant ID 'merchant.com.missing', register it on the Developer Portal first")
       end
     end
 

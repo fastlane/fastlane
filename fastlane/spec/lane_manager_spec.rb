@@ -53,6 +53,22 @@ describe Fastlane do
           expect(lanes[:android][:robot].description).to eq([])
         end
 
+        it "measures the lane duration with the monotonic clock when the wall clock jumps" do
+          wall_time = Time.at(1000)
+          fastfile = double('fastfile')
+          runner = double('runner', available_lanes: ['empty'])
+          allow(Fastlane::FastFile).to receive(:new).and_return(fastfile)
+          allow(fastfile).to receive(:is_platform_block?).and_return(false)
+          allow(fastfile).to receive(:runner).and_return(runner)
+          allow(runner).to receive(:execute) { wall_time = Time.at(500) }
+          allow(Time).to receive(:now) { wall_time }
+          allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 360.0)
+          allow(described_class).to receive(:skip_docs?).and_return(true)
+          expect(described_class).to receive(:finish_fastlane).with(anything, 6, nil)
+
+          described_class.cruise_lane(nil, 'empty')
+        end
+
         it "Does output a summary table when FASTLANE_SKIP_ACTION_SUMMARY ENV variable is not set" do
           ENV["FASTLANE_SKIP_ACTION_SUMMARY"] = nil
           expect(Terminal::Table).to(receive(:new).with(title: "fastlane summary".green, headings: anything, rows: anything))

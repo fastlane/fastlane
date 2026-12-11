@@ -82,8 +82,10 @@ describe Fastlane do
       end
 
       it "lists every action with a summary, and none fails" do
-        # The broken_action fixture, which other examples require, is not an action and stays defined once loaded
-        hide_const("Fastlane::Actions::BrokenAction")
+        # Fixture actions that other examples load stay defined, and some are broken on purpose
+        Fastlane::Actions.constants.each do |name|
+          hide_const("Fastlane::Actions::#{name}") if Fastlane::Actions.const_source_location(name)&.first.to_s.include?("/spec/fixtures/")
+        end
         json = Fastlane::ActionsList.generate_json
 
         expect(json[:version]).to eq(1)

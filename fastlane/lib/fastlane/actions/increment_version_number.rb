@@ -75,6 +75,9 @@ module Fastlane
           end
         end
 
+        # agvtool exits 0 after emptying project.pbxproj on '/' and corrupting Info.plist on '&' or '\'.
+        UI.user_error!("The version number (#{next_version_number}) cannot contain '/', '&' or '\\': agvtool would corrupt the project") if next_version_number.to_s =~ %r{[/&\\]}
+
         command = [
           command_prefix,
           "agvtool new-marketing-version #{next_version_number.to_s.strip.shellescape}"
@@ -136,7 +139,7 @@ module Fastlane
       def self.details
         [
           "This action will increment the version number.",
-          "You first have to set up your Xcode project, if you haven't done it already: [https://developer.apple.com/library/ios/qa/qa1827/_index.html](https://developer.apple.com/library/ios/qa/qa1827/_index.html)."
+          "Set up your Xcode project first, if you haven't already, following Apple's [QA1827](https://developer.apple.com/library/archive/qa/qa1827/_index.html). That guide is archived and shows older versions of Xcode. Run `man agvtool` for details on the tool this action uses."
         ].join("\n")
       end
 

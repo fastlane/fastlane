@@ -61,6 +61,15 @@ module Match
       UI.user_error!("Couldn't find bundle identifier '#{app_identifier}' for the user '#{username}'")
     end
 
+    def pass_type_id_exists(username: nil, pass_type_identifier: nil)
+      return if Spaceship::ConnectAPI::PassTypeId.find(pass_type_identifier)
+
+      UI.error("A Pass Type ID with identifier '#{pass_type_identifier}' needs to exist in order to create a Pass Type ID certificate for it")
+      UI.error("You can register one at https://developer.apple.com/account/resources/identifiers/list/passTypeId")
+      UI.error("Make sure to run `fastlane match` with the same user and team every time.")
+      UI.user_error!("Couldn't find Pass Type ID '#{pass_type_identifier}' for the user '#{username}'")
+    end
+
     def certificates_exists(username: nil, certificate_ids: [], platform:, profile_type:, cached_certificates:)
       certificates = cached_certificates
       certificates ||= Match::Portal::Fetcher.certificates(platform: platform, profile_type: profile_type)

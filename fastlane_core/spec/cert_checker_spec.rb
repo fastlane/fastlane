@@ -51,6 +51,51 @@ describe FastlaneCore do
       end
     end
 
+    describe '#installed_identity?' do
+      let(:cert_path) { "./fastlane_core/spec/fixtures/certificates/AppleWWDRCAG6.pem" }
+      let(:sha1) { FastlaneCore::CertChecker.sha1_fingerprint(cert_path) }
+
+      before do
+        allow(FastlaneCore::CertChecker).to receive(:install_missing_wwdr_certificates)
+      end
+
+      it 'installs the missing WWDR certificates first, as the identity is only valid with its issuer' do
+        allow(FastlaneCore::Helper).to receive(:keychain_path).with("test.keychain").and_return("/a b.keychain-db")
+        expect(FastlaneCore::CertChecker).to receive(:install_missing_wwdr_certificates).with(in_keychain: "/a b.keychain-db").ordered
+        expect(Security::Identity).to receive(:find).with(policy: nil, keychain: "/a b.keychain-db").ordered.and_return([Security::Identity.send(:new, sha1, "Pass Type ID: pass.com.example")])
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: "test.keychain")).to be(true)
+      end
+
+      it 'says why macOS does not accept a certificate that is in the keychain' do
+        allow(Security::Identity).to receive(:find).with(policy: nil, keychain: nil).and_return([])
+        allow(Security::Identity).to receive(:find).with(policy: nil, valid_only: false, keychain: nil).and_return([Security::Identity.send(:new, sha1, "Pass Type ID: pass.com.example", "CSSMERR_TP_NOT_TRUSTED")])
+        expect(FastlaneCore::UI).to receive(:error).with("The certificate '#{cert_path}' is in the keychain, but macOS does not accept it: CSSMERR_TP_NOT_TRUSTED")
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path)).to be(false)
+      end
+
+      it 'finds the certificate among the identities of any policy' do
+        allow(FastlaneCore::Helper).to receive(:keychain_path).with("test.keychain").and_return("/a b.keychain-db")
+        expect(Security::Identity).to receive(:find).with(policy: nil, keychain: "/a b.keychain-db").and_return([Security::Identity.send(:new, sha1, "Apple Pay Payment Processing:merchant.com.example")])
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path, in_keychain: "test.keychain")).to be(true)
+      end
+
+      it 'is false when the certificate is not an identity' do
+        allow(Security::Identity).to receive(:find).and_return([Security::Identity.send(:new, "AAAA", "Apple Development: someone (TEAM)")])
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path)).to be(false)
+      end
+
+      it 'is false when the keychain cannot be searched' do
+        allow(Security::Identity).to receive(:find).and_raise(Security::Error.new(50, "security: not allowed\n"))
+        expect(FastlaneCore::UI).to receive(:error).with("Could not list the identities: security: not allowed (status 50)")
+
+        expect(FastlaneCore::CertChecker.installed_identity?(cert_path)).to be(false)
+      end
+    end
+
     describe '#installed_wwdr_certificates' do
       let(:cert) do
         cert = OpenSSL::X509::Certificate.new
@@ -116,6 +161,9 @@ describe FastlaneCore do
     end
 
     describe '#install_missing_wwdr_certificates' do
+      # Before any of the listed certificates expires
+      before { allow(Time).to receive(:now).and_return(Time.utc(2026, 12, 1)) }
+
       it 'should install all official WWDR certificates' do
         allow(FastlaneCore::CertChecker).to receive(:wwdr_keychain).and_return('login.keychain')
         allow(FastlaneCore::CertChecker).to receive(:installed_wwdr_certificates).and_return([])
@@ -135,6 +183,16 @@ describe FastlaneCore do
         expect(FastlaneCore::CertChecker).to receive(:install_wwdr_certificate).with('G6', { keychain: "login.keychain" })
         expect(FastlaneCore::CertChecker).to receive(:install_wwdr_certificate).with('DEV-ID-G1', { keychain: "login.keychain" })
         FastlaneCore::CertChecker.install_missing_wwdr_certificates
+      end
+
+      it 'should leave out an expired certificate without downloading it' do
+        allow(Time).to receive(:now).and_return(Time.utc(2027, 2, 1, 22, 12, 16)) # just after DEV-ID-G1 expired
+        allow(FastlaneCore::CertChecker).to receive(:wwdr_keychain).and_return('login.keychain')
+        allow(FastlaneCore::CertChecker).to receive(:installed_wwdr_certificates).and_return(['G2', 'G3', 'G4', 'G5', 'G6', 'DEV-ID-G2'])
+        expect(FastlaneCore::CertChecker).not_to receive(:install_wwdr_certificate)
+        expect(Open3).not_to receive(:capture3)
+
+        expect(FastlaneCore::CertChecker.install_missing_wwdr_certificates).to be(0)
       end
 
       it 'should download the WWDR certificate from correct URL' do
@@ -203,6 +261,22 @@ describe FastlaneCore do
         expect(FastlaneCore::UI).to receive(:important).with(%r{\ANot installing WWDR certificate 'G6': the download from https://www.apple.com/certificateauthority/AppleWWDRCAG6.cer is not the certificate fastlane expects \(SHA-256 \h{64}\)\z})
 
         expect(FastlaneCore::CertChecker.install_wwdr_certificate('G6', keychain: 'login.keychain')).to be(false)
+      end
+
+      describe 'checking the expiry date' do
+        it 'should not download a certificate that has expired' do
+          allow(Time).to receive(:now).and_return(Time.utc(2027, 2, 1, 22, 12, 16))
+          expect(Open3).not_to receive(:capture3)
+          expect(Security::Certificate).not_to receive(:import)
+          expect(FastlaneCore::UI).to receive(:important).with("Not installing WWDR certificate 'DEV-ID-G1': it expired on 2027-02-01")
+
+          expect(FastlaneCore::CertChecker.install_wwdr_certificate('DEV-ID-G1', keychain: 'login.keychain')).to be(false)
+        end
+
+        it 'should list the expiry date of the certificate the hash pins' do
+          g6 = WWDRCA_CERTIFICATES.find { |c| c[:alias] == 'G6' }
+          expect(OpenSSL::X509::Certificate.new(apple_wwdr_g6).not_after).to eq(g6[:expires_at])
+        end
       end
 
       it 'should fail when the download is not a certificate, without importing' do

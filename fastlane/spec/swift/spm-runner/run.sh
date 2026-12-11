@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs a lane through the Swift Package Manager runner built from this checkout, in the situations the runner
 # has to handle, and checks which fastlane ran or that the runner stopped. macOS only (lsof, ::1).
-# Usage: fastlane/spec/swift/spm-runner/run.sh   (needs swift, bundle and python3)
+# Usage: fastlane/spec/swift/spm-runner/run.sh   (needs swift, bundle and python3, and the Swift sources
+# generated first with `bundle exec fastlane generate_swift_sources`, as CI does)
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repository=$(cd "$here/../../../.." && pwd)
@@ -91,6 +92,30 @@ if [ $status -eq 1 ] && ! grep -q "Fatal error" "$work/run.log"; then
   echo "PASS  a failed lane: exit 1"
 else
   echo "FAIL  a failed lane: exit $status, expected 1"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
+fi
+
+# A lane that keeps running after a failed action: the server acknowledges the runner's cancel before the lane ends
+(cd "$work/project" && perl -e 'alarm 30; exec @ARGV' "$runner" lane failThenContinue swiftServerPort "$(free_port)" > "$work/run.log" 2>&1)
+status=$?
+if [ $status -eq 1 ]; then
+  echo "PASS  a lane continuing after a failed action: exit 1"
+else
+  echo "FAIL  a lane continuing after a failed action: exit $status, expected 1"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
+fi
+
+# Custom actions in the project's fastlane/actions, called through the public RubyCommand, runner and parse functions.
+# Last, because the fastlane folder it adds would change what the scenarios above run in.
+mkdir -p "$work/project/fastlane"
+cp -R "$here/actions" "$work/project/fastlane/actions"
+rm -f "$work/marker"
+(cd "$work/project" && env SPM_RUNNER_MARKER="$work/marker" perl -e 'alarm 30; exec @ARGV' "$runner" lane customAction swiftServerPort "$(free_port)" > "$work/run.log" 2>&1)
+status=$?
+expected="hash=hello array=a,b bool=true int=3"
+result=$(cat "$work/marker" 2>/dev/null || echo "no result")
+if [ $status -eq 0 ] && [ "$result" = "$expected" ]; then
+  echo "PASS  custom actions: $result"
+else
+  echo "FAIL  custom actions: exit $status, $result, expected $expected"; sed 's/^/      /' "$work/run.log"; failures=$((failures + 1))
 fi
 
 exit $failures

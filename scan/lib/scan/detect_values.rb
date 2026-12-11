@@ -48,26 +48,14 @@ module Scan
         Scan.project.select_scheme
       end
 
-      devices = Scan.config[:devices] || Array(Scan.config[:device]) # important to use Array(nil) for when the value is nil
-      if devices.count > 0
-        detect_simulator(devices, '', '', '', nil)
-      elsif Scan.project && Scan.config[:destination] && Scan.project.xcodebuild_settings_lookup_disallowed_by
-        # The destination already says where to test, so don't read build settings to pick a default simulator
-        verify_simulator_options_without_devices
-      elsif Scan.project
-        # Picking a default simulator reads the project's supported platforms
-        Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: %w(device devices destination))
-        if Scan.project.ios?
-          # An iPhone 5s is a reasonably small and useful default for tests
-          detect_simulator(devices, 'iOS', 'IPHONEOS_DEPLOYMENT_TARGET', 'iPhone 5s', nil)
-        elsif Scan.project.tvos?
-          detect_simulator(devices, 'tvOS', 'TVOS_DEPLOYMENT_TARGET', 'Apple TV 1080p', 'TV')
-        end
-      end
+      select_simulators
 
       detect_destination
 
       default_derived_data
+
+      # xcodebuild runs from the package directory, scan reads derived data from the current one
+      Scan.config[:derived_data_path] = File.expand_path(Scan.config[:derived_data_path]) if Scan.config[:package_path] && Scan.config[:derived_data_path].to_s != ""
 
       coerce_to_array_of_strings(:only_testing)
       coerce_to_array_of_strings(:skip_testing)
@@ -114,6 +102,43 @@ module Scan
       # Array type
       config_value = config_value.split(',') unless config_value.kind_of?(Array)
       Scan.config[config_key] = config_value.map(&:to_s)
+    end
+
+    # Pick the simulators from device(s) or destination, or a default for the project's platform
+    def self.select_simulators
+      # important to use Array(nil) for when the value is nil
+      explicit_devices = Scan.config[:devices] || Array(Scan.config[:device])
+      # With build settings lookups disallowed, `destination` is passed through to xcodebuild as is
+      lookup_disallowed = Scan.project&.xcodebuild_settings_lookup_disallowed_by
+      destination_devices, destination_udids = lookup_disallowed ? [[], []] : devices_from_destination(Scan.config[:destination])
+      if explicit_devices.any?
+        if destination_devices.any? || destination_udids.any?
+          UI.important("Both `device(s)` and `destination` provided; simulators are selected by `device(s)`, but xcodebuild still runs on `destination`")
+        end
+        destination_devices = []
+        destination_udids = []
+      end
+
+      devices = explicit_devices.any? ? explicit_devices : destination_devices
+      if devices.any? || destination_udids.any?
+        detect_simulator(devices, '', '', '', nil, destination_udids)
+      elsif Scan.project && Scan.config[:destination] && Scan.project.xcodebuild_settings_lookup_disallowed_by
+        # The destination already says where to test, so don't read build settings to pick a default simulator
+        verify_simulator_options_without_devices
+      elsif Scan.config[:destination] && !destination_includes_simulator?(Scan.config[:destination])
+        # A device, generic device or Mac destination: no simulator to pick, the host may have none
+        ignored = [:reset_simulator, :reinstall_app, :prelaunch_simulator, :include_simulator_logs].select { |option| Scan.config[option] }
+        UI.important("Ignoring #{ignored.map { |option| "`#{option}`" }.join(', ')}: `destination` has no simulator") if ignored.any?
+      elsif Scan.project
+        # Picking a default simulator reads the project's supported platforms
+        Scan.project.verify_xcodebuild_settings_lookup_allowed!("SUPPORTED_PLATFORMS", option: %w(device devices destination))
+        if Scan.project.ios?
+          # An iPhone 5s is a reasonably small and useful default for tests
+          detect_simulator(devices, 'iOS', 'IPHONEOS_DEPLOYMENT_TARGET', 'iPhone 5s', nil)
+        elsif Scan.project.tvos?
+          detect_simulator(devices, 'tvOS', 'TVOS_DEPLOYMENT_TARGET', 'Apple TV 1080p', 'TV')
+        end
+      end
     end
 
     def self.default_derived_data
@@ -229,7 +254,34 @@ module Scan
       /\s(?=\([\d\.]+\)$)/
     end
 
-    def self.detect_simulator(devices, requested_os_type, deployment_target_key, default_device_name, simulator_type_descriptor)
+    # A destination without a platform (e.g. only `id=`) may be a simulator
+    def self.destination_includes_simulator?(destination_value)
+      Array(destination_value).compact.any? do |destination|
+        pairs = destination.split(',').select { |pair| pair.include?('=') }.map { |pair| pair.split('=', 2).map(&:strip) }
+        platform = pairs.find { |key, _| key.delete_prefix('generic/') == 'platform' }&.last
+        platform.nil? || platform.downcase.include?('simulator')
+      end
+    end
+
+    # Returns [names_with_optional_os, udids] for simulator destinations
+    def self.devices_from_destination(destination_value)
+      names = []
+      udids = []
+      Array(destination_value).compact.each do |destination|
+        fields = destination.split(',').select { |pair| pair.include?('=') }.to_h { |pair| pair.split('=', 2).map(&:strip) }
+        next unless fields['platform'].to_s.downcase.include?('simulator')
+
+        if fields['id'] && !fields['id'].empty?
+          udids << fields['id'] # id is the most specific selector
+        elsif fields['name'] && !fields['name'].empty?
+          os = fields['OS']
+          names << (os =~ /\A\d+(\.\d+)*\z/ ? "#{fields['name']} (#{os})" : fields['name'])
+        end
+      end
+      [names, udids]
+    end
+
+    def self.detect_simulator(devices, requested_os_type, deployment_target_key, default_device_name, simulator_type_descriptor, udids = [])
       clear_cache
 
       deployment_target_version = get_deployment_target_version(deployment_target_key)
@@ -276,7 +328,7 @@ module Scan
                   "of deployment target (#{deployment_target_version})")
                 end
               end
-              filter_simulators(simulators, :equal, version).tap(&potential_emptiness_error).select { |sim| sim.name == pieces.first }
+              [filter_simulators(simulators, :equal, version).tap(&potential_emptiness_error).find { |sim| sim.name == pieces.first }].compact
             end
           ).tap do |array|
             if array.empty?
@@ -284,6 +336,15 @@ module Scan
               UI.error("Ignoring '#{device_string}', couldn't find matching simulator")
             end
           end
+        end
+
+        udids.each do |udid|
+          found = simulators.select { |sim| sim.udid == udid }
+          if found.empty?
+            UI.test_failure!("No device found with UDID '#{udid}'") if Scan.config[:ensure_devices_found]
+            UI.error("Ignoring UDID '#{udid}', couldn't find matching simulator")
+          end
+          set_of_simulators.merge(found)
         end
 
         set_of_simulators.to_a

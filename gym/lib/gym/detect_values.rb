@@ -28,6 +28,7 @@ module Gym
       end
 
       ensure_export_options_is_hash
+      warn_deprecated_export_method
 
       detect_scheme
       detect_platform # we can only do that *after* we have the scheme
@@ -87,7 +88,7 @@ module Gym
       unless Gym.config[:skip_profile_detection]
         mapping_object = CodeSigningMapping.new(project: Gym.project)
         hash_to_use = mapping_object.merge_profile_mapping(primary_mapping: hash_to_use,
-                                                           export_method: Gym.config[:export_method])
+                                                           export_method: Gym.legacy_export_method)
       end
 
       return if hash_to_use.count == 0 # We don't want to set a mapping if we don't have one
@@ -111,7 +112,7 @@ module Gym
       team_id = Gym.config[:export_team_id] || Gym.project.build_settings(key: "DEVELOPMENT_TEAM")
       return if team_id.nil?
 
-      case Gym.config[:export_method]
+      case Gym.legacy_export_method
       when "app-store"
         prefix = "3rd Party Mac Developer Installer: "
       when "developer-id"
@@ -194,6 +195,15 @@ module Gym
       if Gym.config[:toolchain].to_s == "swift_2_3"
         Gym.config[:toolchain] = "com.apple.dt.toolchain.Swift_2_3"
       end
+    end
+
+    def self.warn_deprecated_export_method
+      export_options = Gym.config[:export_options] || {}
+      method = Gym.config[:export_method] || export_options[:method] || export_options["method"]
+      new_name = XCODE_16_EXPORT_METHODS[method]
+      return unless new_name
+
+      UI.deprecated("The export method '#{method}' is deprecated since Xcode 16, use '#{new_name}' instead")
     end
 
     def self.ensure_export_options_is_hash

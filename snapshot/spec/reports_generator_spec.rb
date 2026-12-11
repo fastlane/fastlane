@@ -50,6 +50,67 @@ describe Snapshot::ReportsGenerator do
     end
   end
 
+  describe "framed screenshots" do
+    around do |example|
+      Dir.mktmpdir do |dir|
+        @dir = dir
+        example.run
+      end
+    end
+
+    before do
+      FileUtils.mkdir_p(File.join(@dir, "en-US"))
+      allow(Snapshot).to receive(:config).and_return({ output_directory: @dir, skip_open_summary: true })
+      allow_any_instance_of(described_class).to receive(:available_devices).and_return({ "iPhone 15" => "iPhone 15" })
+    end
+
+    def generate(*names)
+      names.each { |name| File.write(File.join(@dir, "en-US", name), "") }
+      described_class.new.generate
+      File.read(File.join(@dir, "screenshots.html"))
+    end
+
+    it "lets the page switch to the framed screenshot when frameit wrote one" do
+      html = generate("iPhone 15-01Main.png", "iPhone 15-01Main_framed.png", "iPhone 15-02Detail.png")
+
+      expect(html).to include(%(id="framedToggle"))
+      expect(html).to include(%(data-original="./en-US/iPhone 15-01Main.png" data-framed="./en-US/iPhone 15-01Main_framed.png"))
+      expect(html).not_to include(%(data-original="./en-US/iPhone 15-02Detail.png"))
+    end
+
+    it "has no toggle without framed screenshots" do
+      html = generate("iPhone 15-01Main.png")
+
+      expect(html).not_to include(%(id="framedToggle"))
+      expect(html).not_to include("data-framed=")
+    end
+  end
+
+  describe "device names" do
+    around do |example|
+      Dir.mktmpdir do |dir|
+        @dir = dir
+        example.run
+      end
+    end
+
+    before do
+      FileUtils.mkdir_p(File.join(@dir, "en-US"))
+      allow(Snapshot).to receive(:config).and_return({ output_directory: @dir, skip_open_summary: true })
+    end
+
+    ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M5) (16GB)", "iPad Pro 11-inch (M4)", "iPad Air 13-inch (M4)", "iPhone Air", "iPhone 17e"].each do |device|
+      it "labels #{device} screenshots with their own device name" do
+        File.write(File.join(@dir, "en-US", "#{device}-01Main.png"), "")
+        described_class.new.generate
+        html = File.read(File.join(@dir, "screenshots.html"))
+
+        expect(html).to include(%(class="deviceName" href="#en-US-#{device}">#{device}</a>))
+        expect(html).to include(%(<h2 id="01Main" class="screen">))
+      end
+    end
+  end
+
   describe "image viewer" do
     # The viewer runs in the browser and cannot be exercised here: this only guards against
     # file names going back into innerHTML (CodeQL js/xss-through-dom)

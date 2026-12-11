@@ -27,7 +27,10 @@ module Frameit
     end
 
     def generate_background
-      MiniMagick::Image.open(@config['background']) # no resizing on the Mac
+      UI.user_error!("A color or gradient background is not supported for Mac screenshots, as they take the size of the background: use an image file") if ConfigParser.generated_background?(@config['background'])
+
+      background = Frameit::Image.open(@config['background']) # no resizing on the Mac
+      Canvas.new(background)
     end
   end
 end
