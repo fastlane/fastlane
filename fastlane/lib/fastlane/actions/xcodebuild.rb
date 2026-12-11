@@ -89,7 +89,8 @@ module Fastlane
 
         # Set derived data path.
         params[:derivedDataPath] ||= ENV["XCODE_DERIVED_DATA_PATH"]
-        Actions.lane_context[SharedValues::XCODEBUILD_DERIVED_DATA_PATH] = params[:derivedDataPath]
+        derived_data_path = params[:derivedDataPath]
+        Actions.lane_context[SharedValues::XCODEBUILD_DERIVED_DATA_PATH] = derived_data_path && Helper.resolve_path(derived_data_path)
 
         # Append slash to build path, if needed
         if build_path && !build_path.end_with?("/")
@@ -127,7 +128,7 @@ module Fastlane
             export_format = params[:export_format] || "ipa"
 
             # Store IPA path for later deploy steps (i.e. Crashlytics)
-            Actions.lane_context[SharedValues::IPA_OUTPUT_PATH] = params[:export_path] + "." + export_format.downcase
+            Actions.lane_context[SharedValues::IPA_OUTPUT_PATH] = Helper.resolve_path(params[:export_path]) + "." + export_format.downcase
           else
             # If not passed, check for archive scheme & workspace/project env vars
             params[:scheme] ||= scheme
@@ -146,7 +147,7 @@ module Fastlane
             params[:archive_path] ||= "#{build_path}#{params[:scheme]}.xcarchive"
 
             # Cache path for later xcodebuild calls
-            Actions.lane_context[SharedValues::XCODEBUILD_ARCHIVE] = params[:archive_path]
+            Actions.lane_context[SharedValues::XCODEBUILD_ARCHIVE] = Helper.resolve_path(params[:archive_path])
           end
 
           if params.key? :enable_address_sanitizer
@@ -201,13 +202,13 @@ module Fastlane
               report_string = "--report #{report[:report]}"
 
               if report[:output]
-                report_string << " --output \"#{report[:output]}\""
+                report_string << " --output #{Helper.shell_path(report[:output])}"
               elsif report[:report] == 'junit'
-                report_string << " --output \"#{build_path}report/report.xml\""
+                report_string << " --output #{Helper.shell_path("#{build_path}report/report.xml")}"
               elsif report[:report] == 'html'
-                report_string << " --output \"#{build_path}report/report.html\""
+                report_string << " --output #{Helper.shell_path("#{build_path}report/report.html")}"
               elsif report[:report] == 'json-compilation-database'
-                report_string << " --output \"#{build_path}report/report.json\""
+                report_string << " --output #{Helper.shell_path("#{build_path}report/report.json")}"
               end
 
               if report[:screenshots]
@@ -343,7 +344,7 @@ module Fastlane
             end.join(' ')
           elsif k == :destination
             [*v].collect { |dst| "-destination \"#{dst}\"" }.join(' ')
-          elsif k == :keychain
+          elsif k == :keychain && !v.to_s.empty?
             # If keychain is specified, append as OTHER_CODE_SIGN_FLAGS
             flags = "--keychain #{Helper.shell_path(v)}"
             "OTHER_CODE_SIGN_FLAGS=#{flags.shellescape}"
