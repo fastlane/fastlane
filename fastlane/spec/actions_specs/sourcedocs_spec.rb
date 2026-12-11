@@ -364,4 +364,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes output_folder under the home directory as one argument" do
+    command = Fastlane::Actions::SourcedocsAction.run(output_folder: "~/My Docs")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, 'My Docs'))
+  end
 end
