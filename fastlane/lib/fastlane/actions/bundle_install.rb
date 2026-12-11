@@ -6,7 +6,7 @@ module Fastlane
         if gemfile_exists?(params)
           cmd = ['bundle install']
 
-          cmd << "--binstubs #{params[:binstubs]}" if params[:binstubs]
+          cmd << "--binstubs #{Helper.shell_path(params[:binstubs])}" if params[:binstubs]
           cmd << "--clean" if params[:clean]
           cmd << "--full-index" if params[:full_index]
           cmd << "--gemfile #{Helper.shell_path(params[:gemfile])}" if params[:gemfile]
