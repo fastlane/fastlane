@@ -134,6 +134,20 @@ describe "fastlane's own RuboCop cops" do
       RUBY
     end
 
+    it "accepts paths escaped by the shared helper" do
+      expect_no_offenses(<<~'RUBY')
+        sh("ls #{Helper.shell_path(path)}")
+        sh("ls #{FastlaneCore::Helper.shell_path(path, absolute: true)}")
+      RUBY
+    end
+
+    it "still checks a resolved path that has not been shell escaped" do
+      expect_offense(<<~'RUBY')
+        sh("ls #{Helper.resolve_path(path)}")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Fastlane/UnescapedShellInterpolation: Escape `Helper.resolve_path(path)` (`.shellescape`), or pass the command as separate arguments.
+      RUBY
+    end
+
     it "accepts escaped values in a pipe or a redirect" do
       expect_no_offenses(<<~'RUBY')
         sh("cmd #{arg1.shellescape} #{arg2.shellescape} 2>/dev/null")
