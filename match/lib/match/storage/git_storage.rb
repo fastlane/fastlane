@@ -70,11 +70,10 @@ module Match
       end
 
       def convert_private_key_path_to_absolute(git_private_key)
-        if !git_private_key.nil? && File.file?(File.expand_path(git_private_key))
-          File.expand_path(git_private_key).shellescape.to_s
-        else
-          git_private_key
-        end
+        return if git_private_key.nil?
+
+        path = Helper.resolve_path(git_private_key, absolute: true)
+        File.file?(path) ? path : git_private_key
       end
 
       def prefixed_working_directory
@@ -176,7 +175,8 @@ module Match
 
       def command_from_private_key(command)
         if File.file?(self.git_private_key)
-          ssh_add = File.expand_path(self.git_private_key).shellescape.to_s
+          # The outer shell passes this script to bash. Read the path from the same environment as raw keys.
+          ssh_add = "\"$#{PRIVATE_KEY_ENV}\""
         else
           UI.message("Private key file does not exist, will continue by using it as a raw key.")
           # From the environment (git_env_values), so the key is not on bash's command line
