@@ -321,4 +321,8 @@ describe Fastlane do
       end
     end
   end
+
+  it "rejects an empty upload path before building the curl arguments" do
+    expect { Fastlane::Actions::NexusUploadAction.upload_options(file: "") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+  end
 end

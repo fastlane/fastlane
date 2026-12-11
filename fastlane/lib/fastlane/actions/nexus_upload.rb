@@ -54,7 +54,7 @@ module Fastlane
       end
 
       def self.upload_options(params)
-        file_path = File.expand_path(params[:file]).shellescape
+        file_path = Helper.shell_path(params[:file], absolute: true)
         file_extension = file_path.split('.').last.shellescape
 
         options = []
@@ -112,7 +112,7 @@ module Fastlane
                                        description: "File to be uploaded to Nexus",
                                        optional: false,
                                        verify_block: proc do |value|
-                                         file_path = File.expand_path(value)
+                                         file_path = Helper.resolve_path(value, absolute: true)
                                          UI.user_error!("Couldn't find file at path '#{file_path}'") unless File.exist?(file_path)
                                        end),
           FastlaneCore::ConfigItem.new(key: :repo_id,
