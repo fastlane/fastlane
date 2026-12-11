@@ -325,4 +325,9 @@ describe Fastlane do
   it "rejects an empty upload path before building the curl arguments" do
     expect { Fastlane::Actions::NexusUploadAction.upload_options(file: "") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
   end
+
+  it "passes a file under the home directory as one upload argument" do
+    args = Fastlane::Actions::NexusUploadAction.upload_options(file: "~/My App.zip", nexus_version: 3)
+    expect(Shellwords.split(args.join(" "))).to eq(["--upload-file", File.join(Dir.home, "My App.zip")])
+  end
 end
