@@ -18,6 +18,32 @@ describe Gym do
       allow(Gym::Options).to receive(:available_options).and_return(Gym::Options.plain_options)
     end
 
+    it "clears an existing result bundle without a filename extension" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "Results")
+        FileUtils.mkdir_p(File.join(path, "Data"))
+        FileUtils.touch(File.join(path, "Info.plist"))
+        allow(Gym).to receive(:cache).and_return({})
+        allow(Gym).to receive(:config).and_return({ result_bundle_path: path })
+
+        expect(described_class.result_bundle_path).to eq(path)
+        expect(File.exist?(path)).to be(false)
+        expect(Gym.cache[:result_bundle_path]).to eq(path)
+      end
+    end
+
+    it "does not remove the home directory when expanding the result bundle path" do
+      Dir.mktmpdir do |dir|
+        FastlaneSpec::Env.with_env_values("HOME" => dir) do
+          FileUtils.touch(File.join(dir, "unrelated"))
+          allow(Gym).to receive(:cache).and_return({})
+          allow(Gym).to receive(:config).and_return({ result_bundle_path: "~" })
+          expect(FileUtils).not_to receive(:remove_dir)
+          expect { described_class.result_bundle_path }.to raise_error(FastlaneCore::Interface::FastlaneError, /result_bundle_path/)
+        end
+      end
+    end
+
     it "uses the expanded archive path in the cache and command" do
       allow(Gym).to receive(:cache).and_return({})
       allow(Gym).to receive(:config).and_return({ archive_path: "~/My App.xcarchive" })
@@ -551,6 +577,13 @@ describe Gym do
         options = Gym::BuildCommandGenerator.legacy_xcpretty_options
         expect(options).to eq(['xcpretty_utf'])
       end
+    end
+  end
+
+  [:archive_path, :result_bundle_path].each do |key|
+    it "names #{key} when the path is empty" do
+      option = Gym::Options.plain_options.find { |item| item.key == key }
+      expect { option.verify!("") }.to raise_error(FastlaneCore::Interface::FastlaneError, /#{key}/)
     end
   end
 end

@@ -191,7 +191,12 @@ module Gym
           path = Gym.config[:result_bundle_path]
           path ||= File.join(Gym.config[:output_directory], Gym.config[:output_name] + ".xcresult")
           path = Helper.resolve_path(path)
-          if File.directory?(path) && File.extname(path) == ".xcresult"
+          if File.directory?(path)
+            # xcodebuild accepts extensionless bundles. Avoid clearing an unrelated directory.
+            bundle = File.file?(File.join(path, "Info.plist")) && File.directory?(File.join(path, "Data"))
+            unless File.extname(path) == ".xcresult" || bundle || (Dir.empty?(path) && !File.identical?(path, Dir.home))
+              UI.user_error!("result_bundle_path points to an unrelated directory: #{path}")
+            end
             FileUtils.remove_dir(path)
           end
           Gym.cache[:result_bundle_path] = path
