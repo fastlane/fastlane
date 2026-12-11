@@ -251,6 +251,25 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
       end
 
+      it "includes GitHub's message and rate limit headers in the error" do
+        stub_repo
+        stub_contributors(status: 403,
+                          body: { "message" => "Resource not accessible by integration" }.to_json,
+                          headers: { "X-RateLimit-Remaining" => "4800", "X-Accepted-GitHub-Permissions" => "metadata=read" })
+
+        expect { fetch_github_data { |score| } }.to raise_error(
+          "GitHub returned 403 for #{api_url}/contributors - Resource not accessible by integration - " \
+          "x-ratelimit-remaining: 4800, x-accepted-github-permissions: metadata=read"
+        )
+      end
+
+      it "includes a body that is not JSON in the error" do
+        stub_repo
+        stub_contributors(status: 403, body: "<html>blocked</html>")
+
+        expect { fetch_github_data { |score| } }.to raise_error(%r{GitHub returned 403 .* - <html>blocked</html>})
+      end
+
       it "counts contributors from the last page link" do
         stub_repo
         link = '<https://api.github.com/repositories/1/contributors?per_page=1&anon=1&page=2>; rel="next", ' \
