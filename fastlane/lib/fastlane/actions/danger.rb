@@ -15,7 +15,7 @@ module Fastlane
         head = params[:head]
         pr = params[:pr]
         cmd << "--danger_id=#{danger_id.shellescape}" if danger_id
-        cmd << "--dangerfile=#{dangerfile.shellescape}" if dangerfile
+        cmd << "--dangerfile=#{Helper.shell_path(dangerfile)}" if dangerfile
         cmd << "--fail-on-errors=true" if params[:fail_on_errors]
         cmd << "--fail-if-no-pr=true" if params[:fail_if_no_pr]
         cmd << "--new-comment" if params[:new_comment]

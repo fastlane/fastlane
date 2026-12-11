@@ -189,4 +189,10 @@ describe Fastlane do
 
     end
   end
+
+  it "passes dangerfile under the home directory as one argument" do
+    command = Fastlane::Actions::DangerAction.run(dangerfile: "~/App's Dangerfile")
+
+    expect(Shellwords.split(command)).to include("--dangerfile=#{File.join(Dir.home, "App's Dangerfile")}")
+  end
 end
