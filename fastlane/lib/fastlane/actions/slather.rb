@@ -53,7 +53,7 @@ module Fastlane
       end
 
       def self.has_config_file?(params)
-        params[:ymlfile] ? File.file?(params[:ymlfile]) : File.file?('.slather.yml')
+        params[:ymlfile] ? File.file?(Helper.resolve_path(params[:ymlfile])) : File.file?('.slather.yml')
       end
 
       def self.slather_version
@@ -113,6 +113,8 @@ module Fastlane
           if cli_value
             if cli_value.kind_of?(TrueClass)
               command << cli_param
+            elsif %i(build_directory source_directory output_directory workspace binary_file source_files ymlfile ignore).include?(key)
+              Array(cli_value).each { |path| command << "#{cli_param} #{Helper.shell_path(path)}" }
             elsif cli_value.kind_of?(String)
               command << cli_param
               command << cli_value.shellescape
@@ -124,7 +126,7 @@ module Fastlane
           end
         end
 
-        command << params[:proj].shellescape if params[:proj]
+        command << Helper.shell_path(params[:proj]) if params[:proj]
         command.join(" ")
       end
 

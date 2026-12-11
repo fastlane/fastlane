@@ -480,4 +480,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes proj under the home directory as one argument" do
+    command = Fastlane::Actions::SlatherAction.build_command(proj: "~/My App.xcodeproj")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, 'My App.xcodeproj'))
+  end
 end
