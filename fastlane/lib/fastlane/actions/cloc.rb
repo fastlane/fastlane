@@ -3,15 +3,11 @@ module Fastlane
     class ClocAction < Action
       def self.run(params)
         cloc_binary = Helper.shell_path(params[:binary_path])
-        exclude_dirs = params[:exclude_dir].nil? ? '' : "--exclude-dir=#{Helper.shell_path(params[:exclude_dir])}"
+        exclude_dirs = params[:exclude_dir].nil? ? '' : "--exclude-dir=#{params[:exclude_dir].shellescape}"
         xml_format = params[:xml]
         out_dir = Helper.resolve_path(params[:output_directory])
         output_file = xml_format ? "#{out_dir}/cloc.xml" : "#{out_dir}/cloc.txt"
-        sources = params[:source_directory]
-        if sources.kind_of?(String)
-          sources = Shellwords.split(sources)
-          UI.deprecated("Pass source_directory as an array for multiple directories") if sources.length > 1
-        end
+        sources = source_directories(params[:source_directory])
 
         command = [
           cloc_binary,
@@ -23,6 +19,16 @@ module Fastlane
         ].join(' ').strip
 
         Actions.sh(command)
+      end
+
+      def self.source_directories(value)
+        return value if value.kind_of?(Array)
+
+        sources = Shellwords.split(value)
+        UI.deprecated("Pass source_directory as an array for multiple directories") if sources.length > 1
+        sources
+      rescue ArgumentError
+        UI.user_error!("Unmatched quote in source_directory. Pass an array of literal directory names instead.")
       end
 
       def self.description

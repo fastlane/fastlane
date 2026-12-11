@@ -59,4 +59,18 @@ describe Fastlane do
 
     expect(Shellwords.split(command).last(2)).to eq(%w(Sources Tests))
   end
+
+  it "keeps excluded directory names literal" do
+    command = Fastlane::FastFile.new.parse("lane :test do
+      cloc(exclude_dir: '~/Build')
+    end").runner.execute(:test)
+
+    expect(Shellwords.split(command)).to include("--exclude-dir=~/Build")
+  end
+
+  it "explains how to pass an apostrophe in a literal source directory" do
+    expect do
+      Fastlane::Actions::ClocAction.run(binary_path: "cloc", output_directory: "out", source_directory: "Bob's Code")
+    end.to raise_error(FastlaneCore::Interface::FastlaneError, /source_directory.*array/)
+  end
 end
