@@ -366,4 +366,14 @@ describe Fastlane do
       end
     end
   end
+
+  it "accepts a dSYM under the home directory" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        FileUtils.mkdir(File.join(home, "My App.dSYM"))
+        option = Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options.find { |item| item.key == :dsym_path }
+        expect { option.verify!("~/My App.dSYM") }.not_to raise_error
+      end
+    end
+  end
 end
