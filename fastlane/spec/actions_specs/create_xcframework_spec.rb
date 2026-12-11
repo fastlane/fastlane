@@ -120,8 +120,8 @@ describe Fastlane do
                 end").runner.execute(:test)
 
                 expect(result).to eq('xcodebuild -create-xcframework ' \
-                  + '-framework "FrameworkA.framework" -framework "FrameworkB.framework" ' \
-                  + '-output "UniversalFramework.xcframework"')
+                  + '-framework FrameworkA.framework -framework FrameworkB.framework ' \
+                  + '-output UniversalFramework.xcframework')
               end
 
               it "should work properly for internal frameworks" do
@@ -134,8 +134,8 @@ describe Fastlane do
                 end").runner.execute(:test)
 
                 expect(result).to eq('xcodebuild -create-xcframework ' \
-                  + '-framework "FrameworkA.framework" -framework "FrameworkB.framework" ' \
-                  + '-output "UniversalFramework.xcframework" ' \
+                  + '-framework FrameworkA.framework -framework FrameworkB.framework ' \
+                  + '-output UniversalFramework.xcframework ' \
                   + '-allow-internal-distribution')
               end
             end
@@ -155,8 +155,8 @@ describe Fastlane do
                   end").runner.execute(:test)
 
                   expect(result).to eq('xcodebuild -create-xcframework ' \
-                    + '-framework "FrameworkA.framework" -framework "FrameworkB.framework" -debug-symbols "FrameworkB.framework.dSYM" ' \
-                    + '-output "UniversalFramework.xcframework"')
+                    + '-framework FrameworkA.framework -framework FrameworkB.framework -debug-symbols FrameworkB.framework.dSYM ' \
+                    + '-output UniversalFramework.xcframework')
                 end
 
                 it "should work properly for internal frameworks" do
@@ -169,8 +169,8 @@ describe Fastlane do
                   end").runner.execute(:test)
 
                   expect(result).to eq('xcodebuild -create-xcframework ' \
-                    + '-framework "FrameworkA.framework" -framework "FrameworkB.framework" -debug-symbols "FrameworkB.framework.dSYM" ' \
-                    + '-output "UniversalFramework.xcframework" ' \
+                    + '-framework FrameworkA.framework -framework FrameworkB.framework -debug-symbols FrameworkB.framework.dSYM ' \
+                    + '-output UniversalFramework.xcframework ' \
                     + '-allow-internal-distribution')
                 end
               end
@@ -267,8 +267,8 @@ describe Fastlane do
               end").runner.execute(:test)
 
               expect(result).to eq('xcodebuild -create-xcframework ' \
-                + '-library "LibraryA.so" -library "LibraryB.so" ' \
-                + '-output "UniversalFramework.xcframework"')
+                + '-library LibraryA.so -library LibraryB.so ' \
+                + '-output UniversalFramework.xcframework')
             end
 
             it "should work properly for internal frameworks" do
@@ -281,8 +281,8 @@ describe Fastlane do
               end").runner.execute(:test)
 
               expect(result).to eq('xcodebuild -create-xcframework ' \
-                + '-library "LibraryA.so" -library "LibraryB.so" ' \
-                + '-output "UniversalFramework.xcframework" ' \
+                + '-library LibraryA.so -library LibraryB.so ' \
+                + '-output UniversalFramework.xcframework ' \
                 + '-allow-internal-distribution')
             end
           end
@@ -303,8 +303,8 @@ describe Fastlane do
                 end").runner.execute(:test)
 
                 expect(result).to eq('xcodebuild -create-xcframework ' \
-                  + '-library "LibraryA.so" -debug-symbols "libraryA.so.dSYM" -library "LibraryB.so" -headers "headers" ' \
-                  + '-output "UniversalFramework.xcframework"')
+                  + '-library LibraryA.so -debug-symbols libraryA.so.dSYM -library LibraryB.so -headers headers ' \
+                  + '-output UniversalFramework.xcframework')
               end
 
               it "should work properly for internal frameworks" do
@@ -317,8 +317,8 @@ describe Fastlane do
                 end").runner.execute(:test)
 
                 expect(result).to eq('xcodebuild -create-xcframework ' \
-                  + '-library "LibraryA.so" -debug-symbols "libraryA.so.dSYM" -library "LibraryB.so" -headers "headers" ' \
-                  + '-output "UniversalFramework.xcframework" ' \
+                  + '-library LibraryA.so -debug-symbols libraryA.so.dSYM -library LibraryB.so -headers headers ' \
+                  + '-output UniversalFramework.xcframework ' \
                   + '-allow-internal-distribution')
               end
             end
@@ -373,5 +373,11 @@ describe Fastlane do
         end
       end
     end
+  end
+
+  it "expands the headers directory as one argument" do
+    args = Fastlane::Actions::CreateXcframeworkAction.artifact_info_as_options(headers: "~/My Headers")
+
+    expect(Shellwords.split(args.join(" "))).to eq(["-headers", File.join(Dir.home, "My Headers")])
   end
 end
