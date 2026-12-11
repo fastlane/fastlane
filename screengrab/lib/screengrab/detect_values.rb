@@ -23,7 +23,7 @@ module Screengrab
     def self.validate_apk_paths(config)
       [:app_apk_path, :tests_apk_path].each do |key|
         value = config.fetch(key, ask: false)
-        next if value.nil? || File.exist?(value)
+        next if value.nil? || File.exist?(Helper.resolve_path(value))
 
         UI.user_error!("Could not find APK file at path '#{value}' for option '#{key}'")
       end
