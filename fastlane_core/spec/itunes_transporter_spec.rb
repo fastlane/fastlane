@@ -939,6 +939,28 @@ describe FastlaneCore do
               transporter = FastlaneCore::ItunesTransporter.new(email, password, false, nil, altool_compatible_command: true, provider_public_id: provider_public_id)
               expect(transporter.upload('my.app.id', tmp_dir, package_path: "#{tmp_dir}/my.app.id.itmsp", platform: "osx")).to eq(altool_upload_command(provider_short_name: nil, provider_public_id: provider_public_id))
             end
+
+            it 'preserves the platform when retrying after an application-specific password error' do
+              transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true)
+
+              expect_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:execute).once.and_raise(FastlaneCore::TransporterRequiresApplicationSpecificPasswordError)
+              expect(transporter).to receive(:handle_two_step_failure)
+              expect_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:execute).and_call_original
+
+              expect(transporter.upload(package_path: "#{tmp_dir}/my.app.id.itmsp", platform: "osx")).to eq(altool_upload_command(provider_short_name: 'abcd123'))
+            end
+          end
+
+          context "verify command generation" do
+            it 'preserves the platform when retrying after an application-specific password error' do
+              transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true)
+
+              expect_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:execute).once.and_raise(FastlaneCore::TransporterRequiresApplicationSpecificPasswordError)
+              expect(transporter).to receive(:handle_two_step_failure)
+              expect_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:execute).and_call_original
+
+              expect(transporter.verify(package_path: "#{tmp_dir}/my.app.id.itmsp", platform: "osx")).to eq(altool_verify_command(provider_short_name: 'abcd123'))
+            end
           end
 
           context "provider IDs command generation" do
@@ -1002,6 +1024,24 @@ describe FastlaneCore do
               transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true, api_key: api_key)
               expected = Regexp.new("API_PRIVATE_KEYS_DIR=#{Regexp.escape(Dir.tmpdir)}.*\s#{Regexp.escape(altool_upload_command(api_key: api_key, provider_short_name: 'abcd123'))}")
               expect(transporter.upload('my.app.id', tmp_dir, platform: "osx")).to match(expected)
+            end
+
+            it 'rejects a blank platform before preparing the API key' do
+              transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true, api_key: api_key)
+              expect(Dir).not_to receive(:mktmpdir)
+              expect do
+                transporter.upload(package_path: "#{tmp_dir}/my.app.id.itmsp", platform: nil)
+              end.to raise_error(FastlaneCore::Interface::FastlaneError, /Pass the platform explicitly/)
+            end
+          end
+
+          context "verify command generation" do
+            it 'rejects a blank platform before preparing the API key' do
+              transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true, api_key: api_key)
+              expect(Dir).not_to receive(:mktmpdir)
+              expect do
+                transporter.verify(package_path: "#{tmp_dir}/my.app.id.itmsp", platform: nil)
+              end.to raise_error(FastlaneCore::Interface::FastlaneError, /Pass the platform explicitly/)
             end
           end
 
