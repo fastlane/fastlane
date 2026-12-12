@@ -45,6 +45,17 @@ module Spaceship
         (asset_delivery_state || {})["state"] == "COMPLETE"
       end
 
+      def error?
+        (asset_delivery_state || {})["state"] == "FAILED"
+      end
+
+      def error_messages
+        errors = (asset_delivery_state || {})["errors"]
+        (errors || []).map do |error|
+          [error["code"], error["description"]].compact.join(" - ")
+        end
+      end
+
       #
       # API
       #
@@ -100,17 +111,24 @@ module Spaceship
           raise error unless preview.upload_complete? || preview.complete?
         end
 
-        # Poll for video processing completion to set still frame time
+        # Poll for video processing completion to set still frame time. App Store Connect gives
+        # the video a URL while it is still processing, but refuses a new frame time code until
+        # the asset is COMPLETE.
         wait_for_processing = true unless frame_time_code.nil?
         if wait_for_processing
           loop do
-            unless preview.video_url.nil?
+            if preview.complete?
               puts("Preview processing complete!") if Spaceship::Globals.verbose?
-              preview = preview.update(attributes: {
-                previewFrameTimeCode: frame_time_code
-              })
-              puts("Updated preview frame time code!") if Spaceship::Globals.verbose?
+              unless frame_time_code.nil?
+                preview = preview.update(client: client, attributes: {
+                  previewFrameTimeCode: frame_time_code
+                })
+                puts("Updated preview frame time code!") if Spaceship::Globals.verbose?
+              end
               break
+            elsif preview.error?
+              messages = ["Error processing app preview '#{filename}'"] + preview.error_messages
+              raise messages.join(". ")
             end
 
             sleep_time = 30
