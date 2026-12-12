@@ -8,21 +8,21 @@ module Fastlane
 
     class DsymZipAction < Action
       def self.run(params)
-        archive = params[:archive_path]
+        archive = Helper.resolve_path(params[:archive_path], absolute: true)
         params[:dsym_path] ||= File.join("#{File.basename(archive, '.*')}.app.dSYM.zip")
 
-        dsym_folder_path = File.expand_path(File.join(archive, 'dSYMs'))
-        zipped_dsym_path = File.expand_path(params[:dsym_path])
+        dsym_folder_path = File.join(archive, 'dSYMs')
+        zipped_dsym_path = Helper.resolve_path(params[:dsym_path], absolute: true)
 
         Actions.lane_context[SharedValues::DSYM_ZIP_PATH] = zipped_dsym_path
 
         if params[:all]
-          Actions.sh(%(cd "#{dsym_folder_path}" && zip -r "#{zipped_dsym_path}" "#{dsym_folder_path}"/*.dSYM))
+          Actions.sh(%(cd #{Helper.shell_path(dsym_folder_path)} && zip -r #{Helper.shell_path(zipped_dsym_path)} #{Helper.shell_path(dsym_folder_path)}/*.dSYM))
         else
           plist = Plist.parse_xml(File.join(archive, 'Info.plist'))
           app_name = Helper.test? ? 'MyApp.app' : File.basename(plist['ApplicationProperties']['ApplicationPath'])
           dsym_name = "#{app_name}.dSYM"
-          Actions.sh(%(cd "#{dsym_folder_path}" && zip -r "#{zipped_dsym_path}" "#{dsym_name}"))
+          Actions.sh(%(cd #{Helper.shell_path(dsym_folder_path)} && zip -r #{Helper.shell_path(zipped_dsym_path)} #{Helper.shell_path(dsym_name)}))
         end
       end
 
@@ -51,7 +51,7 @@ module Fastlane
                                        optional: true,
                                        env_name: 'DSYM_ZIP_XCARCHIVE_PATH',
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find xcarchive file at path '#{value}'") if !Helper.test? && !File.exist?(value)
+                                         UI.user_error!("Couldn't find xcarchive file at path '#{value}'") if !Helper.test? && !File.exist?(Helper.resolve_path(value, absolute: true))
                                        end),
           FastlaneCore::ConfigItem.new(key: :dsym_path,
                                        description: 'Path for generated dsym. Optional, default is your apps root directory',
