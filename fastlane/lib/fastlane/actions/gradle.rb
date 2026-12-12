@@ -28,7 +28,7 @@ module Fastlane
 
         UI.user_error!('Please pass a gradle task or tasks') if gradle_task.empty?
 
-        project_dir = params[:project_dir]
+        project_dir = Helper.resolve_path(params[:project_dir])
 
         gradle_path_param = params[:gradle_path] || './gradlew'
 
@@ -44,7 +44,7 @@ module Fastlane
 
         # Construct our flags
         flags = []
-        flags << "-p #{project_dir.shellescape}"
+        flags << "-p #{Helper.shell_path(project_dir)}"
         flags << params[:properties].map { |k, v| "-P#{k.to_s.shellescape}=#{v.to_s.shellescape}" }.join(' ') unless params[:properties].nil?
         flags << params[:system_properties].map { |k, v| "-D#{k.to_s.shellescape}=#{v.to_s.shellescape}" }.join(' ') unless params[:system_properties].nil?
         flags << params[:flags] unless params[:flags].nil?
