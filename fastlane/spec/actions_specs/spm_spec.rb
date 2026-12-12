@@ -455,6 +455,63 @@ describe Fastlane do
         end
       end
 
+      context "with path options" do
+        # The argument swift gets after the flag, as the shell splits the command
+        def argument_after(command, flag)
+          args = Shellwords.split(command)
+          args[args.index(flag) + 1]
+        end
+
+        it "keeps scratch_path, package_path and xcconfig as one argument each", aggregate_failures: true do
+          result = Fastlane::FastFile.new.parse("lane :test do
+            spm(
+              command: 'generate-xcodeproj',
+              scratch_path: \"My App's Package/.build\",
+              package_path: \"My App's Package\",
+              xcconfig: \"My App's Package/Package.xcconfig\"
+            )
+          end").runner.execute(:test)
+
+          expect(argument_after(result, "--scratch-path")).to eq("My App's Package/.build")
+          expect(argument_after(result, "--package-path")).to eq("My App's Package")
+          expect(argument_after(result, "--xcconfig-overrides")).to eq("My App's Package/Package.xcconfig")
+        end
+
+        it "keeps build_path as one argument" do
+          result = Fastlane::FastFile.new.parse("lane :test do
+            spm(build_path: \"My App's Package/.build\")
+          end").runner.execute(:test)
+
+          expect(argument_after(result, "--build-path")).to eq("My App's Package/.build")
+        end
+
+        it "expands a leading ~, which the shell can't once the path is escaped" do
+          result = Fastlane::FastFile.new.parse("lane :test do
+            spm(package_path: \"~/My App's Package\")
+          end").runner.execute(:test)
+
+          expect(argument_after(result, "--package-path")).to eq(File.join(Dir.home, "My App's Package"))
+        end
+
+        it "keeps a relative path as written, .. included, for swift to resolve as before" do
+          result = Fastlane::FastFile.new.parse("lane :test do
+            spm(package_path: \"My App's Package/../SharedKit\")
+          end").runner.execute(:test)
+
+          expect(argument_after(result, "--package-path")).to eq("My App's Package/../SharedKit")
+        end
+
+        it "rejects an empty path, naming the option, rather than passing an empty argument to swift", aggregate_failures: true do
+          [:scratch_path, :build_path, :package_path, :xcconfig].each do |key|
+            expect do
+              Fastlane::FastFile.new.parse("lane :test do
+                spm(#{key}: '')
+              end").runner.execute(:test)
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, "#{key} can't be empty: pass a path or leave it out")
+          end
+        end
+      end
+
       context "when simulator is specified" do
         it "adds simulator flags to the build command" do
           result = Fastlane::FastFile.new.parse("lane :test do
