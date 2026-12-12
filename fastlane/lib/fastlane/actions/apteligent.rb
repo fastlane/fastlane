@@ -34,7 +34,7 @@ module Fastlane
         file_path ||= Actions.lane_context[SharedValues::DSYM_ZIP_PATH] || ENV[SharedValues::DSYM_ZIP_PATH.to_s]
 
         if file_path
-          expanded_file_path = File.expand_path(file_path)
+          expanded_file_path = Helper.resolve_path(file_path, absolute: true)
           UI.user_error!("Couldn't find file at path '#{expanded_file_path}'") unless File.exist?(expanded_file_path)
           return expanded_file_path
         else
@@ -43,7 +43,7 @@ module Fastlane
       end
 
       def self.upload_options(params)
-        file_path = dsym_path(params).shellescape
+        file_path = Helper.shell_path(dsym_path(params), absolute: true)
 
         # rubocop: disable Style/FormatStringToken
         options = []

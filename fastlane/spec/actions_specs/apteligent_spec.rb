@@ -34,4 +34,8 @@ describe Fastlane do
       end
     end
   end
+
+  it "rejects an empty dSYM path before checking the working directory" do
+    expect { Fastlane::Actions::ApteligentAction.dsym_path(dsym: "") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+  end
 end
