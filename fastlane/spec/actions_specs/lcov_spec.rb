@@ -14,6 +14,12 @@ describe Fastlane::Actions::LcovAction do
       allow(action).to receive(:system) { |command| commands << command }
     end
 
+    it "keeps the expanded HTML output directory together" do
+      action.run(project_name: "Example", scheme: "Example", arch: "i386", output_dir: "~/My Reports")
+
+      expect(Shellwords.split(commands.last).last).to eq(File.join(Dir.home, "My Reports"))
+    end
+
     it "captures coverage into a fresh temporary directory" do
       action.run(project_name: "Example", scheme: "Example", arch: "x86_64", output_dir: "coverage_reports")
 
