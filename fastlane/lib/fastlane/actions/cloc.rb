@@ -2,23 +2,33 @@ module Fastlane
   module Actions
     class ClocAction < Action
       def self.run(params)
-        cloc_binary = params[:binary_path]
-        exclude_dirs = params[:exclude_dir].nil? ? '' : "--exclude-dir=#{params[:exclude_dir]}"
+        cloc_binary = Helper.shell_path(params[:binary_path])
+        exclude_dirs = params[:exclude_dir].nil? ? '' : "--exclude-dir=#{params[:exclude_dir].shellescape}"
         xml_format = params[:xml]
-        out_dir = params[:output_directory]
+        out_dir = Helper.resolve_path(params[:output_directory])
         output_file = xml_format ? "#{out_dir}/cloc.xml" : "#{out_dir}/cloc.txt"
-        source_directory = params[:source_directory]
+        sources = source_directories(params[:source_directory])
 
         command = [
           cloc_binary,
           exclude_dirs,
           '--by-file',
           xml_format ? '--xml ' : '',
-          "--out=#{output_file}",
-          source_directory
+          "--out=#{Helper.shell_path(output_file)}",
+          *sources.map { |source| Helper.shell_path(source) }
         ].join(' ').strip
 
         Actions.sh(command)
+      end
+
+      def self.source_directories(value)
+        return value if value.kind_of?(Array)
+
+        sources = Shellwords.split(value)
+        UI.deprecated("Pass source_directory as an array for multiple directories") if sources.length > 1
+        sources
+      rescue ArgumentError
+        UI.user_error!("Unmatched quote in source_directory. Pass an array of literal directory names instead.")
       end
 
       def self.description
@@ -49,7 +59,11 @@ module Fastlane
                                        default_value: "build"),
           FastlaneCore::ConfigItem.new(key: :source_directory,
                                        env_name: "FL_CLOC_SOURCE_DIRECTORY",
-                                       description: "Where to look for the source code (relative to the project root folder)",
+                                       description: "Source directories relative to the project root. Use an array for multiple paths or paths containing spaces",
+                                       skip_type_validation: true,
+                                       verify_block: proc do |value|
+                                         UI.user_error!("Pass source_directory as a string or an array of paths") unless value.kind_of?(String) || (value.kind_of?(Array) && value.all?(String))
+                                       end,
                                        default_value: ""),
           FastlaneCore::ConfigItem.new(key: :xml,
                                        env_name: "FL_CLOC_XML",
@@ -72,7 +86,7 @@ module Fastlane
           'cloc(
              exclude_dir: "ThirdParty,Resources",
              output_directory: "reports",
-             source_directory: "MyCoolApp"
+             source_directory: ["My App", "Tests"]
           )'
         ]
       end
