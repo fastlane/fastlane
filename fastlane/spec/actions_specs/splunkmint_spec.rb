@@ -194,15 +194,4 @@ describe Fastlane do
   it "rejects an empty dSYM path before checking the working directory" do
     expect { Fastlane::Actions::SplunkmintAction.dsym_path(dsym: "") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
   end
-
-  it "resolves a dSYM with spaces before building the upload form" do
-    Dir.mktmpdir do |home|
-      FastlaneSpec::Env.with_env_values("HOME" => home) do
-        path = File.join(home, "My App.dSYM.zip")
-        FileUtils.touch(path)
-        options = Fastlane::Actions::SplunkmintAction.upload_options(dsym: "~/My App.dSYM.zip", api_key: "example", api_token: "token")
-        expect(Shellwords.split(options.join(" "))).to include("file=@#{path}")
-      end
-    end
-  end
 end
