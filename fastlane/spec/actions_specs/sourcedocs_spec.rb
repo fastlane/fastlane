@@ -370,4 +370,12 @@ describe Fastlane do
 
     expect(Shellwords.split(command)).to include(File.join(Dir.home, 'My Docs'))
   end
+
+  it "rejects an empty output_folder, naming the option" do
+    expect do
+      Fastlane::FastFile.new.parse("lane :test do
+        sourcedocs(output_folder: '')
+      end").runner.execute(:test)
+    end.to raise_error(FastlaneCore::Interface::FastlaneError, "output_folder can't be empty: pass a path or leave it out")
+  end
 end

@@ -58,7 +58,10 @@ module Fastlane
           FastlaneCore::ConfigItem.new(key: :output_folder,
                                        env_name: 'FL_SOURCEDOCS_OUTPUT_FOLDER',
                                        description: 'Output directory to clean (default: Documentation/Reference)',
-                                       optional: true),
+                                       optional: true,
+                                       verify_block: proc do |value|
+                                         UI.user_error!("output_folder can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                       end),
           FastlaneCore::ConfigItem.new(key: :min_acl,
                                        env_name: 'FL_SOURCEDOCS_MIN_ACL',
                                        description: 'Access level to include in documentation [private, fileprivate, internal, public, open] (default: public)',
