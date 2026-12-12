@@ -370,6 +370,37 @@ describe Scan do
               expect(result).to eq(["-scheme package", "-workspace ."])
             end
           end
+
+          it "expands a package path starting with ~, which the shell can't expand once the path is escaped", requires_xcodebuild: true do
+            Dir.mktmpdir do |home|
+              FileUtils.mkdir(File.join(home, "MyPackage"))
+              FastlaneSpec::Env.with_env_values("HOME" => home) do
+                options = { package_path: "~/MyPackage", scheme: "package" }
+                Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+
+                expect(@test_command_generator.prefix).to eq(["set -o pipefail &&", "cd #{File.join(home, 'MyPackage').shellescape} &&"])
+              end
+            end
+          end
+
+          it "checks link/.. logically like cd when the link points outside the package parent", requires_xcodebuild: true, unless: FastlaneCore::Helper.windows? do
+            Dir.mktmpdir do |dir|
+              FileUtils.mkdir_p(File.join(dir, "storage", "child"))
+              FileUtils.mkdir_p(File.join(dir, "local", "Package"))
+              File.symlink("../storage/child", File.join(dir, "local", "link"))
+              path = File.join(dir, "local", "link", "..", "Package")
+              options = { package_path: path, scheme: "package" }
+              Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+
+              expect(@test_command_generator.prefix).to include("cd #{path.shellescape} &&")
+            end
+          end
+
+          it "rejects an empty package path rather than running from the current directory", requires_xcodebuild: true do
+            expect do
+              FastlaneCore::Configuration.create(Scan::Options.available_options, { package_path: "", scheme: "package" })
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+          end
         end
       end
 
@@ -1068,6 +1099,19 @@ describe Scan do
 
           args = Shellwords.split(@test_command_generator.generate.join(" "))
           expect(argument_after(args, "-xctestrun")).to eq(["/folder/Kaldi's Kafe.xctestrun"])
+        end
+
+        it "keeps the package path as one argument to cd", requires_xcodebuild: true do
+          Dir.mktmpdir do |dir|
+            Dir.chdir(dir) do
+              FileUtils.mkdir("My App's Package")
+              options = { package_path: "My App's Package", scheme: "package" }
+              Scan.config = FastlaneCore::Configuration.create(Scan::Options.available_options, options)
+
+              args = Shellwords.split(@test_command_generator.generate.join(" "))
+              expect(argument_after(args, "cd")).to eq(["My App's Package"])
+            end
+          end
         end
       end
 
