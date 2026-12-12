@@ -39,7 +39,7 @@ module Fastlane
 
         command << path_argument(params) if params[:path]
 
-        command << " > #{params[:output_file].shellescape}" if params[:output_file]
+        command << " > #{Helper.shell_path(params[:output_file])}" if params[:output_file]
 
         begin
           Actions.sh(command)
@@ -55,18 +55,18 @@ module Fastlane
       def self.optional_flags(params)
         command = +""
         command << supported_option_switch(params, :strict, "0.9.2", true)
-        command << " --config #{params[:config_file].shellescape}" if params[:config_file]
+        command << " --config #{Helper.shell_path(params[:config_file])}" if params[:config_file]
         command << " --reporter #{params[:reporter]}" if params[:reporter]
         command << supported_option_switch(params, :quiet, "0.9.0", true)
         command << supported_option_switch(params, :format, "0.11.0", true) if params[:mode] == :autocorrect
         command << supported_no_cache_option(params) if params[:no_cache]
-        command << " --compiler-log-path #{params[:compiler_log_path].shellescape}" if params[:compiler_log_path]
+        command << " --compiler-log-path #{Helper.shell_path(params[:compiler_log_path])}" if params[:compiler_log_path]
         command << supported_option_switch(params, :progress, "0.49.1", true) if params[:progress]
         return command
       end
 
       def self.path_argument(params)
-        escaped_path = params[:path].shellescape
+        escaped_path = Helper.shell_path(params[:path])
         version = swiftlint_version(executable: params[:executable])
         return " --path #{escaped_path}" if version < Gem::Version.new('0.48.0')
 
@@ -126,7 +126,8 @@ module Fastlane
                                        description: "Specify path to lint",
                                        optional: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find path '#{File.expand_path(value)}'") unless File.exist?(value)
+                                         path = Helper.resolve_path(value)
+                                         UI.user_error!("Couldn't find path '#{path}'") unless File.exist?(path)
                                        end),
           FastlaneCore::ConfigItem.new(key: :output_file,
                                        env_name: "FL_SWIFTLINT_OUTPUT_FILE",
@@ -197,7 +198,8 @@ module Fastlane
                                        description: "Compiler log path when mode is :analyze",
                                        optional: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find compiler_log_path '#{File.expand_path(value)}'") unless File.exist?(value)
+                                         path = Helper.resolve_path(value)
+                                         UI.user_error!("Couldn't find compiler_log_path '#{path}'") unless File.exist?(path)
                                        end),
           FastlaneCore::ConfigItem.new(key: :progress,
                                        env_name: "FL_SWIFTLINT_PROGRESS",
