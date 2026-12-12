@@ -16,11 +16,12 @@ module Fastlane
         # More information about how to set up your project and how it works:
         # https://developer.apple.com/library/ios/qa/qa1827/_index.html
 
-        folder = params[:xcodeproj] ? File.join(params[:xcodeproj], '..') : '.'
+        project_path = Helper.resolve_path(params[:xcodeproj], absolute: true) if params[:xcodeproj]
+        folder = project_path ? File.dirname(project_path) : '.'
 
         command_prefix = [
           'cd',
-          File.expand_path(folder).shellescape,
+          Helper.shell_path(folder, absolute: true),
           '&&'
         ].join(' ')
 
@@ -36,7 +37,7 @@ module Fastlane
           if current_version =~ /\$\(([\w\-]+)\)/ || current_version =~ /\$\{([\w\-]+)\}/
             version_number_build_setting = $1
             UI.verbose("agvtool returned #{current_version}, resolving it...")
-            current_version = GetVersionNumberAction.run(xcodeproj: params[:xcodeproj])
+            current_version = GetVersionNumberAction.run(xcodeproj: project_path)
           end
         rescue
           current_version = ''
@@ -89,7 +90,7 @@ module Fastlane
           Fastlane::Helper::AgvtoolHelper.run(command, folder: folder)
           version_number_build_setting ||= "MARKETING_VERSION"
           update_project_version_build_setting(
-            params[:xcodeproj],
+            project_path,
             version_number_build_setting,
             next_version_number.to_s.strip
           )
@@ -161,7 +162,7 @@ module Fastlane
                                        description: "optional, you must specify the path to your main Xcode project if it is not in the project root directory",
                                        verify_block: proc do |value|
                                          UI.user_error!("Please pass the path to the project, not the workspace") if value.end_with?(".xcworkspace")
-                                         UI.user_error!("Could not find Xcode project") unless File.exist?(value)
+                                         UI.user_error!("Could not find Xcode project") unless File.exist?(Helper.resolve_path(value, absolute: true))
                                        end,
                                        optional: true)
         ]

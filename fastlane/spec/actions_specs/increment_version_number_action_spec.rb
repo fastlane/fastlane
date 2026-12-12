@@ -359,4 +359,29 @@ describe Fastlane do
       end
     end
   end
+
+  it "rejects an empty project path" do
+    option = Fastlane::Actions::IncrementVersionNumberAction.available_options.find { |item| item.key == :xcodeproj }
+    expect { option.verify!("") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+  end
+
+  it "updates the project at the same expanded path used by agvtool" do
+    action = Fastlane::Actions::IncrementVersionNumberAction
+    allow(FastlaneCore::Helper).to receive(:test?).and_return(false)
+    allow(Fastlane::Actions).to receive(:sh).and_return("1.0.0")
+    allow(Fastlane::Helper::AgvtoolHelper).to receive(:run)
+    expect(action).to receive(:update_project_version_build_setting).with(File.join(Dir.home, "My App.xcodeproj"), "MARKETING_VERSION", "2.0.0")
+
+    action.run(xcodeproj: "~/My App.xcodeproj", version_number: "2.0.0")
+  end
+
+  it "accepts a project with spaces under the home directory" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        FileUtils.mkdir(File.join(home, "My App.xcodeproj"))
+        option = Fastlane::Actions::IncrementVersionNumberAction.available_options.find { |item| item.key == :xcodeproj }
+        expect { option.verify!("~/My App.xcodeproj") }.not_to raise_error
+      end
+    end
+  end
 end
