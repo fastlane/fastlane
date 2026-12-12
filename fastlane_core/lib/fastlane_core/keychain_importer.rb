@@ -5,10 +5,12 @@ require 'security'
 module FastlaneCore
   class KeychainImporter
     def self.import_file(path, keychain_path, keychain_password: nil, certificate_password: "", certificate_format: nil, skip_set_partition_list: false, output: FastlaneCore::Globals.verbose?)
+      path = Helper.resolve_path(path)
+      keychain_path = Helper.resolve_path(keychain_path)
       UI.user_error!("Could not find file '#{path}'") unless File.exist?(path)
 
       certificate_format = nil if certificate_format.to_s.strip.empty?
-      UI.command("security import #{path.shellescape} -k #{keychain_path.shellescape} -P ********#{" -f #{certificate_format}" if certificate_format}") if output
+      UI.command("security import #{Helper.shell_path(path)} -k #{Helper.shell_path(keychain_path)} -P ********#{" -f #{certificate_format}" if certificate_format}") if output
 
       begin
         Security::Certificate.import(path, keychain: keychain_path, password: certificate_password, format: certificate_format)
@@ -37,7 +39,7 @@ module FastlaneCore
 
       # Showing loading indicator as this can take some time if a lot of keys installed
       Helper.with_loading_indicator("Setting key partition list... (this can take a minute if there are a lot of keys installed)") do
-        UI.command("security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ******** #{keychain_path.shellescape}") if output
+        UI.command("security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ******** #{Helper.shell_path(keychain_path)}") if output
         Security::Keychain.new(keychain_path).set_key_partition_list(keychain_password.to_s)
       rescue Security::Error => e
         err = e.output.strip
