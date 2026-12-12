@@ -4,7 +4,7 @@ module Fastlane
       def self.run(params)
         Actions.verify_gem!('jazzy')
         command = +"jazzy"
-        command << " --config #{params[:config]}" if params[:config]
+        command << " --config #{Helper.shell_path(params[:config])}" if params[:config]
         command << " --module-version #{params[:module_version]}" if params[:module_version]
         Actions.sh(command)
       end
