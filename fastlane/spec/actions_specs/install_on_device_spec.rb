@@ -17,4 +17,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes ipa under the home directory as one argument" do
+    command = Fastlane::Actions::InstallOnDeviceAction.run(ipa: "~/My App.ipa")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, 'My App.ipa'))
+  end
 end
