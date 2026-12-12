@@ -107,4 +107,19 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes sources_path under the home directory as one argument" do
+    allow(Fastlane::Actions::SonarAction).to receive(:verify_sonar_scanner_binary)
+    command = Fastlane::Actions::SonarAction.run(sources_path: "~/My Sources")
+
+    expect(Shellwords.split(command)).to include("-Dsonar.sources=#{File.join(Dir.home, 'My Sources')}")
+  end
+
+  it "expands each source path in the comma-separated property" do
+    allow(Fastlane::Actions::SonarAction).to receive(:verify_sonar_scanner_binary)
+    command = Fastlane::Actions::SonarAction.run(sources_path: "Sources,~/My Tests,~/Extras")
+    sources = ["Sources", File.join(Dir.home, "My Tests"), File.join(Dir.home, "Extras")]
+
+    expect(Shellwords.split(command)).to include("-Dsonar.sources=#{sources.join(',')}")
+  end
 end

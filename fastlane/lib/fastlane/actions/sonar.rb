@@ -11,11 +11,15 @@ module Fastlane
         ].join(' ')
 
         sonar_scanner_args = []
-        sonar_scanner_args << "-Dproject.settings=#{params[:project_configuration_path].shellescape}" if params[:project_configuration_path]
+        sonar_scanner_args << "-Dproject.settings=#{Helper.shell_path(params[:project_configuration_path])}" if params[:project_configuration_path]
         sonar_scanner_args << "-Dsonar.projectKey=#{params[:project_key].shellescape}" if params[:project_key]
         sonar_scanner_args << "-Dsonar.projectName=#{params[:project_name].shellescape}" if params[:project_name]
         sonar_scanner_args << "-Dsonar.projectVersion=#{params[:project_version].shellescape}" if params[:project_version]
-        sonar_scanner_args << "-Dsonar.sources=#{params[:sources_path].shellescape}" if params[:sources_path]
+        if params[:sources_path]
+          UI.user_error!("sources_path can't be empty") if params[:sources_path].empty?
+          sources = params[:sources_path].split(',', -1).map { |path| Helper.resolve_path(path) }
+          sonar_scanner_args << "-Dsonar.sources=#{sources.join(',').shellescape}"
+        end
         sonar_scanner_args << "-Dsonar.exclusions=#{params[:exclusions].shellescape}" if params[:exclusions]
         sonar_scanner_args << "-Dsonar.language=#{params[:project_language].shellescape}" if params[:project_language]
         sonar_scanner_args << "-Dsonar.sourceEncoding=#{params[:source_encoding].shellescape}" if params[:source_encoding]
@@ -65,7 +69,7 @@ module Fastlane
                                        description: "The path to your sonar project configuration file; defaults to `sonar-project.properties`", # default is enforced by sonar-scanner binary
                                        optional: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find file at path '#{value}'") unless value.nil? || File.exist?(value)
+                                         UI.user_error!("Couldn't find file at path '#{value}'") unless value.nil? || File.exist?(Helper.resolve_path(value))
                                        end),
           FastlaneCore::ConfigItem.new(key: :project_key,
                                        env_name: "FL_SONAR_RUNNER_PROJECT_KEY",
