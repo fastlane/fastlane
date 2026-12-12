@@ -37,8 +37,8 @@ module Gym
         options << "-sdk #{config[:sdk].shellescape}" if config[:sdk]
         options << "-toolchain #{config[:toolchain].shellescape}" if config[:toolchain]
         options << "-destination #{config[:destination].shellescape}" if config[:destination]
-        options << "-archivePath #{archive_path.shellescape}" unless config[:skip_archive]
-        options << "-resultBundlePath #{result_bundle_path.shellescape}" if config[:result_bundle]
+        options << "-archivePath #{Helper.shell_path(archive_path)}" unless config[:skip_archive]
+        options << "-resultBundlePath #{Helper.shell_path(result_bundle_path)}" if config[:result_bundle]
         options << "-showBuildTimingSummary" if config[:build_timing_summary]
         if config[:use_system_scm] && !options.include?("-scmProvider system")
           options << "-scmProvider system"
@@ -174,7 +174,7 @@ module Gym
       end
 
       def archive_path
-        Gym.cache[:archive_path] ||= Gym.config[:archive_path]
+        Gym.cache[:archive_path] ||= Helper.resolve_path(Gym.config[:archive_path]) if Gym.config[:archive_path]
         unless Gym.cache[:archive_path]
           file_name = [Gym.config[:output_name], Time.now.strftime("%F %H.%M.%S")] # e.g. 2015-08-07 14.49.12
           Gym.cache[:archive_path] = File.join(build_path, file_name.join(" ") + ".xcarchive")
@@ -190,7 +190,13 @@ module Gym
         unless Gym.cache[:result_bundle_path]
           path = Gym.config[:result_bundle_path]
           path ||= File.join(Gym.config[:output_directory], Gym.config[:output_name] + ".xcresult")
+          path = Helper.resolve_path(path)
           if File.directory?(path)
+            # xcodebuild accepts extensionless bundles. Avoid clearing an unrelated directory.
+            bundle = File.file?(File.join(path, "Info.plist")) && File.directory?(File.join(path, "Data"))
+            unless File.extname(path) == ".xcresult" || bundle || (Dir.empty?(path) && !File.identical?(path, Dir.home))
+              UI.user_error!("result_bundle_path points to an unrelated directory: #{path}")
+            end
             FileUtils.remove_dir(path)
           end
           Gym.cache[:result_bundle_path] = path

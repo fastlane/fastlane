@@ -168,7 +168,10 @@ module Gym
                                      short_option: "-b",
                                      env_name: "GYM_ARCHIVE_PATH",
                                      description: "The path to the created archive",
-                                     optional: true),
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("archive_path can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                     end),
         FastlaneCore::ConfigItem.new(key: :derived_data_path,
                                      short_option: "-f",
                                      env_name: "GYM_DERIVED_DATA_PATH",
@@ -184,7 +187,10 @@ module Gym
         FastlaneCore::ConfigItem.new(key: :result_bundle_path,
                                      env_name: "GYM_RESULT_BUNDLE_PATH",
                                      description: "Path to the result bundle directory to create. Ignored if `result_bundle` if false",
-                                     optional: true),
+                                     optional: true,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("result_bundle_path can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                     end),
         FastlaneCore::ConfigItem.new(key: :buildlog_path,
                                      short_option: "-l",
                                      env_name: "GYM_BUILDLOG_PATH",
@@ -223,7 +229,8 @@ module Gym
                                      description: "Use an extra XCCONFIG file to build your app",
                                      optional: true,
                                      verify_block: proc do |value|
-                                       UI.user_error!("File not found at path '#{File.expand_path(value)}'") unless File.exist?(value)
+                                       path = FastlaneCore::Helper.resolve_path(value)
+                                       UI.user_error!("File not found at path '#{path}'") unless File.exist?(path)
                                      end),
         FastlaneCore::ConfigItem.new(key: :suppress_xcode_output,
                                      short_option: "-r",
