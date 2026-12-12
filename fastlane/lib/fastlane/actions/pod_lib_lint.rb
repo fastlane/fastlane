@@ -8,13 +8,13 @@ module Fastlane
         command << "bundle exec" if params[:use_bundle_exec] && shell_out_should_use_bundle_exec?
         command << "pod lib lint"
 
-        command << params[:podspec] if params[:podspec]
+        command << Helper.shell_path(params[:podspec]) if params[:podspec]
         command << "--verbose" if params[:verbose]
         command << "--allow-warnings" if params[:allow_warnings]
         command << "--sources='#{params[:sources].join(',')}'" if params[:sources]
         command << "--subspec='#{params[:subspec]}'" if params[:subspec]
-        command << "--include-podspecs='#{params[:include_podspecs]}'" if params[:include_podspecs]
-        command << "--external-podspecs='#{params[:external_podspecs]}'" if params[:external_podspecs]
+        command << "--include-podspecs=#{Helper.shell_path(params[:include_podspecs])}" if params[:include_podspecs]
+        command << "--external-podspecs=#{Helper.shell_path(params[:external_podspecs])}" if params[:external_podspecs]
         command << "--swift-version=#{params[:swift_version]}" if params[:swift_version]
         command << "--use-libraries" if params[:use_libraries]
         command << "--use-modular-headers" if params[:use_modular_headers]
