@@ -366,4 +366,26 @@ describe Fastlane do
       end
     end
   end
+
+  it "accepts a dSYM under the home directory" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        FileUtils.mkdir(File.join(home, "My App.dSYM"))
+        option = Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options.find { |item| item.key == :dsym_path }
+        expect { option.verify!("~/My App.dSYM") }.not_to raise_error
+      end
+    end
+  end
+
+  it "names the plist option when it is empty" do
+    option = Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options.find { |item| item.key == :gsp_path }
+    expect { option.verify!("") }.to raise_error(FastlaneCore::Interface::FastlaneError, /gsp_path/)
+  end
+
+  [:binary_path, :dsym_path, :dsym_paths].each do |key|
+    it "names #{key} when the path is empty" do
+      option = Fastlane::Actions::UploadSymbolsToCrashlyticsAction.available_options.find { |item| item.key == key }
+      expect { option.verify!(key == :dsym_paths ? [""] : "") }.to raise_error(FastlaneCore::Interface::FastlaneError, /#{key}/)
+    end
+  end
 end

@@ -28,7 +28,7 @@ module Fastlane
         end
 
         # Get rid of duplicates (which might occur when both passed and detected)
-        dsym_paths = dsym_paths.collect { |a| File.expand_path(a) }
+        dsym_paths = dsym_paths.collect { |a| Helper.resolve_path(a, absolute: true) }
         dsym_paths.uniq!
 
         max_worker_threads = params[:dsym_worker_threads]
@@ -66,19 +66,19 @@ module Fastlane
       def self.upload_dsym(params, path)
         UI.message("Uploading '#{path}'...")
         command = []
-        command << File.expand_path(params[:binary_path]).shellescape
+        command << Helper.shell_path(params[:binary_path], absolute: true)
         if params[:debug]
           command << "-d"
         end
         if params[:app_id]
           command << "-ai #{params[:app_id].shellescape}"
         elsif params[:gsp_path]
-          command << "-gsp #{params[:gsp_path].shellescape}"
+          command << "-gsp #{Helper.shell_path(params[:gsp_path])}"
         elsif params[:api_token]
           command << "-a #{params[:api_token]}"
         end
         command << "-p #{params[:platform] == 'appletvos' ? 'tvos' : params[:platform]}"
-        command << File.expand_path(path).shellescape
+        command << Helper.shell_path(path, absolute: true)
 
         begin
           command_to_execute = command.join(" ")
@@ -114,10 +114,10 @@ module Fastlane
         return if params[:api_token] && params[:gsp_path].nil?
 
         if params[:gsp_path].to_s.length > 0
-          params[:gsp_path] = File.expand_path(params[:gsp_path])
+          params[:gsp_path] = Helper.resolve_path(params[:gsp_path], absolute: true)
         else
           gsp_path = Dir["./**/GoogleService-Info.plist"].first
-          params[:gsp_path] = File.expand_path(gsp_path) unless gsp_path.nil?
+          params[:gsp_path] = Helper.resolve_path(gsp_path, absolute: true) unless gsp_path.nil?
         end
       end
 
@@ -126,7 +126,7 @@ module Fastlane
         params[:binary_path] ||= find_spm_binary_paths(params).last
         UI.user_error!("Failed to find Fabric's upload_symbols binary at /Applications/Fabric.app/**/upload-symbols, ./Pods/**/upload-symbols, ./scripts/upload-symbols or in this project's Swift Package Manager checkouts in derived data. Please specify the location of the binary explicitly by using the binary_path option") unless params[:binary_path]
 
-        params[:binary_path] = File.expand_path(params[:binary_path])
+        params[:binary_path] = Helper.resolve_path(params[:binary_path], absolute: true)
       end
 
       SPM_BINARY_PATH = "SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
@@ -172,7 +172,9 @@ module Fastlane
                                        default_value_dynamic: true,
                                        optional: true,
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find file at path '#{File.expand_path(value)}'") unless File.exist?(value)
+                                         UI.user_error!("dsym_path can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                         path = Helper.resolve_path(value, absolute: true)
+                                         UI.user_error!("Couldn't find file at path '#{path}'") unless File.exist?(path)
                                          UI.user_error!("Symbolication file needs to be dSYM or zip") unless value.end_with?(".zip", ".dSYM")
                                        end),
           FastlaneCore::ConfigItem.new(key: :dsym_paths,
@@ -182,7 +184,9 @@ module Fastlane
                                        type: Array,
                                        verify_block: proc do |values|
                                          values.each do |value|
-                                           UI.user_error!("Couldn't find file at path '#{File.expand_path(value)}'") unless File.exist?(value)
+                                           UI.user_error!("dsym_paths can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                           path = Helper.resolve_path(value, absolute: true)
+                                           UI.user_error!("Couldn't find file at path '#{path}'") unless File.exist?(path)
                                            UI.user_error!("Symbolication file needs to be dSYM or zip") unless value.end_with?(".zip", ".dSYM")
                                          end
                                        end),
@@ -200,8 +204,9 @@ module Fastlane
                                        optional: true,
                                        description: "Path to GoogleService-Info.plist",
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find file at path '#{File.expand_path(value)}'") unless File.exist?(value)
-                                         UI.user_error!("No Path to GoogleService-Info.plist for Firebase Crashlytics given, pass using `gsp_path: 'path'`") if value.to_s.length == 0
+                                         UI.user_error!("No Path to GoogleService-Info.plist for Firebase Crashlytics given, pass using `gsp_path: 'path'`") if value.to_s.empty?
+                                         path = Helper.resolve_path(value, absolute: true)
+                                         UI.user_error!("Couldn't find file at path '#{path}'") unless File.exist?(path)
                                        end),
           FastlaneCore::ConfigItem.new(key: :app_id,
                                        env_name: "CRASHLYTICS_APP_ID",
@@ -216,7 +221,8 @@ module Fastlane
                                        description: "The path to the upload-symbols file of the Fabric app",
                                        optional: true,
                                        verify_block: proc do |value|
-                                         value = File.expand_path(value)
+                                         UI.user_error!("binary_path can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                         value = Helper.resolve_path(value, absolute: true)
                                          UI.user_error!("Couldn't find file at path '#{value}'") unless File.exist?(value)
                                        end),
           FastlaneCore::ConfigItem.new(key: :derived_data_path,
