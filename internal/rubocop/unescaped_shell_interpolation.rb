@@ -152,10 +152,16 @@ module RuboCop
           node.children if node&.array_type?
         end
 
+        def escaped_call?(value)
+          return true if SAFE_METHODS.include?(value.method_name)
+          return true if value.method_name == :shell_path && %w[Helper FastlaneCore::Helper].include?(value.receiver&.const_name)
+
+          %i[escape shellescape].include?(value.method_name) && value.receiver&.const_name == 'Shellwords'
+        end
+
         def safe?(value, at, seen = Set.new)
           return true if value.int_type? || value.float_type? || value.str_type? || value.sym_type? || value.nil_type?
-          return true if value.send_type? && SAFE_METHODS.include?(value.method_name)
-          return true if value.send_type? && %i[escape shellescape].include?(value.method_name) && value.receiver&.const_name == 'Shellwords'
+          return true if value.send_type? && escaped_call?(value)
           return safe_join?(value, at, seen) if join?(value)
           return interpolations(value).all? { |part| part.children.last.nil? || safe?(part.children.last, at, seen) } if value.dstr_type?
           return [value.if_branch, value.else_branch].all? { |branch| branch && safe?(branch, at, seen) } if value.if_type?

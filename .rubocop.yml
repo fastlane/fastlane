@@ -320,7 +320,28 @@ Lint/IsStringUsage:
     - 'supply/**/*'
 
 Fastlane/UnescapedShellInterpolation:
-  Enabled: false
+  Enabled: true
+  Include:
+    - 'fastlane/lib/fastlane/actions/appledoc.rb'
+    - 'fastlane/lib/fastlane/actions/cloc.rb'
+    - 'fastlane/lib/fastlane/actions/create_xcframework.rb'
+    - 'fastlane/lib/fastlane/actions/danger.rb'
+    - 'fastlane/lib/fastlane/actions/get_build_number.rb'
+    - 'fastlane/lib/fastlane/actions/gradle.rb'
+    - 'fastlane/lib/fastlane/actions/increment_build_number.rb'
+    - 'fastlane/lib/fastlane/actions/increment_version_number.rb'
+    - 'fastlane/lib/fastlane/actions/slather.rb'
+    - 'fastlane/lib/fastlane/actions/sourcedocs.rb'
+    - 'fastlane/lib/fastlane/actions/verify_build.rb'
+    - 'fastlane/lib/fastlane/actions/verify_xcode.rb'
+    - 'fastlane_core/lib/fastlane_core/keychain_importer.rb'
+    - 'gym/lib/gym/generators/build_command_generator.rb'
+    - 'match/lib/match/storage/git_storage.rb'
+    - 'scan/lib/scan/test_command_generator.rb'
+    - 'scan/lib/scan/xcpretty_reporter_options_generator.rb'
+    - 'screengrab/lib/screengrab/runner.rb'
+    - 'snapshot/lib/snapshot/runner.rb'
+    - 'snapshot/lib/snapshot/test_command_generator_base.rb'
 
 # ( ) for method calls
 Style/MethodCallWithArgsParentheses:
