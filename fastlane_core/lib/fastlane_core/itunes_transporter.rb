@@ -421,6 +421,10 @@ module FastlaneCore
     end
 
     def platform_option(platform)
+      if platform.to_s.strip.empty?
+        UI.user_error!("App platform is required for altool, but it could not be determined. Pass the platform explicitly (for example, `app_platform: 'ios'` for `upload_to_testflight` or `platform: 'ios'` for `upload_to_app_store`) and try again.")
+      end
+
       "-t #{platform == 'osx' ? 'macos' : platform}"
     end
 
