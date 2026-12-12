@@ -18,6 +18,11 @@ describe Scan do
     end
 
     describe "xcpretty reporter options generation" do
+      it "rejects an empty report directory instead of writing to the working directory" do
+        generator = Scan::XCPrettyReporterOptionsGenerator.new(false, "html", "report.html", "", false, nil)
+        expect { generator.generate_reporter_options }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+      end
+
       it "generates options for the junit tempfile report required by scan" do
         generator = Scan::XCPrettyReporterOptionsGenerator.new(false, "html", "report.html", "/test_output", false, nil)
         reporter_options = generator.generate_reporter_options
