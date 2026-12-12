@@ -22,7 +22,7 @@ module Fastlane
         if File.extname(package_path) == '.app'
           compressed_package_path = "#{package_path}.zip"
           Actions.sh(
-            "ditto -c -k --rsrc --sequesterRsrc --keepParent \"#{package_path}\" \"#{compressed_package_path}\"",
+            "ditto -c -k --rsrc --sequesterRsrc --keepParent #{Helper.shell_path(package_path)} #{Helper.shell_path(compressed_package_path)}",
             log: verbose
           )
         end
@@ -37,7 +37,7 @@ module Fastlane
         auth_parts = []
         if params[:keychain_profile]
           auth_parts << "--keychain-profile #{params[:keychain_profile].shellescape}"
-          auth_parts << "--keychain #{File.expand_path(params[:keychain_path]).shellescape}" if params[:keychain_path]
+          auth_parts << "--keychain #{Helper.shell_path(params[:keychain_path], absolute: true)}" if params[:keychain_path]
         elsif api_key
           # Writes key contents to temporary file for command
           require 'tempfile'
@@ -56,7 +56,7 @@ module Fastlane
         # Submits package and waits for processing using `xcrun notarytool submit --wait`
         submit_parts = [
           "xcrun notarytool submit",
-          (compressed_package_path || package_path).shellescape,
+          Helper.shell_path((compressed_package_path || package_path)),
           "--output-format json",
           "--wait"
         ] + auth_parts
@@ -126,7 +126,7 @@ module Fastlane
 
       def self.staple(package_path, verbose)
         Actions.sh(
-          "xcrun stapler staple #{package_path.shellescape}",
+          "xcrun stapler staple #{Helper.shell_path(package_path)}",
           log: verbose
         )
       end
@@ -150,7 +150,7 @@ module Fastlane
                                        env_name: 'FL_NOTARIZE_PACKAGE',
                                        description: 'Path to package to notarize, e.g. .app bundle or disk image',
                                        verify_block: proc do |value|
-                                         UI.user_error!("Could not find package at '#{value}'") unless File.exist?(value)
+                                         UI.user_error!("Could not find package at '#{value}'") unless File.exist?(Helper.resolve_path(value))
                                        end),
           FastlaneCore::ConfigItem.new(key: :skip_stapling,
                                        env_name: 'FL_NOTARIZE_SKIP_STAPLING',
