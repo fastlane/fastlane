@@ -269,6 +269,19 @@ describe Deliver::CommandsGenerator do
       end.to raise_error(SystemExit, /Could not find a live version on App Store Connect/)
     end
 
+    it "fails clearly when the platform has no version at all" do
+      stub_commander_runner_args(['download_metadata', '--app_identifier', 'abcd', '-m', 'metadata/path', '--force', '--platform', 'xros'])
+
+      fake_app = +"fake_app"
+      expect(fake_app).to receive(:get_latest_app_store_version).with(platform: Spaceship::ConnectAPI::Platform::VISION_OS).and_return(nil)
+      expect(Deliver::Runner).to receive(:new) { Deliver.cache[:app] = fake_app }
+      expect(Deliver::Setup).not_to receive(:new)
+
+      expect do
+        Deliver::CommandsGenerator.start
+      end.to raise_error(SystemExit, /Could not find any version of the app for platform 'xros' on App Store Connect/)
+    end
+
     it "says why it does not download when it cannot overwrite" do
       stub_commander_runner_args(['download_metadata', '--app_identifier', 'abcd', '-m', 'metadata/path'])
       allow(FastlaneCore::UI).to receive(:interactive?).and_return(false)
