@@ -746,4 +746,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes project_directory under the home directory as one argument" do
+    command = Fastlane::Actions::CarthageAction.run(command: "build", frameworks: [], dependencies: [], project_directory: "~/App's Sources")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, "App's Sources"))
+  end
 end

@@ -14,10 +14,10 @@ module Fastlane
         # "update", "build" and "bootstrap" are the only commands that support "--derived-data" parameter
         elsif ["update", "build", "bootstrap"].include?(command_name)
           cmd.concat(params[:dependencies]) if params[:dependencies].count > 0
-          cmd << "--derived-data #{params[:derived_data].shellescape}" if params[:derived_data]
+          cmd << "--derived-data #{Helper.shell_path(params[:derived_data])}" if params[:derived_data]
         end
 
-        cmd << "--output #{params[:output]}" if params[:output]
+        cmd << "--output #{Helper.shell_path(params[:output])}" if params[:output]
         cmd << "--use-ssh" if params[:use_ssh]
         cmd << "--use-submodules" if params[:use_submodules]
         cmd << "--use-netrc" if params[:use_netrc]
@@ -29,10 +29,10 @@ module Fastlane
         cmd << "--platform #{params[:platform]}" if params[:platform]
         cmd << "--configuration #{params[:configuration]}" if params[:configuration]
         cmd << "--toolchain #{params[:toolchain]}" if params[:toolchain]
-        cmd << "--project-directory #{params[:project_directory]}" if params[:project_directory]
+        cmd << "--project-directory #{Helper.shell_path(params[:project_directory])}" if params[:project_directory]
         cmd << "--cache-builds" if params[:cache_builds]
         cmd << "--new-resolver" if params[:new_resolver]
-        cmd << "--log-path #{params[:log_path]}" if params[:log_path]
+        cmd << "--log-path #{Helper.shell_path(params[:log_path])}" if params[:log_path]
         cmd << "--use-xcframeworks" if params[:use_xcframeworks]
         cmd << "--archive" if params[:archive]
 
