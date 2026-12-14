@@ -941,7 +941,7 @@ Use `creative_assets` to upload PNG or JPEG images to Apple's App Asset Library 
 
 Placement groups and image requirements come from Apple's current reference data, not from screenshot display types. Authenticate with an App Store Connect API key, then inspect the catalog:
 
-```ruby
+```ruby-skip-tests
 app_store_connect_api_key(key_id: ENV['ASC_KEY_ID'], issuer_id: ENV['ASC_ISSUER_ID'], key_filepath: ENV['ASC_KEY_FILEPATH'])
 reference = Spaceship::ConnectAPI::AppAssetLibraryRefDatum.all.first
 header = reference.placement_types.find { |item| item['placementTypeId'] == 'PRODUCT_PAGE_HEADER_ASSET' }
@@ -952,7 +952,7 @@ puts reference.features # placement policies and limits for APP_STORE_VERSIONS
 
 Choose a supported group from that catalog and export an image matching one of its image specifications:
 
-```ruby
+```ruby-skip-tests
 deliver(
   skip_binary_upload: true,
   skip_screenshots: true,
