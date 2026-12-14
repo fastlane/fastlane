@@ -30,7 +30,7 @@ module Scan
       unless Scan.config[:package_path].nil?
         params = []
         params << "-scheme #{Scan.config[:scheme].shellescape}" if Scan.config[:scheme]
-        params << "-workspace #{Scan.config[:workspace].shellescape}" if Scan.config[:workspace]
+        params << "-workspace #{Helper.shell_path(Scan.config[:workspace])}" if Scan.config[:workspace]
         return params
       end
 
@@ -47,8 +47,8 @@ module Scan
       options << "-sdk #{config[:sdk].shellescape}" if config[:sdk]
       options << destination if destination # generated in `detect_values`
       options << "-toolchain #{config[:toolchain].to_s.shellescape}" if config[:toolchain]
-      if config[:derived_data_path] && !options.include?("-derivedDataPath #{config[:derived_data_path].shellescape}")
-        options << "-derivedDataPath #{config[:derived_data_path].shellescape}"
+      if config[:derived_data_path] && !options.include?("-derivedDataPath #{Helper.shell_path(config[:derived_data_path])}")
+        options << "-derivedDataPath #{Helper.shell_path(config[:derived_data_path])}"
       end
       # A custom build location in Xcode's settings would put the products outside derived_data_path
       options << "-IDEBuildLocationStyle=Unique" if config[:derived_data_path]
@@ -59,8 +59,8 @@ module Scan
         options << "-packageAuthorizationProvider #{config[:package_authorization_provider].shellescape}"
       end
       if config[:result_bundle_path]
-        options << "-resultBundlePath #{config[:result_bundle_path].shellescape}"
-        Scan.cache[:result_bundle_path] = config[:result_bundle_path]
+        options << "-resultBundlePath #{Helper.shell_path(config[:result_bundle_path])}"
+        Scan.cache[:result_bundle_path] = Helper.resolve_path(config[:result_bundle_path])
       elsif config[:result_bundle]
         options << "-resultBundlePath #{result_bundle_path(true).shellescape}"
       end
@@ -74,12 +74,12 @@ module Scan
       if config[:collect_test_diagnostics]
         options << "-collect-test-diagnostics #{config[:collect_test_diagnostics]}"
       end
-      if config[:cloned_source_packages_path] && !options.include?("-clonedSourcePackagesDirPath #{config[:cloned_source_packages_path].shellescape}")
-        options << "-clonedSourcePackagesDirPath #{config[:cloned_source_packages_path].shellescape}"
+      if config[:cloned_source_packages_path] && !options.include?("-clonedSourcePackagesDirPath #{Helper.shell_path(config[:cloned_source_packages_path])}")
+        options << "-clonedSourcePackagesDirPath #{Helper.shell_path(config[:cloned_source_packages_path])}"
       end
 
-      if config[:package_cache_path] && !options.include?("-packageCachePath #{config[:package_cache_path].shellescape}")
-        options << "-packageCachePath #{config[:package_cache_path].shellescape}"
+      if config[:package_cache_path] && !options.include?("-packageCachePath #{Helper.shell_path(config[:package_cache_path])}")
+        options << "-packageCachePath #{Helper.shell_path(config[:package_cache_path])}"
       end
 
       options << "-testPlan #{config[:testplan].shellescape}" if config[:testplan]
@@ -88,7 +88,7 @@ module Scan
       # they are present at all
       options += config[:only_test_configurations].map { |name| "-only-test-configuration #{name.shellescape}" } if config[:only_test_configurations]
       options += config[:skip_test_configurations].map { |name| "-skip-test-configuration #{name.shellescape}" } if config[:skip_test_configurations]
-      options << "-xctestrun #{config[:xctestrun].shellescape}" if config[:xctestrun]
+      options << "-xctestrun #{Helper.shell_path(config[:xctestrun])}" if config[:xctestrun]
       options << config[:xcargs] if config[:xcargs]
 
       # Number of retries does not equal xcodebuild's -test-iterations number
