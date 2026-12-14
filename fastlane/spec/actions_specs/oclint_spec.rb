@@ -13,6 +13,17 @@ describe Fastlane do
         end.to raise_error("Could not find json compilation database at path 'compile_commands.json'")
       end
 
+      it "reads the compilation database and passes its directory from the same home" do
+        home = File.expand_path("./fastlane/spec/fixtures")
+        FastlaneSpec::Env.with_env_values("HOME" => home) do
+          command = Fastlane::FastFile.new.parse("lane :test do
+            oclint(compile_commands: '~/oclint/compile_commands.json', report_path: '~/My Report')
+          end").runner.execute(:test)
+
+          expect(Shellwords.split(command)).to include(File.join(home, "oclint"), "-o=#{File.join(home, 'My Report')}")
+        end
+      end
+
       it "works given the path to compile_commands.json" do
         result = Fastlane::FastFile.new.parse("lane :test do
             oclint(
