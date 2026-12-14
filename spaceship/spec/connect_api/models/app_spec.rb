@@ -376,4 +376,168 @@ describe Spaceship::ConnectAPI::App do
       expect(WebMock).not_to(have_requested(:post, form_url))
     end
   end
+
+  describe("App Compliance requirements") do
+    let(:app) { Spaceship::ConnectAPI::App.new("123456789", []) }
+    let(:requirement_ids) { ConnectAPIStubbing::Tunes::APP_COMPLIANCE_REQUIREMENT_IDS }
+    let(:account_url) { ConnectAPIStubbing::Tunes::APP_COMPLIANCE_ACCOUNT_URL }
+    let(:form_url) { "#{account_url}/entities/123456789/forms" }
+    let(:metadata_url) { "#{account_url}/entities/123456789/requirements/#{requirement_ids['SECURITYASF395E']}/metadata" }
+
+    def metadata_requests_with(fields)
+      have_requested(:post, metadata_url).with(body: {
+        accountId: "12345678-1234-1234-1234-123456789012",
+        entityId: "123456789",
+        requirementId: requirement_ids["SECURITYASF395E"],
+        form: { fields: fields }
+      })
+    end
+
+    it('lists every requirement, answered or not') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+
+      requirements = app.compliance_requirements
+      expect(requirements.map { |requirement| requirement["formName"] }).to eq(["SECURITYASF395E", "AIGENERATEFD1DE"])
+      expect(requirements.map { |requirement| requirement["status"] }).to eq(["PENDING_COLLECT", "PENDING_COLLECT"])
+      expect(requirements.first["id"]).to eq(requirement_ids["SECURITYASF395E"])
+      expect(requirements.first).not_to(have_key("formId"))
+    end
+
+    it('lists nothing when the service sends no data') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements(empty: true)
+
+      expect(app.compliance_requirements).to eq([])
+    end
+
+    it('answers "no" to the Security Assessment, walking the form like the web UI') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect(app.declare_no_compliance_requirement(:security_assessment)).to eq(true)
+
+      answer = [{ id: ConnectAPIStubbing::Tunes::APP_COMPLIANCE_FIELD_ID, sValue: "NO" }]
+      expect(WebMock).to(metadata_requests_with([]).once)
+      expect(WebMock).to(metadata_requests_with(answer).once)
+      expect(WebMock).to have_requested(:post, form_url).with(body: {
+        accountId: "12345678-1234-1234-1234-123456789012",
+        entityId: "123456789",
+        requirementId: requirement_ids["SECURITYASF395E"],
+        fields: answer
+      }).once
+    end
+
+    it('answers "no" to AI Generated or Synthetic Content, by the name Apple reports') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(form_name: "AIGENERATEFD1DE", key: "doesyourap268df2")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect(app.declare_no_compliance_requirement("AIGENERATEFD1DE")).to eq(true)
+
+      expect(WebMock).to have_requested(:post, form_url).with(body: {
+        accountId: "12345678-1234-1234-1234-123456789012",
+        entityId: "123456789",
+        requirementId: requirement_ids["AIGENERATEFD1DE"],
+        fields: [{ id: ConnectAPIStubbing::Tunes::APP_COMPLIANCE_FIELD_ID, sValue: "NO" }]
+      }).once
+    end
+
+    it('does nothing when the requirement is already "no"') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements(status: "COLLECTED_VERIFY_NOT_NECESSARY", form_id: "dddddddd-1111-2222-3333-444444444444")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect(app.declare_no_compliance_requirement(:security_assessment)).to eq(false)
+      expect(WebMock).not_to(have_requested(:post, metadata_url))
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('does nothing when Apple does not list the requirement for this app') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements(listed: false)
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect(app.declare_no_compliance_requirement(:security_assessment)).to eq(false)
+      expect(WebMock).not_to(have_requested(:post, metadata_url))
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('never changes a requirement that has another answer') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements(status: "COLLECTED_VERIFY_PENDING", form_id: "dddddddd-1111-2222-3333-444444444444")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /"COLLECTED_VERIFY_PENDING", not unanswered/)
+      expect(WebMock).not_to(have_requested(:post, metadata_url))
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('never answers a requirement that already has a form') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements(form_id: "dddddddd-1111-2222-3333-444444444444")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /not unanswered/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('refuses a requirement spaceship does not know') do
+      expect { app.declare_no_compliance_requirement(:vietnam_license) }.to raise_error(ArgumentError, /:security_assessment, :ai_generated_content/)
+    end
+
+    it('saves nothing when the form asks for a question it does not know') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(key: "somethingelse1234")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /asks for "somethingelse1234"/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('saves nothing when the form asks for another field with the question') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(also_asks: "proofofacocb097")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /asks for "proofofacocb097"/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('saves nothing when "no" opens another field') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(then_asks: "proofofacocb097")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /asks for "proofofacocb097"/)
+      expect(WebMock).to(metadata_requests_with([{ id: ConnectAPIStubbing::Tunes::APP_COMPLIANCE_FIELD_ID, sValue: "NO" }]).once)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('saves nothing when the form has no question') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      stub_request(:post, metadata_url).to_return(status: 200, body: "{}", headers: { 'Content-Type' => 'application/json' })
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /has no question to answer/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('saves nothing when the form cannot be edited') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(editable: false)
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /does not allow editing/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
+    it('saves nothing when the form does not offer "NO"') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(options: ["YES"])
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /does not offer "NO"/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+  end
 end
