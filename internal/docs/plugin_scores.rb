@@ -46,6 +46,8 @@ module Fastlane
           # Bump to refetch every plugin, e.g. when a new value is added to the cache
           CACHE_VERSION = 2
 
+          GITHUB_DATA_KEYS = %i(github_stars github_subscribers github_issues github_forks github_contributors github_archived public_github_repo).freeze
+
           # The homepage is later called with FL_GITHUB_RELEASE_API_BEARER, so only an exact github.com host qualifies
           def self.github_page?(url)
             uri = URI.parse(url.to_s)
@@ -309,14 +311,13 @@ module Fastlane
               # Overwrite the cached stats too, they are from before the repo went away
               return store_github_data({}, 0, false)
             end
-            # e.g. a rate limit (403) still has a JSON body, which must not be cached as a repo with no stars
-            raise github_error(response, url) unless response.success?
+            return skip_github_data(response, url) unless response.success?
 
             repo_details = JSON.parse(response.body)
 
             # Unlike /stats/contributors, this never answers 202 and counts commit authors without a GitHub account
             response = github_get("#{url}/contributors", per_page: 1, anon: 1)
-            raise github_error(response, "#{url}/contributors") unless response.success?
+            return skip_github_data(response, "#{url}/contributors") unless response.success?
 
             # With one contributor per page, the last page number is the contributor count
             last_link = response.headers["link"].to_s.split(",").find { |link| link.include?('rel="last"') }
@@ -348,14 +349,37 @@ module Fastlane
             conn.get('', params)
           end
 
-          # GitHub's message and rate limit headers tell a rate limit apart from a missing permission
-          def github_error(response, url)
+          # A refused repo keeps its cached stats and is refetched next run; a bad token, rate limits and 5xx still raise
+          def skip_github_data(response, url)
+            error = github_error(response, url)
+            raise error if response.status == 401 || rate_limited?(response) || !response.status.between?(400, 499)
+
+            puts("Skipping GitHub data for #{self.name}: #{error}")
+            cache_data = self.cache[self.name]
+            GITHUB_DATA_KEYS.each { |key| self.data[key] = cache_data[key] }
+            cache_data.delete(:cache_version)
+          end
+
+          # GitHub answers a rate limit with a 429, or a 403 that says so
+          def rate_limited?(response)
+            return true if response.status == 429
+            return false unless response.status == 403
+
+            response.headers["x-ratelimit-remaining"] == "0" || !response.headers["retry-after"].nil? || github_message(response).match?(/rate limit/i)
+          end
+
+          def github_message(response)
             message = begin
               JSON.parse(response.body)["message"]
             rescue JSON::ParserError, TypeError
               nil
             end
-            message ||= response.body.to_s[0, 200]
+            (message || response.body.to_s[0, 200]).to_s
+          end
+
+          # GitHub's message and rate limit headers tell a rate limit apart from a missing permission
+          def github_error(response, url)
+            message = github_message(response)
             headers = %w(x-ratelimit-remaining x-ratelimit-reset retry-after x-accepted-github-permissions).filter_map do |name|
               "#{name}: #{response.headers[name]}" if response.headers[name]
             end

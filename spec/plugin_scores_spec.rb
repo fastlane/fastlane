@@ -244,30 +244,77 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
       end
 
-      it "raises when the contributors request fails" do
+      it "raises on a 403 with no rate limit left" do
         stub_repo
-        stub_contributors(status: 403, body: "{}")
+        stub_contributors(status: 403, body: "{}", headers: { "X-RateLimit-Remaining" => "0" })
 
         expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
       end
 
-      it "includes GitHub's message and rate limit headers in the error" do
+      it "raises on a secondary rate limit, which sends Retry-After" do
+        stub_repo
+        stub_contributors(status: 403, body: "{}", headers: { "Retry-After" => "60" })
+
+        expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
+      end
+
+      it "raises on a bad token instead of skipping every plugin" do
+        stub_request(:get, api_url).to_return(status: 401, body: { "message" => "Bad credentials" }.to_json)
+
+        expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 401 .* - Bad credentials/)
+      end
+
+      it "raises on a 429" do
+        stub_repo
+        stub_contributors(status: 429, body: "{}")
+
+        expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 429/)
+      end
+
+      it "raises on a server error" do
+        stub_request(:get, api_url).to_return(status: 502, body: "Bad Gateway")
+
+        expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 502/)
+      end
+
+      it "skips a repo GitHub refuses, keeping its cached stats and fetching it again next time" do
+        stub_repo
+        stub_contributors(status: 403, body: { "message" => "Resource not accessible by integration" }.to_json)
+
+        fetch_github_data do |score|
+          expect(score.data).to include(github_stars: 99, github_contributors: 3)
+          expect(score.cache[score.name]).to include(github_stars: 99, github_contributors: 3)
+          expect(score.cache[score.name]).not_to have_key(:cache_version)
+        end
+      end
+
+      it "skips a refused repo before fetching its contributors" do
+        stub_request(:get, api_url).to_return(status: 451, body: { "message" => "Repository access blocked" }.to_json)
+
+        fetch_github_data do |score|
+          expect(score.data[:github_stars]).to eq(99)
+          expect(a_request(:get, contributors_url)).not_to have_been_made
+        end
+      end
+
+      it "logs GitHub's message and headers when it skips a repo" do
         stub_repo
         stub_contributors(status: 403,
                           body: { "message" => "Resource not accessible by integration" }.to_json,
                           headers: { "X-RateLimit-Remaining" => "4800", "X-Accepted-GitHub-Permissions" => "metadata=read" })
 
-        expect { fetch_github_data { |score| } }.to raise_error(
-          "GitHub returned 403 for #{api_url}/contributors - Resource not accessible by integration - " \
-          "x-ratelimit-remaining: 4800, x-accepted-github-permissions: metadata=read"
-        )
+        fetch_github_data do |score|
+          expect(score).to have_received(:puts).with(
+            "Skipping GitHub data for #{score.name}: GitHub returned 403 for #{api_url}/contributors - " \
+            "Resource not accessible by integration - x-ratelimit-remaining: 4800, x-accepted-github-permissions: metadata=read"
+          )
+        end
       end
 
       it "includes a body that is not JSON in the error" do
-        stub_repo
-        stub_contributors(status: 403, body: "<html>blocked</html>")
+        stub_request(:get, api_url).to_return(status: 502, body: "<html>bad gateway</html>")
 
-        expect { fetch_github_data { |score| } }.to raise_error(%r{GitHub returned 403 .* - <html>blocked</html>})
+        expect { fetch_github_data { |score| } }.to raise_error(%r{GitHub returned 502 .* - <html>bad gateway</html>})
       end
 
       it "counts contributors from the last page link" do
