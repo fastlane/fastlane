@@ -10,7 +10,7 @@ module Fastlane
         command << " --module-name #{params[:module_name].shellescape}" unless params[:module_name].nil?
         command << " --link-beginning #{params[:link_beginning].shellescape}" unless params[:link_beginning].nil?
         command << " --link-ending #{params[:link_ending].shellescape}" unless params[:link_ending].nil?
-        command << " --output-folder #{params[:output_folder].shellescape}" unless params[:output_folder].nil?
+        command << " --output-folder #{Helper.shell_path(params[:output_folder])}" unless params[:output_folder].nil?
         command << " --min-acl #{params[:min_acl].shellescape}" unless params[:min_acl].nil?
         command << " --module-name-path" if params[:module_name_path]
         command << " --clean" if params[:clean]
@@ -58,7 +58,10 @@ module Fastlane
           FastlaneCore::ConfigItem.new(key: :output_folder,
                                        env_name: 'FL_SOURCEDOCS_OUTPUT_FOLDER',
                                        description: 'Output directory to clean (default: Documentation/Reference)',
-                                       optional: true),
+                                       optional: true,
+                                       verify_block: proc do |value|
+                                         UI.user_error!("output_folder can't be empty: pass a path or leave it out") if value.to_s.empty?
+                                       end),
           FastlaneCore::ConfigItem.new(key: :min_acl,
                                        env_name: 'FL_SOURCEDOCS_MIN_ACL',
                                        description: 'Access level to include in documentation [private, fileprivate, internal, public, open] (default: public)',
