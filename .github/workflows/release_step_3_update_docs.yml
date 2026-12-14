@@ -13,6 +13,9 @@ on:
       version:
         description: 'Version to document'
         required: true
+      ref:
+        description: 'Branch, tag or SHA to run the docs tooling from, e.g. master to test a change before it is released (default: the version tag)'
+        required: false
 
 permissions:
   contents: read
@@ -59,7 +62,7 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        ref: ${{ steps.version.outputs.version }}
+        ref: ${{ inputs.ref || steps.version.outputs.version }}
         persist-credentials: false
 
     - name: Set up Ruby
