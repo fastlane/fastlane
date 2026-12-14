@@ -122,6 +122,72 @@ describe 'Creating an App Store asset after a server error' do
           described_class.create(client: client, app_preview_set_id: 'set', path: @path, frame_time_code: '00:00:01:00')
         end.to raise_error("Error processing app preview 'iPhone-01.png'. VIDEO_TOO_LONG - The video is too long.")
       end
+
+      def with_video(asset_state, video_state, errors: nil)
+        attributes = {
+          'assetDeliveryState' => { 'state' => asset_state },
+          'videoDeliveryState' => { 'state' => video_state, 'errors' => errors }.compact
+        }
+        described_class.new('own', attributes)
+      end
+
+      it 'waits for the video to finish processing, not only the asset, before setting it' do
+        expect(client).to receive(:get_app_preview).with(app_preview_id: 'own').and_return(
+          [with_video('COMPLETE', 'PROCESSING')],
+          [with_video('COMPLETE', 'COMPLETE')]
+        )
+        expect(client).to receive(:patch_app_preview).with(app_preview_id: 'own', attributes: { previewFrameTimeCode: '00:00:01:00' }).once.ordered.and_return([preview('COMPLETE')])
+
+        described_class.create(client: client, app_preview_set_id: 'set', path: @path, frame_time_code: '00:00:01:00')
+
+        expect(described_class).to have_received(:sleep).twice
+      end
+
+      it 'raises with Apple\'s errors when the video fails processing' do
+        failed = with_video('COMPLETE', 'FAILED', errors: [{ 'code' => 'VIDEO_TOO_LONG', 'description' => 'The video is too long.' }])
+        expect(client).to receive(:get_app_preview).with(app_preview_id: 'own').once.and_return([failed])
+
+        expect do
+          described_class.create(client: client, app_preview_set_id: 'set', path: @path, frame_time_code: '00:00:01:00')
+        end.to raise_error("Error processing app preview 'iPhone-01.png'. VIDEO_TOO_LONG - The video is too long.")
+      end
+
+      it 'stops waiting after 20 minutes and raises with the last states seen' do
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 600.0, 1200.0)
+        expect(client).to receive(:get_app_preview).with(app_preview_id: 'own').once.and_return([with_video('COMPLETE', 'PROCESSING')])
+        expect(client).not_to receive(:patch_app_preview).with(app_preview_id: 'own', attributes: hash_including(:previewFrameTimeCode))
+
+        expect do
+          described_class.create(client: client, app_preview_set_id: 'set', path: @path, frame_time_code: '00:00:01:00')
+        end.to raise_error("App preview 'iPhone-01.png' did not finish processing in 20 minutes (asset COMPLETE, video PROCESSING). " \
+                           "Set SPACESHIP_PREVIEW_PROCESSING_TIMEOUT to wait longer.")
+      end
+
+      it 'waits longer when SPACESHIP_PREVIEW_PROCESSING_TIMEOUT says so' do
+        FastlaneSpec::Env.with_env_values('SPACESHIP_PREVIEW_PROCESSING_TIMEOUT' => '30') do
+          allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(0.0, 1200.0)
+          expect(client).to receive(:get_app_preview).with(app_preview_id: 'own').and_return([with_video('COMPLETE', 'COMPLETE')])
+          expect(client).to receive(:patch_app_preview).with(app_preview_id: 'own', attributes: { previewFrameTimeCode: '00:00:01:00' }).and_return([preview('COMPLETE')])
+
+          described_class.create(client: client, app_preview_set_id: 'set', path: @path, frame_time_code: '00:00:01:00')
+        end
+      end
+
+      it 'logs both delivery states at each poll in verbose mode' do
+        allow(Spaceship::Globals).to receive(:verbose?).and_return(true)
+        allow(described_class).to receive(:puts)
+        expect(client).to receive(:get_app_preview).with(app_preview_id: 'own').and_return(
+          [with_video('COMPLETE', 'PROCESSING')],
+          [with_video('COMPLETE', 'COMPLETE')]
+        )
+        expect(client).to receive(:patch_app_preview).with(app_preview_id: 'own', attributes: { previewFrameTimeCode: '00:00:01:00' }).and_return([preview('COMPLETE')])
+
+        described_class.create(client: client, app_preview_set_id: 'set', path: @path, frame_time_code: '00:00:01:00')
+
+        expect(described_class).to have_received(:puts).with("Preview 'iPhone-01.png' processing: asset UPLOAD_COMPLETE")
+        expect(described_class).to have_received(:puts).with("Preview 'iPhone-01.png' processing: asset COMPLETE, video PROCESSING")
+        expect(described_class).to have_received(:puts).with("Preview 'iPhone-01.png' processing: asset COMPLETE, video COMPLETE")
+      end
     end
 
     it 'waits for processing without setting a frame time code when none is given' do
