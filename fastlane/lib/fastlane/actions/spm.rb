@@ -5,9 +5,9 @@ module Fastlane
         cmd = ["swift"]
 
         cmd << (package_commands.include?(params[:command]) ? "package" : params[:command])
-        cmd << "--scratch-path #{params[:scratch_path]}" if params[:scratch_path]
-        cmd << "--build-path #{params[:build_path]}" if params[:build_path]
-        cmd << "--package-path #{params[:package_path]}" if params[:package_path]
+        cmd << "--scratch-path #{Helper.shell_path(params[:scratch_path])}" if params[:scratch_path]
+        cmd << "--build-path #{Helper.shell_path(params[:build_path])}" if params[:build_path]
+        cmd << "--package-path #{Helper.shell_path(params[:package_path])}" if params[:package_path]
         cmd << "--configuration #{params[:configuration]}" if params[:configuration]
         cmd << "--disable-sandbox" if params[:disable_sandbox]
         cmd << "--skip-update" if params[:skip_update]
@@ -29,7 +29,7 @@ module Fastlane
         cmd << "--enable-code-coverage" if params[:enable_code_coverage] && (params[:command] == 'generate-xcodeproj' || params[:command] == 'test')
         cmd << "--parallel" if params[:parallel] && params[:command] == 'test'
         if params[:xcconfig]
-          cmd << "--xcconfig-overrides #{params[:xcconfig]}"
+          cmd << "--xcconfig-overrides #{Helper.shell_path(params[:xcconfig])}"
         end
         if params[:xcpretty_output]
           cmd += ["2>&1", "|", "xcpretty", "--#{params[:xcpretty_output]}"]
@@ -69,7 +69,8 @@ module Fastlane
           FastlaneCore::ConfigItem.new(key: :scratch_path,
                                        env_name: "FL_SPM_SCRATCH_PATH",
                                        description: "Specify build/cache directory [default: ./.build]",
-                                       optional: true),
+                                       optional: true,
+                                       verify_block: verify_path(:scratch_path)),
           FastlaneCore::ConfigItem.new(key: :parallel,
                                        env_name: "FL_SPM_PARALLEL",
                                        description: "Enables running tests in parallel when using the 'test' command",
@@ -79,15 +80,18 @@ module Fastlane
                                        env_name: "FL_SPM_BUILD_PATH",
                                        description: "Specify build/cache directory [default: ./.build]",
                                        deprecated: "`build_path` option is deprecated, use `scratch_path` instead",
-                                       optional: true),
+                                       optional: true,
+                                       verify_block: verify_path(:build_path)),
           FastlaneCore::ConfigItem.new(key: :package_path,
                                        env_name: "FL_SPM_PACKAGE_PATH",
                                        description: "Change working directory before any other operation",
-                                       optional: true),
+                                       optional: true,
+                                       verify_block: verify_path(:package_path)),
           FastlaneCore::ConfigItem.new(key: :xcconfig,
                                        env_name: "FL_SPM_XCCONFIG",
                                        description: "Use xcconfig file to override swift package generate-xcodeproj defaults",
-                                       optional: true),
+                                       optional: true,
+                                       verify_block: verify_path(:xcconfig)),
           FastlaneCore::ConfigItem.new(key: :configuration,
                                        short_option: "-c",
                                        env_name: "FL_SPM_CONFIGURATION",
@@ -195,6 +199,13 @@ module Fastlane
 
       def self.package_commands
         %w(clean reset update resolve generate-xcodeproj init)
+      end
+
+      # Rejects an empty path when the options are read, naming the option
+      def self.verify_path(key)
+        proc do |value|
+          UI.user_error!("#{key} can't be empty: pass a path or leave it out") if value.to_s.empty?
+        end
       end
 
       def self.valid_configurations
