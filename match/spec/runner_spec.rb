@@ -674,6 +674,66 @@ describe Match do
           end.to raise_error("Your certificate 'F7P4EE896K.cer' is not valid, please check end date and renew it if necessary")
         end
 
+        ["selected-cert-id", nil].each do |certificate_id|
+          it "skips certificate syncing and generates a profile with certificate_id #{certificate_id.inspect}", requires_security: true do
+            config = create_match_config_with_git_storage(extra_values: {
+              skip_certificates: true,
+              certificate_id: certificate_id
+            })
+            profile_path = "./match/spec/fixtures/test.mobileprovision"
+            keychain_path = FastlaneCore::Helper.keychain_path("login.keychain")
+            destination = File.join(provisioning_path_for_xcode_version(xcode_version), "98264c6b-5151-4349-8d0f-66691e48ae35.mobileprovision")
+            fake_cache = create_fake_cache
+
+            Dir.mktmpdir do |repo_dir|
+              fake_storage = create_fake_storage(match_config: config, repo_dir: repo_dir)
+              fake_encryption = create_fake_encryption(storage: fake_storage)
+              expect(fake_encryption).to receive(:encrypt_files)
+              expect(fake_storage).to receive(:save_changes!).with(files_to_commit: [profile_path], files_to_delete: [])
+
+              spaceship = create_fake_spaceship_ensure
+              expect(spaceship).not_to receive(:certificates_exists)
+
+              runner = Match::Runner.new
+              expect(runner).not_to receive(:fetch_certificate)
+              expect(Match::Generator).not_to receive(:generate_certificate)
+              expect(Match::Utils).not_to receive(:import)
+              expect(Match::Generator).to receive(:generate_provisioning_profile).with(
+                params: config,
+                prov_type: :appstore,
+                certificate_id: certificate_id,
+                app_identifier: default_app_identifier,
+                force: false,
+                cache: fake_cache,
+                working_directory: repo_dir
+              ).and_return(profile_path)
+              expect(FastlaneCore::ProvisioningProfile).to receive(:install).with(profile_path, keychain_path).and_return(destination)
+              expect(Match::Utils).to receive(:get_cert_info).and_return([["Common Name", "fastlane certificate name"]])
+
+              runner.run(config)
+            end
+          end
+        end
+
+        it "installs an existing profile without a certificate id in readonly mode when skipping certificates", requires_security: true do
+          config = create_match_config_with_git_storage(extra_values: { skip_certificates: true, readonly: true })
+          repo_dir = "./match/spec/fixtures/existing"
+          profile_path = "#{repo_dir}/profiles/appstore/AppStore_tools.fastlane.app.mobileprovision"
+          keychain_path = FastlaneCore::Helper.keychain_path("login.keychain")
+          create_fake_cache(allow_usage: false)
+          fake_storage = create_fake_storage(match_config: config, repo_dir: repo_dir)
+          create_fake_encryption(storage: fake_storage)
+          expect(fake_storage).not_to receive(:save_changes!)
+
+          runner = Match::Runner.new
+          expect(runner).not_to receive(:fetch_certificate)
+          expect(Match::Utils).not_to receive(:import)
+          expect(Match::Generator).not_to receive(:generate_provisioning_profile)
+          expect(FastlaneCore::ProvisioningProfile).to receive(:install).with(profile_path, keychain_path)
+
+          runner.run(config)
+        end
+
         it "skips provisioning profiles when skip_provisioning_profiles set to true", requires_security: true do
           git_url = "https://github.com/fastlane/fastlane/tree/master/certificates"
           values = {
