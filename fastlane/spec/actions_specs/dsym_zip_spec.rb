@@ -25,7 +25,7 @@ describe Fastlane do
           dsym_folder_path = File.join(root_path, File.join(xcodebuild_archive, 'dSYMs'))
           zipped_dsym_path = File.join(root_path, "#{file_basename}.app.dSYM.zip")
 
-          expect(result).to eq(%(cd "#{dsym_folder_path}" && zip -r "#{zipped_dsym_path}" "MyApp.app.dSYM"))
+          expect(result).to eq(%(cd #{dsym_folder_path.shellescape} && zip -r #{zipped_dsym_path.shellescape} MyApp.app.dSYM))
         end
       end
 
@@ -51,7 +51,7 @@ describe Fastlane do
           zipped_dsym_path = File.join(root_path, "#{file_basename}.app.dSYM.zip")
 
           # MyApp is hardcoded into tested class so we'll just use that here
-          expect(result).to eq(%(cd "#{dsym_folder_path}" && zip -r "#{zipped_dsym_path}" "MyApp.app.dSYM"))
+          expect(result).to eq(%(cd #{dsym_folder_path.shellescape} && zip -r #{zipped_dsym_path.shellescape} MyApp.app.dSYM))
         end
       end
 
@@ -74,9 +74,15 @@ describe Fastlane do
           dsym_folder_path = File.join(root_path, File.join(xcodebuild_archive, 'dSYMs'))
           zipped_dsym_path = File.join(File.join(root_path, 'CustomPath'), "#{file_basename}.app.dSYM.zip")
 
-          expect(result).to eq(%(cd "#{dsym_folder_path}" && zip -r "#{zipped_dsym_path}" "MyApp.app.dSYM"))
+          expect(result).to eq(%(cd #{dsym_folder_path.shellescape} && zip -r #{zipped_dsym_path.shellescape} MyApp.app.dSYM))
         end
       end
     end
+  end
+
+  it "keeps dollar signs in the zip destination literal" do
+    command = Fastlane::Actions::DsymZipAction.run(archive_path: "Example.xcarchive", dsym_path: "My $App.zip", all: true)
+
+    expect(command).to include(File.expand_path("My $App.zip").shellescape)
   end
 end
