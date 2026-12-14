@@ -7,7 +7,7 @@ describe Fastlane::Actions::VerifyXcodeAction do
       expect(Fastlane::Actions).to receive(:sh).with(/codesign/).and_return(fixture_data)
       expect(FastlaneCore::UI).to receive(:success).with(/Successfully verified/)
 
-      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '' })
+      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '/Applications/Xcode.app' })
     end
 
     it "reports success for AppStore post 11.3 codesign details" do
@@ -17,7 +17,7 @@ describe Fastlane::Actions::VerifyXcodeAction do
       expect(Fastlane::Actions).to receive(:sh).with(/codesign/).and_return(fixture_data)
       expect(FastlaneCore::UI).to receive(:success).with(/Successfully verified/)
 
-      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '' })
+      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '/Applications/Xcode.app' })
     end
 
     it "reports success for developer.apple.com pre-Xcode 8 codesign details" do
@@ -27,7 +27,7 @@ describe Fastlane::Actions::VerifyXcodeAction do
       expect(Fastlane::Actions).to receive(:sh).with(/codesign/).and_return(fixture_data)
       expect(FastlaneCore::UI).to receive(:success).with(/Successfully verified/)
 
-      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '' })
+      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '/Applications/Xcode.app' })
     end
 
     it "reports success for developer.apple.com post-Xcode 8 codesign details" do
@@ -37,7 +37,7 @@ describe Fastlane::Actions::VerifyXcodeAction do
       expect(Fastlane::Actions).to receive(:sh).with(/codesign/).and_return(fixture_data)
       expect(FastlaneCore::UI).to receive(:success).with(/Successfully verified/)
 
-      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '' })
+      Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '/Applications/Xcode.app' })
     end
 
     it "raises an error for invalid codesign details" do
@@ -48,8 +48,21 @@ describe Fastlane::Actions::VerifyXcodeAction do
       expect(Fastlane::Actions).to receive(:sh).with(/codesign/).and_return(fixture_data)
 
       expect do
-        Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '' })
+        Fastlane::Actions::VerifyXcodeAction.verify_codesign({ xcode_path: '/Applications/Xcode.app' })
       end.to raise_error(FastlaneCore::Interface::FastlaneError)
     end
+  end
+
+  it "rejects an empty Xcode path before calling codesign" do
+    expect { described_class.verify_codesign(xcode_path: "") }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+  end
+
+  it "passes an expanded Xcode installation path to Gatekeeper" do
+    expect(Fastlane::Actions).to receive(:sh) do |command|
+      expect(Shellwords.split(command).last).to eq(File.join(Dir.home, "Xcode Beta.app"))
+      "accepted\nsource=Apple"
+    end
+
+    described_class.verify_gatekeeper(xcode_path: "~/Xcode Beta.app")
   end
 end
