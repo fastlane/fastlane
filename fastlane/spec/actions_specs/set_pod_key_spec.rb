@@ -75,4 +75,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes project under the home directory as one argument" do
+    command = Fastlane::Actions::SetPodKeyAction.run(key: "example", value: "value", project: "~/App's Project")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, "App's Project"))
+  end
 end
