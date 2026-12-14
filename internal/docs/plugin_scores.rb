@@ -349,10 +349,10 @@ module Fastlane
             conn.get('', params)
           end
 
-          # A refused repo keeps its cached stats and is refetched next run; rate limits and 5xx still raise
+          # A refused repo keeps its cached stats and is refetched next run; a bad token, rate limits and 5xx still raise
           def skip_github_data(response, url)
             error = github_error(response, url)
-            raise error if rate_limited?(response) || !response.status.between?(400, 499)
+            raise error if response.status == 401 || rate_limited?(response) || !response.status.between?(400, 499)
 
             puts("Skipping GitHub data for #{self.name}: #{error}")
             cache_data = self.cache[self.name]

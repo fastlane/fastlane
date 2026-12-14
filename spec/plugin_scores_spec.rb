@@ -258,6 +258,12 @@ describe Fastlane::Internal::Docs::PluginScores::FastlanePluginScore do
         expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 403/)
       end
 
+      it "raises on a bad token instead of skipping every plugin" do
+        stub_request(:get, api_url).to_return(status: 401, body: { "message" => "Bad credentials" }.to_json)
+
+        expect { fetch_github_data { |score| } }.to raise_error(/GitHub returned 401 .* - Bad credentials/)
+      end
+
       it "raises on a 429" do
         stub_repo
         stub_contributors(status: 429, body: "{}")

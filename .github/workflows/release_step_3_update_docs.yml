@@ -64,6 +64,12 @@ jobs:
       with:
         ref: ${{ inputs.ref || steps.version.outputs.version }}
         persist-credentials: false
+        fetch-depth: ${{ inputs.ref && '0' || '1' }}
+
+    # The docs environment only accepts master: run no other code with its secrets
+    - name: Only run code from master
+      if: ${{ inputs.ref }}
+      run: git merge-base --is-ancestor HEAD origin/master
 
     - name: Set up Ruby
       uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
