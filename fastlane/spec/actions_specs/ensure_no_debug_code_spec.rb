@@ -97,4 +97,12 @@ describe Fastlane do
       end
     end
   end
+
+  it "uses the home directory for the grep path" do
+    command = Fastlane::FastFile.new.parse("lane :test do
+      ensure_no_debug_code(text: 'pry', path: '~')
+    end").runner.execute(:test)
+
+    expect(Shellwords.split(command)).to include(Dir.home)
+  end
 end
