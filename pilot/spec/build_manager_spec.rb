@@ -70,9 +70,9 @@ describe "Build Manager" do
       changelog = "q\u0301"
       expect(Pilot::BuildManager.sanitize_changelog(changelog)).to eq("q\u0301")
     end
-    it "does not compose a changelog that is not valid UTF-8" do
+    it "does not normalize a changelog that is not valid UTF-8" do
       changelog = "Fixed \xFF".dup.force_encoding("UTF-8")
-      expect(Pilot::BuildManager.compose_characters(changelog)).to eq(changelog)
+      expect(Pilot::BuildManager.normalize_unicode(changelog)).to eq(changelog)
     end
     it "accepts a frozen changelog containing less than signs" do
       changelog = "I'm <script>man<<!".freeze

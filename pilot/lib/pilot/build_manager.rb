@@ -352,13 +352,13 @@ module Pilot
 
     # Apple refuses a combining mark such as U+0301 in whatsNew, so "e" + U+0301 must reach it as the single character "é".
     # Text from git or macOS is often in this decomposed form. NFC changes how a character is stored, not how it reads.
-    def self.compose_characters(changelog)
+    def self.normalize_unicode(changelog)
       return changelog unless changelog && changelog.encoding == Encoding::UTF_8 && changelog.valid_encoding?
       changelog.unicode_normalize(:nfc)
     end
 
     def self.sanitize_changelog(changelog)
-      changelog = compose_characters(changelog)
+      changelog = normalize_unicode(changelog)
       changelog = strip_emoji(changelog)
       changelog = strip_less_than_sign(changelog)
       truncate_changelog(changelog)
