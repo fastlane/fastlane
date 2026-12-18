@@ -421,6 +421,10 @@ module FastlaneCore
     end
 
     def platform_option(platform)
+      if platform.to_s.strip.empty?
+        UI.user_error!("App platform is required for altool, but it could not be determined. Pass the platform explicitly (for example, `app_platform: 'ios'` for `upload_to_testflight` or `platform: 'ios'` for `upload_to_app_store`) and try again.")
+      end
+
       "-t #{platform == 'osx' ? 'macos' : platform}"
     end
 
@@ -865,18 +869,20 @@ module FastlaneCore
       # Handle AppStore Connect API
       use_api_key = !@api_key.nil?
       api_key_placeholder = use_api_key ? { key_id: "YourKeyID", issuer_id: "YourIssuerID", key_dir: "YourTmpP8KeyDir" } : nil
-      api_key = @transporter_executor.prepare(original_api_key: @api_key)
 
-      upload_options = { provider_short_name: @provider_short_name, provider_public_id: @provider_public_id, jwt: @jwt, platform: platform, api_key: api_key }
+      # Build the redacted command first so argument validation happens before prepare writes API key material.
       upload_options_placeholder = { provider_short_name: @provider_short_name, provider_public_id: @provider_public_id, jwt: jwt_placeholder, platform: platform, api_key: api_key_placeholder }
-      command = @transporter_executor.build_upload_command(@user, @password, actual_dir, upload_options)
       UI.verbose(@transporter_executor.build_upload_command(@user, password_placeholder, actual_dir, upload_options_placeholder))
+
+      api_key = @transporter_executor.prepare(original_api_key: @api_key)
+      upload_options = { provider_short_name: @provider_short_name, provider_public_id: @provider_public_id, jwt: @jwt, platform: platform, api_key: api_key }
+      command = @transporter_executor.build_upload_command(@user, @password, actual_dir, upload_options)
 
       begin
         result = @transporter_executor.execute(command, ItunesTransporter.hide_transporter_output?, env: password_environment)
       rescue TransporterRequiresApplicationSpecificPasswordError => ex
         handle_two_step_failure(ex)
-        return upload(app_id, dir, package_path: package_path, asset_path: asset_path)
+        return upload(app_id, dir, package_path: package_path, asset_path: asset_path, platform: platform)
       ensure
         if use_api_key
           @transporter_executor.cleanup(api_key)
@@ -925,18 +931,20 @@ module FastlaneCore
 
       # Masking credentials for verbose outputs
       api_key_placeholder = use_api_key ? { key_id: "YourKeyID", issuer_id: "YourIssuerID", key_dir: "YourTmpP8KeyDir" } : nil
-      api_key = @transporter_executor.prepare(original_api_key: @api_key)
 
-      verify_options = { provider_short_name: @provider_short_name, provider_public_id: @provider_public_id, jwt: @jwt, platform: platform, api_key: api_key }
+      # Build the redacted command first so argument validation happens before prepare writes API key material.
       verify_options_placeholder = { provider_short_name: @provider_short_name, provider_public_id: @provider_public_id, jwt: jwt_placeholder, platform: platform, api_key: api_key_placeholder }
-      command = @transporter_executor.build_verify_command(@user, @password, actual_dir, verify_options)
       UI.verbose(@transporter_executor.build_verify_command(@user, password_placeholder, actual_dir, verify_options_placeholder))
+
+      api_key = @transporter_executor.prepare(original_api_key: @api_key)
+      verify_options = { provider_short_name: @provider_short_name, provider_public_id: @provider_public_id, jwt: @jwt, platform: platform, api_key: api_key }
+      command = @transporter_executor.build_verify_command(@user, @password, actual_dir, verify_options)
 
       begin
         result = @transporter_executor.execute(command, ItunesTransporter.hide_transporter_output?, env: password_environment)
       rescue TransporterRequiresApplicationSpecificPasswordError => ex
         handle_two_step_failure(ex)
-        return verify(app_id, dir, package_path: package_path)
+        return verify(app_id, dir, package_path: package_path, platform: platform)
       end
 
       if result
