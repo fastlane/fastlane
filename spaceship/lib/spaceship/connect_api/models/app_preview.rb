@@ -18,6 +18,7 @@ module Spaceship
       attr_accessor :preview_image
       attr_accessor :upload_operations
       attr_accessor :asset_delivery_state
+      attr_accessor :video_delivery_state
       attr_accessor :upload
 
       attr_mapping({
@@ -30,6 +31,7 @@ module Spaceship
         "previewImage" => "preview_image",
         "uploadOperations" => "upload_operations",
         "assetDeliveryState" => "asset_delivery_state",
+        "videoDeliveryState" => "video_delivery_state",
         "uploaded" => "uploaded"
       })
 
@@ -43,6 +45,35 @@ module Spaceship
 
       def complete?
         (asset_delivery_state || {})["state"] == "COMPLETE"
+      end
+
+      # App Store Connect reports the uploaded file in assetDeliveryState (deprecated for app
+      # previews) and the processed video in videoDeliveryState, which has an extra PROCESSING
+      # state. Processing is done when every state the preview has is COMPLETE.
+      def delivery_states
+        { "asset" => asset_delivery_state, "video" => video_delivery_state }.compact
+      end
+
+      def processing_complete?
+        states = delivery_states.values
+        !states.empty? && states.all? { |state| state["state"] == "COMPLETE" }
+      end
+
+      def processing_failed?
+        delivery_states.values.any? { |state| state["state"] == "FAILED" }
+      end
+
+      def error_messages
+        failed = delivery_states.values.select { |state| state["state"] == "FAILED" }
+        failed.flat_map { |state| state["errors"] || [] }.map do |error|
+          [error["code"], error["description"]].compact.join(" - ")
+        end
+      end
+
+      def delivery_states_description
+        return "no delivery state" if delivery_states.empty?
+
+        delivery_states.map { |name, state| "#{name} #{state['state']}" }.join(", ")
       end
 
       #
@@ -100,17 +131,34 @@ module Spaceship
           raise error unless preview.upload_complete? || preview.complete?
         end
 
-        # Poll for video processing completion to set still frame time
+        # Poll for video processing completion to set still frame time. App Store Connect gives
+        # the video a URL while it is still processing, but refuses a new frame time code until
+        # processing is done.
         wait_for_processing = true unless frame_time_code.nil?
         if wait_for_processing
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          timeout_minutes = (ENV["SPACESHIP_PREVIEW_PROCESSING_TIMEOUT"] || 20).to_i
+
           loop do
-            unless preview.video_url.nil?
+            puts("Preview '#{filename}' processing: #{preview.delivery_states_description}") if Spaceship::Globals.verbose?
+
+            if preview.processing_complete?
               puts("Preview processing complete!") if Spaceship::Globals.verbose?
-              preview = preview.update(attributes: {
-                previewFrameTimeCode: frame_time_code
-              })
-              puts("Updated preview frame time code!") if Spaceship::Globals.verbose?
+              unless frame_time_code.nil?
+                preview = preview.update(client: client, attributes: {
+                  previewFrameTimeCode: frame_time_code
+                })
+                puts("Updated preview frame time code!") if Spaceship::Globals.verbose?
+              end
               break
+            elsif preview.processing_failed?
+              messages = ["Error processing app preview '#{filename}'"] + preview.error_messages
+              raise messages.join(". ")
+            end
+
+            if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started >= 60 * timeout_minutes
+              raise "App preview '#{filename}' did not finish processing in #{timeout_minutes} minutes (#{preview.delivery_states_description}). " \
+                    "Set SPACESHIP_PREVIEW_PROCESSING_TIMEOUT to wait longer."
             end
 
             sleep_time = 30
