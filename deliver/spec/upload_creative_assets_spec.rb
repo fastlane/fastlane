@@ -51,6 +51,11 @@ describe Deliver::UploadCreativeAssets do
       expect { described_class.validate([entry]) }.to raise_error(/PNG or JPEG/)
     end
 
+    it 'accepts an entry without placement_group but rejects an empty one' do
+      expect { described_class.validate([entry.except(:placement_group)]) }.not_to raise_error
+      expect { described_class.validate([entry.merge(placement_group: ' ')]) }.to raise_error(/placement_group/)
+    end
+
     it 'rejects missing fields, unknown fields, non-hashes and duplicate targets' do
       expect { described_class.validate([entry.merge(locale: '')]) }.to raise_error(/locale/)
       expect { described_class.validate([entry.merge(typo: 'value')]) }.to raise_error(/Unknown/)
@@ -120,6 +125,52 @@ describe Deliver::UploadCreativeAssets do
       reference.placement_types.first['placementTypeId'] = entry[:placement_type]
       expect(Spaceship::ConnectAPI::AppAssetLibraryPlacement).to receive(:create).with(hash_including(placement_type: 'APP_STORE_SEARCH_RESULTS_ASSET'))
       uploader.upload(options)
+    end
+
+    context 'without a placement_group' do
+      let(:entry) { { locale: 'en-US', path: @path, placement_type: 'PRODUCT_PAGE_HEADER_ASSET' } }
+      let(:reference) do
+        double('reference',
+               features: [{ 'featureId' => 'APP_STORE_VERSIONS', 'placementPolicies' => [
+                 { 'placementType' => 'PRODUCT_PAGE_HEADER_ASSET',
+                   'groupLimits' => [{ 'groupIds' => %w[wide-group other-group], 'maxCount' => 1 }, { 'groupIds' => ['blocked-group'], 'maxCount' => 0 }] }
+               ] }],
+               image_specs: [
+                 { 'specId' => 'wide-spec', 'dimensions' => { 'minWidth' => 3840, 'maxWidth' => 3840, 'minHeight' => 1646, 'maxHeight' => 1646 } },
+                 { 'specId' => 'square-spec', 'dimensions' => { 'minWidth' => 100, 'maxWidth' => 100, 'minHeight' => 100, 'maxHeight' => 100 } }
+               ],
+               placement_types: [{ 'placementTypeId' => 'PRODUCT_PAGE_HEADER_ASSET', 'acceptsAssetCategories' => ['CREATIVE_ASSETS'],
+                                   'specMappings' => [
+                                     { 'placementGroupId' => 'wide-group', 'specs' => ['wide-spec'] },
+                                     { 'placementGroupId' => 'other-group', 'specs' => ['square-spec'] },
+                                     { 'placementGroupId' => 'blocked-group', 'specs' => ['wide-spec'] }
+                                   ] }])
+      end
+      let(:image) { double('image', id: 'image-id', spec_id: 'wide-spec') }
+
+      it 'places the image in the one allowed group that accepts its size' do
+        allow(FastImage).to receive(:size).with(@path).and_return([3840, 1646])
+        expect(Spaceship::ConnectAPI::AppAssetLibraryPlacement).to receive(:create).with(hash_including(placement_group: 'wide-group'))
+        uploader.upload(options)
+      end
+
+      it 'stops before uploading when no group accepts the size' do
+        allow(FastImage).to receive(:size).with(@path).and_return([10, 10])
+        expect(Spaceship::ConnectAPI::AppAssetLibraryImage).not_to receive(:create)
+        expect { uploader.check(options) }.to raise_error(/fits 0.*set placement_group explicitly/)
+      end
+
+      it 'stops before uploading when several groups accept the size' do
+        reference.placement_types.first['specMappings'][1]['specs'] = ['wide-spec']
+        allow(FastImage).to receive(:size).with(@path).and_return([3840, 1646])
+        expect(Spaceship::ConnectAPI::AppAssetLibraryImage).not_to receive(:create)
+        expect { uploader.check(options) }.to raise_error(/fits 2/)
+      end
+
+      it 'stops when the image size cannot be read' do
+        allow(FastImage).to receive(:size).with(@path).and_return(nil)
+        expect { uploader.check(options) }.to raise_error(/Cannot read the size/)
+      end
     end
 
     it 'uploads the same image once when reused across localizations' do
