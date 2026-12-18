@@ -663,6 +663,64 @@ BODY
     end
   end
 
+  describe "#accept_activation" do
+    let(:accept_url) { "https://appstoreconnect.apple.com/olympus/v2/acceptActivationRequests" }
+    let(:accepted_body) do
+      {
+        "data" => {
+          "type" => "acceptActivationRequests",
+          "id" => "request-id",
+          "attributes" => { "associatedTeamId" => "team-id", "associatedTeamType" => "CONTENT_PROVIDER" }
+        }
+      }
+    end
+
+    it "posts the activation with the invitation page's header and returns the created request" do
+      stub_request(:post, accept_url).
+        with(
+          body: { data: { type: "acceptActivationRequests", relationships: { activation: { data: { type: "activations", id: "activation-key" } } } } }.to_json,
+          headers: {
+            'Content-Type' => 'application/json',
+            'X-Requested-With' => '@maison/user-invite',
+            'Referer' => 'https://appstoreconnect.apple.com/activation_ds?key=activation-key'
+          }
+        ).
+        to_return(status: 201, body: accepted_body.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      data = subject.accept_activation(" activation-key ")
+
+      expect(data["id"]).to eq("request-id")
+      expect(data["attributes"]["associatedTeamId"]).to eq("team-id")
+    end
+
+    it "raises Spaceship::UnexpectedResponse with Apple's errors when the activation is refused" do
+      errors = { "errors" => [{ "status" => "409", "title" => "The activation is no longer valid" }] }
+      stub_request(:post, accept_url).
+        to_return(status: 409, body: errors.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      expect do
+        subject.accept_activation("activation-key")
+      end.to raise_error(Spaceship::Client::UnexpectedResponse) { |error|
+        expect(error.error_info).to eq(errors)
+      }
+    end
+
+    it "does not send the activation again after a timeout" do
+      stub_request(:post, accept_url).to_raise(Faraday::TimeoutError)
+
+      expect do
+        subject.accept_activation("activation-key")
+      end.to raise_error(Faraday::TimeoutError)
+      expect(a_request(:post, accept_url)).to have_been_made.once
+    end
+
+    it "raises an ArgumentError without an activation ID" do
+      expect do
+        subject.accept_activation(" ")
+      end.to raise_error(ArgumentError)
+    end
+  end
+
   describe "#log_response" do
     it 'handles ASCII-8BIT to UTF-8 encoding gracefully' do
       response = TestResponse.new([130, 5, 3120, 130, 4, 171, 160, 3, 2].pack('C*'))
