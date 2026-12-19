@@ -56,6 +56,7 @@ module Fastlane
 
       def self.write_ipa(zipfile, info_plist_entry_name, info_plist_data, output_path)
         Zip::OutputStream.open(output_path) do |output|
+          output.comment = zipfile.comment
           zipfile.entries.each do |source_entry|
             if source_entry.name == info_plist_entry_name
               output.put_next_entry(source_entry.dup)
