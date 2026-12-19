@@ -166,6 +166,12 @@ module Match
         keys += self.storage.list_files(file_name: ct.to_s, file_ext: "p12")
       end
 
+      # Storage can contain certificate types that the portal query did not return.
+      cert_ids = self.certs.map { |cert| cert.id.to_s }
+      [certs, keys].each do |files|
+        files.select! { |file| cert_ids.include?(File.basename(file, ".*")) }
+      end
+
       # Finds all the iOS and macOS profiles in the file storage
       profiles = []
       prov_types.each do |prov_type|

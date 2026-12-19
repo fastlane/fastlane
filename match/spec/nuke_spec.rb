@@ -289,6 +289,47 @@ describe Match do
       end
     end
 
+    describe "prepare_list certificate file filtering" do
+      let(:nuke) { Match::Nuke.new }
+
+      before do
+        nuke.type = "distribution"
+        nuke.params = {}
+        nuke.storage = double("storage")
+
+        matching_cert = double("matching_cert", id: "1111111111")
+        allow(Spaceship::ConnectAPI::Certificate).to receive(:all) do |filter:|
+          filter[:certificateType] == Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION ? [matching_cert] : []
+        end
+        allow(Spaceship::ConnectAPI::Profile).to receive(:all).and_return([])
+
+        allow(nuke.storage).to receive(:list_files) do |file_name:, file_ext:|
+          next [] unless file_name == "distribution"
+
+          files = {
+            "cer" => [
+              "/tmp/certs/distribution/1111111111.cer",
+              "/tmp/certs/distribution/2222222222.cer"
+            ],
+            "p12" => [
+              "/tmp/certs/distribution/1111111111.p12",
+              "/tmp/certs/distribution/2222222222.p12"
+            ]
+          }
+          files.fetch(file_ext, [])
+        end
+      end
+
+      it "only lists certificate files for the certificates that will be revoked" do
+        nuke.prepare_list
+
+        expect(nuke.files).to contain_exactly(
+          "/tmp/certs/distribution/1111111111.cer",
+          "/tmp/certs/distribution/1111111111.p12"
+        )
+      end
+    end
+
     describe "prepare_list with additional_cert_types developer_id_installer" do
       let(:nuke) { Match::Nuke.new }
 
@@ -302,7 +343,7 @@ describe Match do
       end
 
       it "lists the Developer ID Installer certificates and their files" do
-        installer_cert = double("installer_cert")
+        installer_cert = double("installer_cert", id: "3333333333")
         allow(Spaceship::ConnectAPI).to receive(:token).and_return(nil)
         allow(Spaceship::ConnectAPI::Certificate).to receive(:all).with(filter: { certificateType: "DEVELOPER_ID_INSTALLER" }).and_return([installer_cert])
         allow(nuke.storage).to receive(:list_files).with(file_name: "developer_id_installer", file_ext: "cer").and_return(["/tmp/certs/developer_id_installer/3333333333.cer"])
