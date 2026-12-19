@@ -56,6 +56,26 @@ module Fastlane
             false
           end
 
+          # Everything a plugin author controls (gem metadata, action sources) goes through this before it is rendered:
+          # the page is Markdown with inline HTML, so anything but plain text characters becomes a character reference
+          def self.escape(text)
+            text.to_s.gsub(/\s+/, " ").strip.gsub(%r{[^\p{L}\p{N} .,/:;@+\-_()?=%']}) { |char| "&##{char.ord};" }
+          end
+
+          # The homepage as a link target: only http(s), otherwise the plugin's RubyGems page
+          def homepage_link
+            uri = URI.parse(self.homepage.to_s)
+            return self.class.escape(self.homepage) if uri.kind_of?(URI::HTTP) && !uri.host.to_s.empty?
+
+            rubygems_link
+          rescue URI::InvalidURIError
+            rubygems_link
+          end
+
+          def rubygems_link
+            self.class.escape("https://rubygems.org/gems/#{self.name}")
+          end
+
           def initialize(hash, cache_path)
             if ENV["FL_GITHUB_RELEASE_API_BEARER"].to_s.length == 0
               raise "Missing ENV variable FL_GITHUB_RELEASE_API_BEARER"
