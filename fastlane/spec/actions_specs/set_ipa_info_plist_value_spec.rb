@@ -5,7 +5,7 @@ require 'fastlane_core/core_ext/cfpropertylist'
 describe Fastlane do
   describe Fastlane::FastFile do
     describe "set_ipa_info_plist_value" do
-      let(:fixture_path) { File.expand_path("../../../fastlane_core/spec/fixtures/ipas/iOSAppOnly.ipa", __dir__) }
+      let(:fixture_path) { File.expand_path("../../../fastlane_core/spec/fixtures/ipas/very-capable-app.ipa", __dir__) }
       let(:ipa_dir) { Dir.mktmpdir("fl_spec_set_ipa_info_plist") }
       let(:ipa_path) { File.join(ipa_dir, "Sample.ipa") }
 
@@ -45,21 +45,23 @@ describe Fastlane do
       end
 
       it "writes a string value that get_ipa_info_plist_value can read back" do
+        original_plist = read_info_plist(ipa_path)
         result = run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CFBundleDisplayName', value: 'New Display Name')")
 
         expect(result).to eq("New Display Name")
-        expect(read_info_plist(ipa_path)["CFBundleDisplayName"]).to eq("New Display Name")
+        expected_plist = original_plist.merge("CFBundleDisplayName" => "New Display Name")
+        expect(read_info_plist(ipa_path)).to eq(expected_plist)
         expect(info_plist_data(ipa_path).byteslice(0, 8)).to eq("bplist00")
 
         readback = run_lane("get_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CFBundleDisplayName')")
         expect(readback).to eq("New Display Name")
       end
 
-      it "updates an existing subkey" do
-        value = { "CFBundleIconFiles" => ["NewIcon"] }
-        run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CFBundleIcons', subkey: 'CFBundlePrimaryIcon', value: #{value.inspect})")
+      it "updates an existing subkey without removing sibling values" do
+        run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CustomDictionary', subkey: 'Enabled', value: true)")
+        run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CustomDictionary', subkey: 'Title', value: 'Nested')")
 
-        expect(read_info_plist(ipa_path)["CFBundleIcons"]["CFBundlePrimaryIcon"]).to eq(value)
+        expect(read_info_plist(ipa_path)["CustomDictionary"]).to eq({ "Enabled" => true, "Title" => "Nested" })
       end
 
       it "creates a dictionary when setting a subkey for a missing key" do
@@ -85,7 +87,7 @@ describe Fastlane do
         run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CFBundleDisplayName', value: 'New Display Name')")
 
         updated_metadata = archive_entry_metadata(ipa_path)
-        info_plist_entry_name = 'iOSAppOnly/Payload/Sample.app/Info.plist'
+        info_plist_entry_name = 'Payload/very-capable-app.app/Info.plist'
         expect(updated_metadata.map(&:first)).to eq(original_metadata.map(&:first))
         expect(updated_metadata.reject { |entry| entry.first == info_plist_entry_name }).to eq(original_metadata.reject { |entry| entry.first == info_plist_entry_name })
       end
