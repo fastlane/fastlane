@@ -937,6 +937,10 @@ module FastlaneCore
       rescue TransporterRequiresApplicationSpecificPasswordError => ex
         handle_two_step_failure(ex)
         return verify(app_id, dir, package_path: package_path)
+      ensure
+        if use_api_key
+          @transporter_executor.cleanup(api_key)
+        end
       end
 
       if result
