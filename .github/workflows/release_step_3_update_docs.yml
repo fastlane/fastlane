@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   update_docs:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     environment: docs
     if: ${{ github.repository == 'fastlane/fastlane' && (github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch') }}
 
