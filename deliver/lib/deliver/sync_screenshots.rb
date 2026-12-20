@@ -214,10 +214,15 @@ module Deliver
 
     def create_upload_worker
       FastlaneCore::QueueWorker.new do |job|
-        UI.verbose("Uploading '#{job.path}'...")
-        start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        job.app_screenshot_set.upload_screenshot(path: job.path, wait_for_processing: false)
-        UI.message("Uploaded '#{job.path}'... (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
+        begin
+          UI.verbose("Uploading '#{job.path}'...")
+          start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          job.app_screenshot_set.upload_screenshot(path: job.path, wait_for_processing: false)
+          UI.message("Uploaded '#{job.path}'... (#{Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time} secs)")
+        rescue => error
+          # replace_screenshots finds the screenshot missing and uploads it again
+          UI.error("Couldn't upload '#{job.path}': #{error}")
+        end
       end
     end
 

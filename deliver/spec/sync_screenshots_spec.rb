@@ -281,6 +281,23 @@ describe Deliver::SyncScreenshots do
       worker.start
     end
 
+    it 'logs a failed upload and goes on with the others, so the retry can upload it again' do
+      failing_set = double('Spaceship::ConnectAPI::AppScreenshotSet')
+      allow(failing_set).to receive(:upload_screenshot).and_raise(Spaceship::InternalServerError, 'Server error got 500')
+      other_set = double('Spaceship::ConnectAPI::AppScreenshotSet')
+      expect(other_set).to receive(:upload_screenshot).with(path: 'en-US/iPhone-02.png', wait_for_processing: false)
+      allow(UI).to receive(:verbose)
+      allow(UI).to receive(:message)
+      expect(UI).to receive(:error).with("Couldn't upload 'en-US/iPhone-01.png': Server error got 500")
+
+      worker = subject.send(:create_upload_worker)
+      worker.batch_enqueue([
+                             Deliver::SyncScreenshots::UploadScreenshotJob.new(failing_set, 'en-US/iPhone-01.png'),
+                             Deliver::SyncScreenshots::UploadScreenshotJob.new(other_set, 'en-US/iPhone-02.png')
+                           ])
+      expect { worker.start }.not_to raise_error
+    end
+
     it 'reports the delete duration with the monotonic clock when the wall clock jumps' do
       app_screenshot = double('Spaceship::ConnectAPI::AppScreenshot', id: 'abc-123', file_name: 'iPhone-04.png', delete!: nil)
       allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC).and_return(100.0, 105.0)
