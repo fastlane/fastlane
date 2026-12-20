@@ -193,6 +193,7 @@ module Deliver
             UI.user_error!("Could not find a live version on App Store Connect. Try using '--use_live_version false'") if v.nil?
           else
             v = app.get_latest_app_store_version(platform: platform)
+            UI.user_error!("Could not find any version of the app for platform '#{options[:platform]}' on App Store Connect, so there is no metadata to download for it") if v.nil?
           end
           if options[:app_version].to_s.length > 0
             v = app.get_live_app_store_version(platform: platform) if v.version_string != options[:app_version]
