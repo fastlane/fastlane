@@ -2,6 +2,7 @@
 
 - [Usage](#usage)
   * [Login](#login)
+  * [Accept a team invitation](#accept-a-team-invitation)
   * [Applications](#applications)
   * [AppVersions](#appversions)
   * [Select a build for review](#select-a-build-for-review)
@@ -39,6 +40,16 @@ token = Spaceship::ConnectAPI::Token.create(
 
 Spaceship::ConnectAPI.token = token
 
+```
+
+### Accept a team invitation
+
+Accept an invitation to join an App Store Connect team, signed in as the invited Apple ID. This works whether or not the Apple ID already belongs to a team; the invitation just has to be addressed to that Apple ID. The argument is the `key` of the invitation link (`https://appstoreconnect.apple.com/activation_ds?key=...`).
+
+```ruby
+Spaceship::Tunes.login("invited@example.com")
+data = Spaceship::Tunes.client.accept_activation("<key from the invitation link>")
+data["attributes"]["associatedTeamId"] # => the team that was joined
 ```
 
 ### Applications

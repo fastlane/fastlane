@@ -705,6 +705,17 @@ BODY
       }
     end
 
+    it "raises Spaceship::UnexpectedResponse on a non-2xx response even if the body looks accepted" do
+      stub_request(:post, accept_url).
+        to_return(status: 500, body: accepted_body.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      expect do
+        subject.accept_activation("activation-key")
+      end.to raise_error(Spaceship::Client::UnexpectedResponse) { |error|
+        expect(error.error_info).to eq(accepted_body)
+      }
+    end
+
     it "does not send the activation again after a timeout" do
       stub_request(:post, accept_url).to_raise(Faraday::TimeoutError)
 
