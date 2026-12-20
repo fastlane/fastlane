@@ -994,6 +994,21 @@ describe FastlaneCore do
                 altool_verify_command(use_asset_path: true, provider_short_name: "")
               )
             end
+
+            it 'preserves the asset path when retrying after an application-specific password error' do
+              expect(Dir).to receive(:mktmpdir).twice.and_return(asset_tmp_dir)
+              expect(FileUtils).to receive(:cp).twice
+
+              transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true)
+
+              expect_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:execute).once.and_raise(FastlaneCore::TransporterRequiresApplicationSpecificPasswordError)
+              expect(transporter).to receive(:handle_two_step_failure)
+              expect_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:execute).and_call_original
+
+              expect(transporter.verify('my.app.id', tmp_dir, asset_path: "#{tmp_dir}/my_app.ipa", platform: "osx")).to eq(
+                altool_verify_command(use_asset_path: true, provider_short_name: 'abcd123')
+              )
+            end
           end
         end
 

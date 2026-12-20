@@ -944,7 +944,7 @@ module FastlaneCore
         result = @transporter_executor.execute(command, ItunesTransporter.hide_transporter_output?, env: password_environment)
       rescue TransporterRequiresApplicationSpecificPasswordError => ex
         handle_two_step_failure(ex)
-        return verify(app_id, dir, package_path: package_path, platform: platform)
+        return verify(app_id, dir, package_path: package_path, asset_path: asset_path, platform: platform)
       ensure
         if use_api_key
           @transporter_executor.cleanup(api_key)
