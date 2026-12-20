@@ -7,7 +7,7 @@ module Fastlane
         require 'fileutils'
         require 'fastlane_core/core_ext/cfpropertylist'
 
-        ipa = File.expand_path(params[:ipa])
+        ipa = File.realpath(File.expand_path(params[:ipa]))
         key = params[:key]
         subkey = params[:subkey]
         value = params[:value]
@@ -34,11 +34,11 @@ module Fastlane
 
             plist = CFPropertyList.native_types(CFPropertyList::List.new(data: zipfile.read(entry)).value)
             if subkey
-              if plist[key]
-                plist[key][subkey] = value
-              else
-                plist[key] = { subkey => value }
+              existing = plist[key]
+              unless existing.nil? || existing.kind_of?(Hash)
+                UI.user_error!("'#{key}' is not a dictionary, cannot set '#{subkey}' in it")
               end
+              plist[key] = (existing || {}).merge(subkey => value)
             else
               plist[key] = value
             end
