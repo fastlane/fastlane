@@ -140,29 +140,29 @@ describe Snapshot do
         allow(Snapshot::UI).to receive(:message)
         # `sleep` is called as a private instance method, stubbing Kernel#sleep does not intercept it.
         allow_any_instance_of(Snapshot::SimulatorLauncherBase).to receive(:sleep)
-        allow(ENV).to receive(:fetch).and_call_original
-        allow(ENV).to receive(:fetch).with("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT", 10).and_return(10)
       end
 
       it "waits 10 seconds by default when the timeout is not set" do
-        # The `before` block stubs ENV.fetch with the default value the method must pass.
         allow(Snapshot::TestCommandGenerator).to receive(:device_udid).and_return(device_udid)
         allow(Fastlane::Helper).to receive(:backticks).and_return("")
 
         expect_any_instance_of(Snapshot::SimulatorLauncherBase).to receive(:sleep).with(10)
         expect(Snapshot::UI).to receive(:message).with(/Waiting 10 seconds/)
 
-        Snapshot::SimulatorLauncherBase.new.override_status_bar('phone', nil)
+        FastlaneSpec::Env.with_env_values("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT" => nil) do
+          Snapshot::SimulatorLauncherBase.new.override_status_bar('phone', nil)
+        end
       end
 
       it "does not wait when the timeout is set to 0" do
-        allow(ENV).to receive(:fetch).with("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT", 10).and_return("0")
         allow(Snapshot::TestCommandGenerator).to receive(:device_udid).and_return(device_udid)
         allow(Fastlane::Helper).to receive(:backticks).and_return("")
 
         expect_any_instance_of(Snapshot::SimulatorLauncherBase).not_to receive(:sleep)
 
-        Snapshot::SimulatorLauncherBase.new.override_status_bar('phone', nil)
+        FastlaneSpec::Env.with_env_values("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT" => "0") do
+          Snapshot::SimulatorLauncherBase.new.override_status_bar('phone', nil)
+        end
       end
 
       it "should use HH:MM format for time argument", requires_xcode: true do
