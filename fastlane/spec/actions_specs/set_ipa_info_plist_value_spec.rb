@@ -39,7 +39,7 @@ describe Fastlane do
       def archive_entry_metadata(path)
         Zip::File.open(path) do |zipfile|
           zipfile.entries.map do |entry|
-            [entry.name, entry.crc, entry.size, entry.compressed_size, entry.compression_method]
+            [entry.name, entry.crc, entry.size, entry.compressed_size, entry.compression_method, entry.unix_perms, entry.time]
           end
         end
       end
@@ -68,6 +68,29 @@ describe Fastlane do
         run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CustomDictionary', subkey: 'Enabled', value: true)")
 
         expect(read_info_plist(ipa_path)["CustomDictionary"]).to eq({ "Enabled" => true })
+      end
+
+      it "raises an error when setting a subkey on a non-dictionary value" do
+        allow(FastlaneCore::UI).to receive(:user_error!).and_call_original
+
+        expect do
+          run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CFBundleName', subkey: 'Nested', value: 'Value')")
+        end.to raise_error(/Unable to set value to plist file in ipa/)
+        expect(FastlaneCore::UI).to have_received(:user_error!).with("'CFBundleName' is not a dictionary, cannot set 'Nested' in it")
+        expect(read_info_plist(ipa_path)["CFBundleName"]).to eq("very-capable-app")
+      end
+
+      it "updates the target file when the IPA path is a symlink" do
+        skip("File.symlink requires additional privileges on Windows") if FastlaneCore::Helper.windows?
+
+        target_path = File.join(ipa_dir, "Target.ipa")
+        FileUtils.mv(ipa_path, target_path)
+        File.symlink(target_path, ipa_path)
+
+        run_lane("set_ipa_info_plist_value(ipa: #{ipa_path.inspect}, key: 'CFBundleDisplayName', value: 'Linked Name')")
+
+        expect(File.symlink?(ipa_path)).to eq(true)
+        expect(read_info_plist(target_path)["CFBundleDisplayName"]).to eq("Linked Name")
       end
 
       it "writes native array, numeric, and boolean values" do
