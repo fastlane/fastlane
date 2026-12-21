@@ -2,6 +2,7 @@ require "open3"
 require "tempfile"
 require "openssl"
 require "shellwords"
+require "json"
 
 describe "resign.sh" do
   RESIGN_SH_PATH = File.expand_path("../lib/assets/resign.sh", File.dirname(__FILE__))
@@ -674,6 +675,67 @@ describe "resign.sh" do
           expect(entries_next_to_payload(resigned)).to eq(entries_next_to_payload(File.join(dir, "test.ipa")))
           expect(files.keys.to_h { |path| [path, Open3.capture2("unzip", "-p", resigned, path).first] }).to eq(files)
         end
+      end
+    end
+  end
+
+  describe "--info-plist-command" do
+    before(:each) do
+      skip("PlistBuddy and codesign required (macOS only)") unless RUBY_PLATFORM.include?("darwin")
+    end
+
+    # Resigns an app with a widget extension, and returns the resign.sh result and the unpacked output
+    def resign_with_commands(dir, commands)
+      widget_profile = File.join(dir, "widget.mobileprovision")
+      File.binwrite(widget_profile, signed_profile('<plist version="1.0"><dict><key>Entitlements</key><dict><key>application-identifier</key><string>ABCDE12345.com.example.test.widget</string><key>com.apple.developer.team-identifier</key><string>ABCDE12345</string></dict></dict></plist>'))
+      args = ["-p", "com.example.test.widget=#{widget_profile}"] + commands.flat_map { |command| ["--info-plist-command", command] }
+      stdout, stderr, status = resign_ipa(dir, args: args) do |app|
+        File.write(File.join(app, "Info.plist"), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.test</string><key>CFBundleExecutable</key><string>Test</string>' \
+                                                  '<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>keep</string><string>drop</string></array></dict></array></dict></plist>')
+        widget = File.join(app, "PlugIns", "Widget.appex")
+        FileUtils.mkdir_p(widget)
+        File.write(File.join(widget, "Info.plist"), '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.test.widget</string><key>CFBundleExecutable</key><string>Widget</string></dict></plist>')
+        FileUtils.cp("/usr/bin/true", File.join(widget, "Widget"))
+      end
+      out = File.join(dir, "out")
+      system("unzip", "-q", File.join(dir, "resigned.ipa"), "-d", out) if status.success?
+      [stdout + stderr, status, File.join(out, "Payload", "Test.app")]
+    end
+
+    def plist(path)
+      Open3.capture2("plutil", "-convert", "json", "-o", "-", path).first.then { |json| JSON.parse(json) }
+    end
+
+    it "runs the commands in order on the main application's Info.plist, before signing it" do
+      Dir.mktmpdir do |dir|
+        output, status, app = resign_with_commands(dir, ["Delete :CFBundleURLTypes:0:CFBundleURLSchemes:1", "Add :ITSAppUsesNonExemptEncryption bool false", "Add :Note string two words"])
+
+        expect(status.success?).to be(true), output
+        info = plist(File.join(app, "Info.plist"))
+        expect(info["CFBundleURLTypes"]).to eq([{ "CFBundleURLSchemes" => ["keep"] }])
+        expect(info["ITSAppUsesNonExemptEncryption"]).to be(false)
+        expect(info["Note"]).to eq("two words")
+        _, verify_err, verify = Open3.capture3("codesign", "--verify", "--strict", app)
+        expect(verify.success?).to be(true), verify_err
+      end
+    end
+
+    it "leaves the Info.plist of app extensions unchanged" do
+      Dir.mktmpdir do |dir|
+        output, status, app = resign_with_commands(dir, ["Add :Note string main only"])
+
+        expect(status.success?).to be(true), output
+        expect(plist(File.join(app, "PlugIns", "Widget.appex", "Info.plist"))).not_to have_key("Note")
+      end
+    end
+
+    it "stops and writes no ipa when a command fails" do
+      Dir.mktmpdir do |dir|
+        output, status, = resign_with_commands(dir, ["Delete :NoSuchKey"])
+
+        expect(status.success?).to be(false)
+        expect(output).to include("Delete: Entry, \":NoSuchKey\", Does Not Exist")
+        expect(File).not_to exist(File.join(dir, "resigned.ipa"))
       end
     end
   end

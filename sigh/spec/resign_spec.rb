@@ -87,6 +87,27 @@ describe Sigh do
       end
     end
 
+    describe "info_plist_commands" do
+      it "passes each command to resign.sh as one argument, in order" do
+        allow(@resign).to receive(:find_signing_identity).and_return(IDENTITY_1_SHA1)
+        allow(@resign).to receive(:validate_params)
+        allow(@resign).to receive(:puts)
+        command = nil
+        allow(@resign).to receive(:`) do |cmd|
+          command = cmd
+          ""
+        end
+        commands = ["Delete :CFBundleURLTypes:0", "Set :Name it's $HOME"]
+
+        @resign.resign("MyApp.ipa", IDENTITY_1_SHA1, ["MyApp.mobileprovision"], nil, nil, nil, nil, nil, nil, nil, nil, nil, commands)
+
+        expect(command).to end_with(" --info-plist-command #{commands[0].shellescape} --info-plist-command #{commands[1].shellescape} MyApp.ipa")
+        unless FastlaneCore::Helper.windows?
+          expect(`printf '%s\\n' #{command.delete_prefix(@resign.find_resign_path.shellescape)}`.split("\n").last(5)).to eq(["--info-plist-command", commands[0], "--info-plist-command", commands[1], "MyApp.ipa"])
+        end
+      end
+    end
+
     it "Installed identities parser" do
       stub_valid_identities(VALID_IDENTITIES_OUTPUT)
       actualresult = @resign.installed_identities

@@ -122,6 +122,7 @@ usage() {
     echo -e "\t\t[--bundle-version bundleVersion]" >&2
     echo -e "\t\t[-b|--bundle-id bundleId]" >&2
     echo -e "\t\t[--use-app-entitlements]" >&2
+    echo -e "\t\t[--info-plist-command command ...]" >&2
     echo -e "\t\toutputIpa" >&2
     echo "Usage: $(basename "$0") -h|--help" >&2
     echo "Options:" >&2
@@ -153,6 +154,8 @@ usage() {
     echo -e "\t-b, --bundle-id bundleId\t\tSpecify new bundle identifier (CFBundleIdentifier)." >&2
     echo -e "\t\t\t\t\t\t\tWarning: will NOT apply for nested apps and extensions." >&2
     echo -e "\t    --use-app-entitlements\t\tExtract app bundle codesigning entitlements and combine with entitlements from new provisioning profile." >&2
+    echo -e "\t    --info-plist-command command\tRun a PlistBuddy command on the main application's Info.plist before signing." >&2
+    echo -e "\t\t\t\t\t\t\tCan be repeated: the commands run in order, and resigning stops if one fails." >&2
     echo -e "\t\t\t\t\t\t\tCan't use together with '-e, --entitlements' option." >&2
     echo -e "\t--keychain-path path\t\t\tSpecify the path to a keychain that /usr/bin/codesign should use." >&2
     echo -e "\t--pagesize size\t\t\t\tSpecify the page size (in bytes) for codesign. Must be a power of two." >&2
@@ -179,6 +182,7 @@ BUNDLE_VERSION=
 KEYCHAIN_PATH=
 PAGESIZE=
 RAW_PROVISIONS=()
+INFO_PLIST_COMMANDS=()
 PROVISIONS_BY_ID=()
 DEFAULT_PROVISION=""
 TEMP_DIR="_floatsignTemp"
@@ -228,6 +232,10 @@ while [ "$1" != "" ]; do
             ;;
         --use-app-entitlements )
             USE_APP_ENTITLEMENTS="YES"
+            ;;
+        --info-plist-command )
+            shift
+            INFO_PLIST_COMMANDS+=("$1")
             ;;
         --keychain-path )
             shift
@@ -614,6 +622,15 @@ function resign {
         # Even if the old value is same - just update, less code, less debugging
         log "Updating the bundle version (CFBundleVersion) from '$CURRENT_VALUE' to '$BUNDLE_VERSION'"
         PlistBuddy -c "Set :CFBundleVersion $BUNDLE_VERSION" "$APP_PATH/Info.plist"
+    fi
+
+    # Run the --info-plist-command commands, after the edits above, on the main application only
+    if [[ "$NESTED" != NESTED ]]; then
+        for COMMAND in "${INFO_PLIST_COMMANDS[@]}"; do
+            log "Running on Info.plist: $COMMAND"
+            PlistBuddy -c "$COMMAND" "$APP_PATH/Info.plist"
+            checkStatus
+        done
     fi
 
     # Check for and resign OnDemandResource folders

@@ -38,6 +38,17 @@ describe Sigh::CommandsGenerator do
       Sigh::CommandsGenerator.start
     end
 
+    it "collects repeated info_plist_command options in order" do
+      stub_commander_runner_args(['resign', '--info_plist_command', 'Delete :A', '--info_plist_command', 'Set :B c'])
+
+      options = Commander::Command::Options.new
+      options.info_plist_command = ['Delete :A', 'Set :B c']
+
+      expect_resign_run(options)
+
+      Sigh::CommandsGenerator.start
+    end
+
     it "accepts page_size option" do
       stub_commander_runner_args(['resign', '--page_size', '16384'])
 

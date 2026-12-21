@@ -117,6 +117,9 @@ module Sigh
         c.option('-g', '--new_bundle_id STRING', String, 'New application bundle ID (CFBundleIdentifier)')
         c.option('--keychain_path STRING', String, 'Path to the keychain that /usr/bin/codesign should use')
         c.option('--page_size STRING', String, 'Page size in bytes for codesign --pagesize (power of two)')
+        c.option('--info_plist_command STRING', String, 'A PlistBuddy command to run on the main application\'s Info.plist before signing, e.g. "Delete :UIRequiredDeviceCapabilities". '\
+                 'Can be provided multiple times: the commands run in order, after the other Info.plist changes.',
+                 &multiple_values_option_proc(c, "info_plist_command"))
 
         c.action do |args, options|
           Sigh::Resign.new.run(options, args)
