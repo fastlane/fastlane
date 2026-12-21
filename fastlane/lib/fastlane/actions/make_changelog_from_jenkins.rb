@@ -11,9 +11,13 @@ module Fastlane
 
         changelog = +""
 
-        if Helper.ci? || Helper.test?
-          # The "BUILD_URL" environment variable is set automatically by Jenkins in every build
-          jenkins_api_url = URI(ENV["BUILD_URL"] + "api/json\?wrapper\=changes\&xpath\=//changeSet//comment")
+        # The "BUILD_URL" environment variable is set automatically by Jenkins in every build
+        build_url = ENV["BUILD_URL"].to_s
+
+        if build_url.empty?
+          UI.important("Unable to read changelog from jenkins: the BUILD_URL environment variable is not set") if Helper.ci?
+        elsif Helper.ci? || Helper.test?
+          jenkins_api_url = URI(build_url + "api/json\?wrapper\=changes\&xpath\=//changeSet//comment")
           begin
             json = JSON.parse(Net::HTTP.get(jenkins_api_url))
             json['changeSet']['items'].each do |item|
