@@ -65,6 +65,14 @@ describe Spaceship::ProvisioningProfile do
       Spaceship::ProvisioningProfile.find_by_bundle_id(bundle_id: 'some-fake-id')
     end
 
+    it 'reads the expiry date as a Time, so valid? can compare it' do
+      stub_const('ENV', { "SPACESHIP_AVOID_XCODE_API" => nil })
+      profile = Spaceship::ProvisioningProfile.all.first
+      expect(profile.expires).to be_kind_of(Time)
+      expect(profile.expires).to eq(Time.utc(2018, 2, 17, 16, 7, 15))
+      expect(profile.valid?).to eq(false)
+    end
+
     it 'should use the Xcode api when SPACESHIP_AVOID_XCODE_API is false' do
       stub_const('ENV', { "SPACESHIP_AVOID_XCODE_API" => 'false' })
       expect(client).to receive(:provisioning_profiles_via_xcode_api).and_call_original

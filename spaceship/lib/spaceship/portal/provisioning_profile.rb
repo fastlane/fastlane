@@ -23,7 +23,7 @@ module Spaceship
       #   "23d7df3b-9767-4e85-a1ea-1df4d8f32fec"
       attr_accessor :uuid
 
-      # @return (DateTime) The date and time of when the profile
+      # @return (Time) The date and time of when the profile
       #   expires.
       # @example
       #   #<DateTime: 2015-11-25T22:45:50+00:00 ((2457352j,81950s,0n),+0s,2299161j)>
@@ -209,9 +209,11 @@ module Spaceship
                     raise "Can't find class '#{attrs['distributionMethod']}'"
                   end
 
-          # Parse the dates
+          # Parse the dates. The developer portal API sends a String; the Xcode API
+          # sends a plist, whose <date> values are parsed as DateTime.
+          expires = attrs['dateExpire']
           # rubocop:disable Style/RescueModifier
-          attrs['dateExpire'] = (Time.parse(attrs['dateExpire']) rescue attrs['dateExpire'])
+          attrs['dateExpire'] = expires.kind_of?(DateTime) ? expires.to_time : (Time.parse(expires) rescue expires)
           # rubocop:enable Style/RescueModifier
 
           # When a profile is created with a template name, the response
