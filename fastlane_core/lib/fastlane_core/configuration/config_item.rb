@@ -282,7 +282,7 @@ module FastlaneCore
         return value.to_sym if value.to_sym.to_s == value.to_s
       elsif allow_shell_conversion
         return value.shelljoin if value.kind_of?(Array)
-        return value.map { |k, v| "#{k.to_s.shellescape}=#{v.shellescape}" }.join(' ') if value.kind_of?(Hash)
+        return value.map { |k, v| "#{k.to_s.shellescape}=#{v.to_s.shellescape}" }.join(' ') if value.kind_of?(Hash)
       elsif data_type == Hash && value.kind_of?(String)
         begin
           parsed = JSON.parse(value)
