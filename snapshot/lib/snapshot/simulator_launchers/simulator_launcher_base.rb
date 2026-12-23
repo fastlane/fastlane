@@ -125,7 +125,7 @@ module Snapshot
 
       UI.message("Launch Simulator #{device_type}")
       # Boot the simulator and wait for it to finish booting
-      Helper.backticks("xcrun simctl bootstatus #{device_udid} -b", print: FastlaneCore::Globals.verbose?)
+      simctl_or_warn("bootstatus #{device_udid} -b", "Unable to boot #{device_type}")
 
       # "Booted" status is not enough for to adjust the status bar
       # Simulator could still be booting with Apple logo
@@ -147,14 +147,23 @@ module Snapshot
         arguments = "--time #{time_str} --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --operatorName '' --cellularBars 4 --batteryState charged --batteryLevel 100"
       end
 
-      Helper.backticks("xcrun simctl status_bar #{device_udid} override #{arguments}", print: FastlaneCore::Globals.verbose?)
+      simctl_or_warn("status_bar #{device_udid} override #{arguments}", "Unable to override the status bar of #{device_type}, the screenshots will show the real one")
     end
 
     def clear_status_bar(device_type)
       device_udid = TestCommandGenerator.device_udid(device_type)
 
       UI.message("Clearing Status Bar Override")
-      Helper.backticks("xcrun simctl status_bar #{device_udid} clear", print: FastlaneCore::Globals.verbose?)
+      simctl_or_warn("status_bar #{device_udid} clear", "Unable to clear the status bar override of #{device_type}")
+    end
+
+    # The status bar isn't worth stopping the run for: warn with simctl's message and go on
+    def simctl_or_warn(arguments, warning)
+      command = "xcrun simctl #{arguments}"
+      UI.command(command) if FastlaneCore::Globals.verbose?
+      output, status = Open3.capture2e(command)
+      UI.command_output(output) if FastlaneCore::Globals.verbose?
+      UI.important("#{warning}: #{output.strip}") unless status.success?
     end
 
     def uninstall_app(device_type)
