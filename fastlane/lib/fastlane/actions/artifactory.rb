@@ -43,9 +43,7 @@ module Fastlane
 
       def self.connect_to_artifactory(params)
         config_keys = [:endpoint, :username, :password, :api_key, :ssl_pem_file, :ssl_verify, :proxy_username, :proxy_password, :proxy_address, :proxy_port, :read_timeout]
-        config = params.values.select do |key|
-          config_keys.include?(key)
-        end
+        config = config_keys.to_h { |key| [key, params[key]] }.compact
         Artifactory::Client.new(config)
       end
 
