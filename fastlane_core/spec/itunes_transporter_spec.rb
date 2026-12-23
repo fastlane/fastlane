@@ -1005,6 +1005,20 @@ describe FastlaneCore do
             end
           end
 
+          context "verify" do
+            it 'removes the temporary key directory afterwards' do
+              key_dirs = []
+              allow_any_instance_of(FastlaneCore::AltoolTransporterExecutor).to receive(:prepare).and_wrap_original do |original, **args|
+                original.call(**args).tap { |key| key_dirs << key[:key_dir] }
+              end
+              transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true, api_key: api_key)
+
+              transporter.verify('my.app.id', tmp_dir, platform: "osx")
+              expect(key_dirs.size).to eq(1)
+              expect(File).not_to exist(key_dirs.first)
+            end
+          end
+
           context "provider IDs command generation" do
             it 'generates a call to altool' do
               transporter = FastlaneCore::ItunesTransporter.new(email, password, false, 'abcd123', altool_compatible_command: true, api_key: api_key)
@@ -1083,6 +1097,20 @@ describe FastlaneCore do
               transporter = FastlaneCore::ItunesTransporter.new(api_key: api_key)
 
               expect(transporter.upload('my.app.id', tmp_dir)).to eq(shell_upload_command(username: nil, input_pass: nil, api_key: api_key))
+              expect(File).not_to exist(File.join(private_keys_dir, "AuthKey_#{api_key[:key_id]}.p8"))
+              expect(File.read(File.join(private_keys_dir, "AuthKey_OTHER.p8"))).to eq("theirs")
+            end
+          end
+
+          it 'removes only the key it wrote after verifying with an api key' do
+            Dir.mktmpdir do |home|
+              allow(Dir).to receive(:home).and_return(home)
+              private_keys_dir = File.join(home, ".appstoreconnect/private_keys")
+              FileUtils.mkdir_p(private_keys_dir)
+              File.write(File.join(private_keys_dir, "AuthKey_OTHER.p8"), "theirs")
+              transporter = FastlaneCore::ItunesTransporter.new(api_key: api_key)
+
+              transporter.verify('my.app.id', tmp_dir)
               expect(File).not_to exist(File.join(private_keys_dir, "AuthKey_#{api_key[:key_id]}.p8"))
               expect(File.read(File.join(private_keys_dir, "AuthKey_OTHER.p8"))).to eq("theirs")
             end
