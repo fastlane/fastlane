@@ -7,7 +7,13 @@ module FastlaneCore
   # Use this when you have all the items that you'll process in advance.
   # Simply enqueue them to this and call `QueueWorker#start`.
   class QueueWorker
-    NUMBER_OF_THREADS = FastlaneCore::Helper.test? ? 1 : [ENV["DELIVER_NUMBER_OF_THREADS"], ENV["FL_NUMBER_OF_THREADS"], 10].map(&:to_i).find(&:positive?).clamp(1, FastlaneCore::Env.positive_integer("FL_MAX_NUMBER_OF_THREADS", 10))
+    NUMBER_OF_THREADS = if FastlaneCore::Helper.test?
+                          1
+                        else
+                          number_of_threads = FastlaneCore::Env.positive_integer("FL_NUMBER_OF_THREADS", 10)
+                          number_of_threads = FastlaneCore::Env.positive_integer("DELIVER_NUMBER_OF_THREADS", number_of_threads)
+                          number_of_threads.clamp(1, FastlaneCore::Env.positive_integer("FL_MAX_NUMBER_OF_THREADS", 10))
+                        end
 
     # @param concurrency (Numeric) - A number of threads to be created
     # @param block (Proc) - A task you want to execute with enqueued items
