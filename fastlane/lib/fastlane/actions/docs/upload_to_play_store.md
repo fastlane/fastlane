@@ -186,6 +186,32 @@ fastlane supply --track internal --track_promote_to production --track_promote_f
 
 Because the release is no longer looked up, the version code is not checked against the source track - make sure it is a version that exists in the track you are promoting from.
 
+## Halting staged rollouts
+
+You can halt a staged rollout by specifying `release_status: 'halted'` and the track, without `rollout`. The release keeps its current rollout percentage.
+
+```ruby
+lane :halt_production_rollout do
+  upload_to_play_store(
+    # Track of the staged rollout to halt
+    track: 'production',
+    release_status: 'halted',
+    # Only needed when the track has more than one release in progress
+    # version_code: 1,
+
+    # Skip uploading binary and metadata because we just want to halt
+    skip_upload_apk: true,
+    skip_upload_aab: true,
+    skip_upload_metadata: true,
+    skip_upload_changelogs: true,
+    skip_upload_images: true,
+    skip_upload_screenshots: true,
+  )
+end
+```
+
+Only a release that is in progress can be halted. To change the rollout percentage while halting, also pass `rollout`.
+
 ## Retrieve Track Release Names & Version Codes
 
 Before performing a new APK upload you may want to check existing track version codes or release names, or you may simply want to provide an informational lane that displays the currently promoted version codes or release name for the production track. You can use the `google_play_track_version_codes` action to retrieve existing version codes for a package and track. You can use the `google_play_track_release_names` action to retrieve existing release names for a package and track.

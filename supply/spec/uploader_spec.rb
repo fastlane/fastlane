@@ -30,6 +30,14 @@ describe Supply do
         end.to raise_error("No local metadata, apks, aab, or track to promote were found, make sure to run `fastlane supply init` to setup supply")
       end
 
+      it "does not raise error if only track and release_status halted" do
+        Supply.config = {
+          track: 'alpha',
+          release_status: Supply::ReleaseStatus::HALTED
+        }
+        subject.verify_config!
+      end
+
       it "does not raise error if only metadata" do
         Supply.config = {
           metadata_path: 'some/path',
@@ -394,6 +402,130 @@ describe Supply do
           Supply.config = config.merge(version_name: nil)
 
           expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /mandatory to enter the :version_name/)
+        end
+      end
+    end
+
+    describe '#perform_upload with release_status halted and no rollout' do
+      subject { Supply::Uploader.new.perform_upload }
+
+      let(:client) { double('client') }
+      let(:track) { AndroidPublisher::Track.new }
+      let(:in_progress_release) { AndroidPublisher::TrackRelease.new(status: Supply::ReleaseStatus::IN_PROGRESS, user_fraction: 0.1, version_codes: ['2']) }
+      let(:completed_release) { AndroidPublisher::TrackRelease.new(status: Supply::ReleaseStatus::COMPLETED, version_codes: ['1']) }
+      let(:releases) { [completed_release, in_progress_release] }
+      let(:config) do
+        {
+          package_name: 'com.example.app',
+          track: 'alpha',
+          release_status: Supply::ReleaseStatus::HALTED,
+          rollout: nil,
+          skip_upload_apk: true,
+          skip_upload_aab: true,
+          skip_upload_metadata: true,
+          skip_upload_changelogs: true,
+          skip_upload_images: true,
+          skip_upload_screenshots: true,
+          metadata_path: 'supply/spec/fixtures/metadata/android'
+        }
+      end
+
+      before do
+        Supply.config = config
+        track.releases = releases
+        allow(Supply::Client).to receive(:make_from_config).and_return(client)
+        allow(client).to receive(:begin_edit)
+        allow(client).to receive(:commit_current_edit!)
+        allow(client).to receive(:tracks).with('alpha').and_return([track])
+      end
+
+      it 'halts the release in progress and keeps its rollout' do
+        expect(client).to receive(:update_track).with('alpha', track).once do |_, track_param|
+          expect(track_param.releases).to eq([in_progress_release])
+          expect(in_progress_release.status).to eq(Supply::ReleaseStatus::HALTED)
+          expect(in_progress_release.user_fraction).to eq(0.1)
+        end
+
+        subject
+      end
+
+      context 'when version_code is the release in progress' do
+        let(:config) { super().merge(version_code: 2) }
+
+        it 'halts that release' do
+          expect(client).to receive(:update_track).with('alpha', track).once
+
+          subject
+          expect(in_progress_release.status).to eq(Supply::ReleaseStatus::HALTED)
+        end
+      end
+
+      context 'when version_codes_to_retain is given' do
+        let(:config) { super().merge(version_code: 2, version_codes_to_retain: [1, 2]) }
+
+        it 'halts the release instead of updating the track with the retained version codes' do
+          uploader = Supply::Uploader.new
+          expect(uploader).not_to receive(:update_track)
+          expect(client).to receive(:update_track).with('alpha', track).once
+
+          uploader.perform_upload
+          expect(in_progress_release.status).to eq(Supply::ReleaseStatus::HALTED)
+          expect(in_progress_release.user_fraction).to eq(0.1)
+        end
+      end
+
+      context 'when version_code is a completed release' do
+        let(:config) { super().merge(version_code: 1) }
+
+        it 'raises an error and does not update the track' do
+          expect(client).not_to receive(:update_track)
+
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, "Unable to find a release with status 'inProgress' for version code '1' in track 'alpha'")
+          expect(completed_release.status).to eq(Supply::ReleaseStatus::COMPLETED)
+        end
+      end
+
+      context 'when the track does not exist' do
+        before do
+          allow(client).to receive(:tracks).with('alpha').and_return([])
+        end
+
+        it 'raises an error' do
+          expect(client).not_to receive(:update_track)
+
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, "Unable to find the requested track 'alpha'")
+        end
+      end
+
+      context 'when the track has no releases' do
+        let(:releases) { nil }
+
+        it 'raises an error' do
+          expect(client).not_to receive(:update_track)
+
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, "Unable to find a release with status 'inProgress' in track 'alpha'")
+        end
+      end
+
+      context 'when more than one release is in progress' do
+        let(:releases) { [in_progress_release, AndroidPublisher::TrackRelease.new(status: Supply::ReleaseStatus::IN_PROGRESS, user_fraction: 0.5, version_codes: ['3'])] }
+
+        it 'raises an error' do
+          expect(client).not_to receive(:update_track)
+
+          expect { subject }.to raise_error(FastlaneCore::Interface::FastlaneError, /More than one release found in this track/)
+        end
+      end
+
+      context 'when rollout is given' do
+        let(:config) { super().merge(rollout: '0.2') }
+
+        it 'leaves the release to update_rollout' do
+          uploader = Supply::Uploader.new
+          expect(uploader).to receive(:update_rollout).once
+          expect(uploader).not_to receive(:halt_track)
+
+          uploader.perform_upload
         end
       end
     end
