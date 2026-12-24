@@ -5,39 +5,47 @@ module Fastlane
     end
 
     class GetGithubReleaseAction < Action
+      # The most GitHub returns at once, its default is 30
+      RELEASES_PER_PAGE = 100
+
       def self.run(params)
         UI.message("Getting release on GitHub (#{params[:server_url]}/#{params[:url]}: #{params[:version]})")
 
-        GithubApiAction.run(
-          server_url: params[:server_url],
-          api_token: params[:api_token],
-          api_bearer: params[:api_bearer],
-          http_method: 'GET',
-          path: "repos/#{params[:url]}/releases",
-          error_handlers: {
-            404 => proc do |result|
-              UI.error("Repository #{params[:url]} cannot be found, please double check its name and that you provided a valid API token (if it's a private repository).")
-              return nil
-            end,
-            401 => proc do |result|
-              UI.error("You are not authorized to access #{params[:url]}, please make sure you provided a valid API token.")
-              return nil
-            end,
-            '*' => proc do |result|
-              UI.error("GitHub responded with #{result[:status]}:#{result[:body]}")
-              return nil
-            end
-          }
-        ) do |result|
-          json = result[:json]
-          json.each do |current|
-            next unless current['tag_name'] == params[:version]
+        page = 1
+        loop do
+          result = GithubApiAction.run(
+            server_url: params[:server_url],
+            api_token: params[:api_token],
+            api_bearer: params[:api_bearer],
+            http_method: 'GET',
+            path: "repos/#{params[:url]}/releases?per_page=#{RELEASES_PER_PAGE}&page=#{page}",
+            error_handlers: {
+              404 => proc do |result|
+                UI.error("Repository #{params[:url]} cannot be found, please double check its name and that you provided a valid API token (if it's a private repository).")
+                return nil
+              end,
+              401 => proc do |result|
+                UI.error("You are not authorized to access #{params[:url]}, please make sure you provided a valid API token.")
+                return nil
+              end,
+              '*' => proc do |result|
+                UI.error("GitHub responded with #{result[:status]}:#{result[:body]}")
+                return nil
+              end
+            }
+          ) do |response|
+            response[:json].each do |current|
+              next unless current['tag_name'] == params[:version]
 
-            # Found it
-            Actions.lane_context[SharedValues::GET_GITHUB_RELEASE_INFO] = current
-            UI.message("Version is already live on GitHub.com 🚁")
-            return current
+              # Found it
+              Actions.lane_context[SharedValues::GET_GITHUB_RELEASE_INFO] = current
+              UI.message("Version is already live on GitHub.com 🚁")
+              return current
+            end
           end
+
+          break if result[:json].count < RELEASES_PER_PAGE
+          page += 1
         end
 
         UI.important("Couldn't find GitHub release #{params[:version]}")
