@@ -5,51 +5,68 @@ module Fastlane
     end
 
     class GetGithubReleaseAction < Action
-      # The most GitHub returns at once, its default is 30
-      RELEASES_PER_PAGE = 100
-
       def self.run(params)
         UI.message("Getting release on GitHub (#{params[:server_url]}/#{params[:url]}: #{params[:version]})")
 
-        page = 1
-        loop do
-          result = GithubApiAction.run(
-            server_url: params[:server_url],
-            api_token: params[:api_token],
-            api_bearer: params[:api_bearer],
-            http_method: 'GET',
-            path: "repos/#{params[:url]}/releases?per_page=#{RELEASES_PER_PAGE}&page=#{page}",
-            error_handlers: {
-              404 => proc do |result|
-                UI.error("Repository #{params[:url]} cannot be found, please double check its name and that you provided a valid API token (if it's a private repository).")
-                return nil
-              end,
-              401 => proc do |result|
-                UI.error("You are not authorized to access #{params[:url]}, please make sure you provided a valid API token.")
-                return nil
-              end,
-              '*' => proc do |result|
-                UI.error("GitHub responded with #{result[:status]}:#{result[:body]}")
-                return nil
-              end
-            }
-          ) do |response|
-            response[:json].each do |current|
-              next unless current['tag_name'] == params[:version]
+        # GitHub doesn't return drafts by their tag, those are only in the list of releases
+        release = find_release_by_tag(params)
+        return release_found(release) if release
 
-              # Found it
-              Actions.lane_context[SharedValues::GET_GITHUB_RELEASE_INFO] = current
-              UI.message("Version is already live on GitHub.com 🚁")
-              return current
+        GithubApiAction.run(
+          server_url: params[:server_url],
+          api_token: params[:api_token],
+          api_bearer: params[:api_bearer],
+          http_method: 'GET',
+          path: "repos/#{params[:url]}/releases",
+          error_handlers: {
+            404 => proc do |result|
+              UI.error("Repository #{params[:url]} cannot be found, please double check its name and that you provided a valid API token (if it's a private repository).")
+              return nil
+            end,
+            401 => proc do |result|
+              UI.error("You are not authorized to access #{params[:url]}, please make sure you provided a valid API token.")
+              return nil
+            end,
+            '*' => proc do |result|
+              UI.error("GitHub responded with #{result[:status]}:#{result[:body]}")
+              return nil
             end
-          end
+          }
+        ) do |result|
+          json = result[:json]
+          json.each do |current|
+            next unless current['tag_name'] == params[:version]
 
-          break if result[:json].count < RELEASES_PER_PAGE
-          page += 1
+            return release_found(current)
+          end
         end
 
         UI.important("Couldn't find GitHub release #{params[:version]}")
         return nil
+      end
+
+      def self.find_release_by_tag(params)
+        require 'erb'
+
+        GithubApiAction.run(
+          server_url: params[:server_url],
+          api_token: params[:api_token],
+          api_bearer: params[:api_bearer],
+          http_method: 'GET',
+          path: "repos/#{params[:url]}/releases/tags/#{ERB::Util.url_encode(params[:version])}",
+          error_handlers: {
+            # `run` reports the problem if the release isn't in the list either
+            '*' => proc { return nil }
+          }
+        ) do |result|
+          return result[:json]
+        end
+      end
+
+      def self.release_found(release)
+        Actions.lane_context[SharedValues::GET_GITHUB_RELEASE_INFO] = release
+        UI.message("Version is already live on GitHub.com 🚁")
+        return release
       end
 
       #####################################################
