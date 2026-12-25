@@ -254,6 +254,27 @@ describe FastlaneCore do
           expect(value).to eq(expected)
         end
 
+        it "auto converts numbers, booleans and symbols in Hash values to Strings if allowed" do
+          config_item = FastlaneCore::ConfigItem.new(key: :xcargs,
+                                                     description: 'xcargs',
+                                                     type: :shell_string)
+
+          hash = { CURRENT_PROJECT_VERSION: 42, SWIFT_VERSION: 5.9, SKIP_INSTALL: false, ENABLE_TESTABILITY: true, CODE_SIGN_STYLE: :Manual }
+          value = config_item.auto_convert_value(hash)
+
+          expect(value).to eq('CURRENT_PROJECT_VERSION=42 SWIFT_VERSION=5.9 SKIP_INSTALL=false ENABLE_TESTABILITY=true CODE_SIGN_STYLE=Manual')
+        end
+
+        it "auto converts nil in Hash values to an empty String if allowed" do
+          config_item = FastlaneCore::ConfigItem.new(key: :xcargs,
+                                                     description: 'xcargs',
+                                                     type: :shell_string)
+
+          value = config_item.auto_convert_value({ CODE_SIGN_IDENTITY: nil })
+
+          expect(value).to eq("CODE_SIGN_IDENTITY=#{''.shellescape}")
+        end
+
         it "does not auto convert Array values to Strings if not allowed" do
           config_item = FastlaneCore::ConfigItem.new(key: :xcargs,
                                                      description: 'xcargs',
