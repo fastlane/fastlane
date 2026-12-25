@@ -21,6 +21,32 @@ describe Fastlane do
         expect(result).to eq("FOOBAR")
       end
 
+      [nil, ""].each do |build_url|
+        it "returns the fallback on a CI where BUILD_URL is #{build_url.inspect}" do
+          ENV['BUILD_URL'] = build_url
+          allow(FastlaneCore::Helper).to receive(:ci?).and_return(true)
+          expect(FastlaneCore::UI).to receive(:important).with(/BUILD_URL environment variable is not set/)
+
+          result = Fastlane::FastFile.new.parse("lane :test do
+            make_changelog_from_jenkins(fallback_changelog: 'FOOBAR')
+          end").runner.execute(:test)
+
+          expect(result).to eq("FOOBAR")
+        end
+
+        it "returns the fallback without a warning outside a CI where BUILD_URL is #{build_url.inspect}" do
+          ENV['BUILD_URL'] = build_url
+          allow(FastlaneCore::Helper).to receive(:ci?).and_return(false)
+          expect(FastlaneCore::UI).not_to receive(:important)
+
+          result = Fastlane::FastFile.new.parse("lane :test do
+            make_changelog_from_jenkins(fallback_changelog: 'FOOBAR')
+          end").runner.execute(:test)
+
+          expect(result).to eq("FOOBAR")
+        end
+      end
+
       it "correctly parses the data if it was able to retrieve it and does not include the commit body" do
         stub_request(:get, "https://jenkinsurl.com/JOB/api/json\?wrapper\=changes\&xpath\=//changeSet//comment").
           with(headers: { 'Host' => 'jenkinsurl.com' }).
