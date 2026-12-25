@@ -314,6 +314,73 @@ describe Spaceship::Client do
       end
     end
 
+    describe '#repair_provisioning_profile!' do
+      let(:api_root) { 'https://developer.apple.com/services-account/QH65B2/account/' }
+      let(:response_headers) { { 'Content-Type' => 'application/json' } }
+      let(:repair_params) do
+        {
+          teamId: 'XXXXXXXXXX',
+          provisioningProfileId: 'PP00000006',
+          provisioningProfileName: 'Le Profile Name',
+          appIdId: '2UMR2S6P4L',
+          distributionType: 'store',
+          certificateIds: 'XC5PH8D47H,C8DL7464RQ',
+          deviceIds: 'AAAAAAAAAA'
+        }
+      end
+
+      def stub_repair(platform: 'ios', **request)
+        stub_request(:post, api_root + "#{platform}/profile/regenProvisioningProfile.action").
+          with(**request).
+          to_return(status: 200, body: PortalStubbing.adp_read_fixture_file('repair_profile_success.json'), headers: response_headers)
+      end
+
+      def repair_profile(device_ids: ['AAAAAAAAAA'], **options)
+        subject.repair_provisioning_profile!('PP00000006', 'Le Profile Name', 'store', '2UMR2S6P4L', ['XC5PH8D47H', 'C8DL7464RQ'], device_ids, **options)
+      end
+
+      { false => 'ios', true => 'mac' }.each do |mac, platform|
+        it "sends the profile's details on #{platform}, and returns the repaired profile" do
+          stub_repair(platform: platform, body: repair_params)
+
+          profile = repair_profile(mac: mac)
+
+          expect(profile['provisioningProfileId']).to eq('68M4242AAA')
+          expect(profile['name']).to eq('Le Profile Name')
+        end
+      end
+
+      it 'sends the sub platform and the template when they are given' do
+        repair = stub_repair(body: repair_params.merge(subPlatform: 'tvOS', template: 'Subscription Service (dist)'))
+
+        repair_profile(sub_platform: 'tvOS', template_name: 'Subscription Service (dist)')
+
+        expect(repair).to have_been_requested
+      end
+
+      it 'sends every device' do
+        # Not a hash: WebMock would only compare the last of the repeated deviceIds
+        repair = stub_repair(body: /deviceIds=AAAAAAAAAA&deviceIds=BBBBBBBBBB/)
+
+        repair_profile(device_ids: ['AAAAAAAAAA', 'BBBBBBBBBB'])
+
+        expect(repair).to have_been_requested
+      end
+
+      it 'fetches a new CSRF token, even when one is cached' do
+        profiles = PortalStubbing.adp_read_fixture_file('listProvisioningProfiles.action.json')
+        stub_request(:post, api_root + 'ios/profile/listProvisioningProfiles.action').
+          to_return(status: 200, body: profiles, headers: response_headers.merge('csrf' => 'cached_token')).then.
+          to_return(status: 200, body: profiles, headers: response_headers.merge('csrf' => 'new_token'))
+        repair = stub_repair(headers: { 'csrf' => 'new_token' })
+
+        subject.provisioning_profiles
+        repair_profile
+
+        expect(repair).to have_been_requested
+      end
+    end
+
     describe '#create_certificate' do
       let(:csr) { PortalStubbing.adp_read_fixture_file('certificateSigningRequest.certSigningRequest') }
       it 'makes a request to create a certificate' do
