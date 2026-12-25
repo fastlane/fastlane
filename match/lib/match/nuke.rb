@@ -22,9 +22,15 @@ module Match
     attr_accessor :certs
     attr_accessor :profiles
     attr_accessor :files
+    attr_accessor :unmatched_files
 
     attr_accessor :storage
     attr_accessor :encryption
+
+    def initialize
+      self.files = []
+      self.unmatched_files = []
+    end
 
     def run(params, type: nil)
       self.params = params
@@ -63,7 +69,7 @@ module Match
         UI.user_error!("`fastlane match nuke` doesn't delete anything when running with --readonly enabled")
       end
 
-      if (self.certs + self.profiles + self.files).count > 0
+      if (self.certs + self.profiles + self.files + self.unmatched_files).count > 0
         unless params[:skip_confirmation]
           UI.error("---")
           UI.error("Warning: This is a destructive action")
@@ -83,6 +89,7 @@ module Match
           print_safe_remove_certs_hint
         end
         if params[:skip_confirmation] || UI.confirm("Do you really want to nuke everything listed above?")
+          self.files += self.unmatched_files if delete_unmatched_files?
           nuke_it_now!
           UI.success("Successfully cleaned your account ♻️")
         else
@@ -177,6 +184,11 @@ module Match
     end
 
     def filter_by_cert
+      filter_certs_profiles_and_files
+      separate_files_without_matching_certificate
+    end
+
+    def filter_certs_profiles_and_files
       certificate_id = self.params[:certificate_id].to_s.strip
       unless certificate_id.empty?
         filter_by_certificate_ids([certificate_id], missing_error_message: "No certificate found for certificate_id '#{certificate_id}'")
@@ -217,6 +229,20 @@ module Match
       end
     end
 
+    # Certificate files in the storage are only deleted together with the certificate
+    # that is revoked (or removed) for them. A `.cer` or `.p12` that matches none of
+    # the listed certificates can belong to a certificate that is still valid on the
+    # portal, for example one of a type nuke doesn't list. Deleting its files would
+    # leave that certificate valid without its key, so they are kept unless the user agrees.
+    def separate_files_without_matching_certificate
+      cert_ids = self.certs.map { |cert| cert.id.to_s }
+
+      self.unmatched_files = self.files.select do |f|
+        [".cer", ".p12"].include?(File.extname(f)) && !cert_ids.include?(File.basename(f, ".*"))
+      end
+      self.files -= self.unmatched_files
+    end
+
     # Print tables to ask the user
     def print_tables
       puts("")
@@ -249,23 +275,12 @@ module Match
         puts("")
       end
 
-      if self.files.count > 0
-        rows = self.files.collect do |f|
-          components = f.split(File::SEPARATOR)[-3..-1]
+      print_files_table(self.files, title: "Files that are going to be deleted")
 
-          # from "...1o7xtmh/certs/distribution/8K38XUY3AY.cer" to "distribution cert"
-          file_type = components[0..1].reverse.join(" ")[0..-2]
-
-          [file_type, components[2]]
-        end
-
-        puts(Terminal::Table.new({
-          title: "Files that are going to be deleted".green + "\n" + self.storage.human_readable_description,
-          headings: ["Type", "File Name"],
-          rows: rows
-        }))
-        puts("")
-      end
+      print_files_table(
+        self.unmatched_files,
+        title: "Certificate files that match none of the certificates above, and are kept unless you choose to delete them"
+      )
     end
 
     def nuke_it_now!
@@ -314,6 +329,38 @@ module Match
     end
 
     private
+
+    def print_files_table(files, title:)
+      return if files.empty?
+
+      rows = files.collect do |f|
+        components = f.split(File::SEPARATOR)[-3..-1]
+
+        # from "...1o7xtmh/certs/distribution/8K38XUY3AY.cer" to "distribution cert"
+        file_type = components[0..1].reverse.join(" ")[0..-2]
+
+        [file_type, components[2]]
+      end
+
+      puts(Terminal::Table.new({
+        title: title.green + "\n" + self.storage.human_readable_description,
+        headings: ["Type", "File Name"],
+        rows: rows
+      }))
+      puts("")
+    end
+
+    # Asks whether the files that belong to no listed certificate should be deleted too
+    def delete_unmatched_files?
+      return false if self.unmatched_files.empty?
+
+      if params[:skip_confirmation]
+        UI.important("Keeping #{self.unmatched_files.count} certificate file(s) that match none of the listed certificates. Run without --skip_confirmation to choose whether to delete them.")
+        return false
+      end
+
+      UI.confirm("Also delete the #{self.unmatched_files.count} certificate file(s) that match none of the certificates above? Their certificates may still be valid on the Apple Developer Portal.")
+    end
 
     def delete_files!
       UI.header("Deleting #{self.files.count} files from the storage...")
