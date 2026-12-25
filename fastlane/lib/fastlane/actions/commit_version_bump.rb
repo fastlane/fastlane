@@ -94,13 +94,14 @@ module Fastlane
         expected_changed_files.flatten!.uniq!
 
         # get the list of files that have actually changed in our git workdir
-        git_dirty_files = Actions.sh('git diff --name-only HEAD').split("\n") + Actions.sh('git ls-files --other --exclude-standard').split("\n")
+        # core.quotePath=false: by default git prints "Ü.plist" as "\303\234.plist", quotes included, which matches no expected file
+        git_dirty_files = Actions.sh('git -c core.quotePath=false diff --name-only HEAD').split("\n") + Actions.sh('git -c core.quotePath=false ls-files --other --exclude-standard').split("\n")
 
         # little user hint
         UI.user_error!("No file changes picked up. Make sure you run the `increment_build_number` action first.") if git_dirty_files.empty?
 
         # check if the files changed are the ones we expected to change (these should be only the files that have version info in them)
-        changed_files_as_expected = Set.new(git_dirty_files.map(&:downcase)).subset?(Set.new(expected_changed_files.map(&:downcase)))
+        changed_files_as_expected = comparable_paths(git_dirty_files).subset?(comparable_paths(expected_changed_files))
         unless changed_files_as_expected
           unless params[:force]
             error = [
@@ -264,6 +265,15 @@ module Fastlane
           raise "No Settings.bundle in project" if settings_bundle.nil?
 
           return File.join(settings_bundle.real_path, settings_file_name)
+        end
+
+        # On macOS a file name can hold "Ü" as "U" + U+0308, while git prints the single character (core.precomposeunicode).
+        # NFC gives both the same form. It changes how a character is stored, not how it reads.
+        def comparable_paths(paths)
+          paths.map do |path|
+            path = path.unicode_normalize(:nfc) if path.encoding == Encoding::UTF_8 && path.valid_encoding?
+            path.downcase
+          end.to_set
         end
 
         def modified_files_relative_to_repo_root(repo_root)
