@@ -124,7 +124,7 @@ jobs:
 
       - name: RSpec report
         if: always()
-        uses: SonicGarden/rspec-report-action@5c6173e15268fc470849be0cce565106ecb2eca0 # v9.0.0
+        uses: SonicGarden/rspec-report-action@ee944267b9d3ec7c33d01de04524985660f6f158 # v10.0.0
         with:
           json-path: rspec_logs.json
           comment: 'false'
