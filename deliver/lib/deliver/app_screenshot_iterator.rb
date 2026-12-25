@@ -1,9 +1,11 @@
+require 'fastlane_core/env'
+
 require_relative 'module'
 
 module Deliver
   # This is a convenient class that enumerates app store connect's screenshots in various degrees.
   class AppScreenshotIterator
-    NUMBER_OF_THREADS = Helper.test? ? 1 : [ENV.fetch("DELIVER_NUMBER_OF_THREADS", 10).to_i, 10].min
+    NUMBER_OF_THREADS = Helper.test? ? 1 : [FastlaneCore::Env.positive_integer("DELIVER_NUMBER_OF_THREADS", 10), 10].min
 
     # @param localizations [Array<Spaceship::ConnectAPI::AppStoreVersionLocalization>]
     def initialize(localizations)
