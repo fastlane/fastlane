@@ -186,12 +186,12 @@ module Gym
       if Dir.exist?(bcsymbolmaps_directory)
         UI.message("Mapping dSYM(s) using generated BCSymbolMaps") unless Gym.config[:silent]
         available_dsyms.each do |dsym|
-          dwarfdump_command = []
-          dwarfdump_command << "dwarfdump"
-          dwarfdump_command << "--uuid #{dsym.shellescape}"
-
           # Extract uuids
-          dwarfdump_result = Helper.backticks(dwarfdump_command.join(" "), print: false)
+          dwarfdump_result = FastlaneCore::CommandExecutor.run("dwarfdump", "--uuid", dsym,
+                                                               print_command: false,
+                                                               error: proc do |output|
+                                                                 UI.user_error!("Could not read UUIDs from dSYM '#{dsym}':\n#{output}")
+                                                               end)
           architecture_infos = dwarfdump_result.split("\n")
           architecture_infos.each do |info|
             info_array = info.split(" ", 4)
@@ -214,23 +214,24 @@ module Gym
               original_uuid = dsym_plist['DBGOriginalUUID']
               possible_symbol_map_path = "#{bcsymbolmaps_directory}/#{original_uuid}.bcsymbolmap"
               if File.exist?(possible_symbol_map_path)
-                symbol_map_path = possible_symbol_map_path.shellescape
+                symbol_map_path = possible_symbol_map_path
               end
             end
             if symbol_map_path.nil?
               possible_symbol_map_path = File.join(bcsymbolmaps_directory, "#{uuid}.bcsymbolmap")
               if File.exist?(possible_symbol_map_path)
-                symbol_map_path = possible_symbol_map_path.shellescape
+                symbol_map_path = possible_symbol_map_path
               end
             end
             if symbol_map_path.nil?
-              symbol_map_path = bcsymbolmaps_directory.shellescape
+              symbol_map_path = bcsymbolmaps_directory
             end
-            command = []
-            command << "dsymutil"
-            command << "--symbol-map #{symbol_map_path}"
-            command << dsym.shellescape
-            Helper.backticks(command.join(" "), print: !Gym.config[:silent])
+            FastlaneCore::CommandExecutor.run("dsymutil", "--symbol-map", symbol_map_path, dsym,
+                                              print_command: !Gym.config[:silent],
+                                              print_output: !Gym.config[:silent],
+                                              error: proc do |output|
+                                                UI.user_error!("Could not map dSYM '#{dsym}' with symbol map '#{symbol_map_path}':\n#{output}")
+                                              end)
           end
         end
       end
