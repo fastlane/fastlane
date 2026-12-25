@@ -42,4 +42,35 @@ describe Fastlane do
       end
     end
   end
+
+  it "keeps each source directory and the report path together" do
+    command = Fastlane::FastFile.new.parse("lane :test do
+      cloc(source_directory: ['My App', '~/My Tests'], output_directory: 'My Reports')
+    end").runner.execute(:test)
+
+    expect(Shellwords.split(command).last(3)).to eq(["--out=My Reports/cloc.xml", "My App", File.join(Dir.home, "My Tests")])
+  end
+
+  it "warns and still passes space-separated directories separately" do
+    expect(FastlaneCore::UI).to receive(:deprecated).with(/source_directory/)
+    command = Fastlane::FastFile.new.parse("lane :test do
+      cloc(source_directory: 'Sources Tests')
+    end").runner.execute(:test)
+
+    expect(Shellwords.split(command).last(2)).to eq(%w(Sources Tests))
+  end
+
+  it "keeps excluded directory names literal" do
+    command = Fastlane::FastFile.new.parse("lane :test do
+      cloc(exclude_dir: '~/Build')
+    end").runner.execute(:test)
+
+    expect(Shellwords.split(command)).to include("--exclude-dir=~/Build")
+  end
+
+  it "explains how to pass an apostrophe in a literal source directory" do
+    expect do
+      Fastlane::Actions::ClocAction.run(binary_path: "cloc", output_directory: "out", source_directory: "Bob's Code")
+    end.to raise_error(FastlaneCore::Interface::FastlaneError, /source_directory.*array/)
+  end
 end
