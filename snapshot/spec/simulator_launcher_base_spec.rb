@@ -138,12 +138,35 @@ describe Snapshot do
     describe '#override_status_bar' do
       before(:each) do
         allow(Snapshot::UI).to receive(:message)
-        allow(Kernel).to receive(:sleep)
+        # `sleep` is called as a private instance method, stubbing Kernel#sleep does not intercept it.
+        allow_any_instance_of(Snapshot::SimulatorLauncherBase).to receive(:sleep)
+      end
+
+      it "waits 10 seconds by default when the timeout is not set" do
+        allow(Snapshot::TestCommandGenerator).to receive(:device_udid).and_return(device_udid)
+        allow(Fastlane::Helper).to receive(:backticks).and_return("")
+
+        expect_any_instance_of(Snapshot::SimulatorLauncherBase).to receive(:sleep).with(10)
+        expect(Snapshot::UI).to receive(:message).with(/Waiting 10 seconds/)
+
+        FastlaneSpec::Env.with_env_values("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT" => nil) do
+          Snapshot::SimulatorLauncherBase.new.override_status_bar('phone', nil)
+        end
+      end
+
+      it "does not wait when the timeout is set to 0" do
+        allow(Snapshot::TestCommandGenerator).to receive(:device_udid).and_return(device_udid)
+        allow(Fastlane::Helper).to receive(:backticks).and_return("")
+
+        expect_any_instance_of(Snapshot::SimulatorLauncherBase).not_to receive(:sleep)
+
+        FastlaneSpec::Env.with_env_values("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT" => "0") do
+          Snapshot::SimulatorLauncherBase.new.override_status_bar('phone', nil)
+        end
       end
 
       it "should use HH:MM format for time argument", requires_xcode: true do
         allow(Snapshot::TestCommandGenerator).to receive(:device_udid).and_return(device_udid)
-        allow(ENV).to receive(:[]).with("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT").and_return(nil)
 
         expect(Fastlane::Helper).to receive(:backticks)
           .with("xcrun simctl bootstatus #{device_udid} -b", print: FastlaneCore::Globals.verbose?)
@@ -160,7 +183,6 @@ describe Snapshot do
 
       it "should use custom arguments when provided", requires_xcode: true do
         allow(Snapshot::TestCommandGenerator).to receive(:device_udid).and_return(device_udid)
-        allow(ENV).to receive(:[]).with("SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT").and_return(nil)
 
         expect(Fastlane::Helper).to receive(:backticks)
           .with("xcrun simctl bootstatus #{device_udid} -b", print: FastlaneCore::Globals.verbose?)
