@@ -1,3 +1,4 @@
+require 'open3'
 require 'tmpdir'
 require 'fileutils'
 
@@ -37,8 +38,10 @@ module Spaceship
         path = File.join(Dir.mktmpdir("spaceship-upload-"), File.basename(original))
         FileUtils.copy(original, path)
         if mac? # sips is only available on macOS
-          `sips -s format bmp '#{path}' &> /dev/null` # &> /dev/null since there is warning because of the extension
-          `sips -s format png '#{path}'`
+          %w[bmp png].each do |format|
+            output, status = Open3.capture2e("sips", "-s", "format", format, path)
+            raise "Failed to convert '#{original}' to #{format} via sips: #{output.strip}" unless status.success?
+          end
         end
         return path
       end
