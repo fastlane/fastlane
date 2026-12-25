@@ -6,6 +6,7 @@
   * [AppVersions](#appversions)
   * [Select a build for review](#select-a-build-for-review)
   * [Regulated medical device declaration](#regulated-medical-device-declaration)
+  * [App Compliance requirements (mainland China)](#app-compliance-requirements-mainland-china)
   * [Submit app for App Store Review](#submit-app-for-app-store-review)
   * [Release reviewed build](#release-reviewed-build)
   * [Build Trains (TestFlight)](#build-trains-testflight)
@@ -234,6 +235,27 @@ app.fetch_regulated_medical_device_declaration
 # Returns false when there is nothing to answer; never changes an existing answer.
 app.declare_not_regulated_medical_device
 ```
+
+### App Compliance requirements (mainland China)
+
+App Store Connect refuses to add a version to a review submission for an app that is available in mainland China until the app has answered two [App Compliance](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-mainland-china-compliance-information) declarations: Security Assessment (`SECURITYASF395E`) and AI Generated or Synthetic Content (`AIGENERATEFD1DE`). They are not part of the App Store Connect API, so this only works with Apple ID login (not API Key).
+
+```ruby
+app = Spaceship::ConnectAPI::App.find("com.krausefx.app")
+
+# Every requirement, answered or not, as Hashes: "id", "formName", "status", "isRequired",
+# "countries" and, once answered, "formId" and "dateSigned".
+# An unanswered one is "PENDING_COLLECT"; a saved "No" is "COLLECTED_VERIFY_NOT_NECESSARY".
+app.compliance_requirements
+
+# Answers "No" to one of them, like the web UI does (the form's own question is sent as a draft until it asks
+# for nothing more, then saved). Takes :security_assessment, :ai_generated_content or the "formName".
+# Returns false when there is nothing to answer (Apple does not list it for this app, or it is already "No").
+app.declare_no_compliance_requirement(:security_assessment)
+app.declare_no_compliance_requirement(:ai_generated_content)
+```
+
+Only a requirement nobody has answered is answered. A "Yes" asks for filing evidence that only a person should provide, so a requirement with any other answer, and a form that asks for more than its Yes/No question, raises `Spaceship::ConnectAPI::ComplianceRequirementError` and saves nothing.
 
 ### Submit app for App Store Review
 

@@ -3,10 +3,10 @@ require 'spaceship/connect_api/tunes/client'
 module Spaceship
   class ConnectAPI
     module Tunes
-      # Raised when the compliance form service (the regulated medical device
-      # declaration) is used while authenticated with an App Store Connect API key,
-      # or with a web session that has no team selected. Apple only exposes it to
-      # Apple ID (web session) logins.
+      # Raised when a compliance service (the regulated medical device declaration
+      # or the App Compliance requirements) is used while authenticated with an
+      # App Store Connect API key, or with a web session that has no team selected.
+      # Apple only exposes them to Apple ID (web session) logins.
       class ComplianceFormNotSupportedError < StandardError; end
 
       module API
@@ -334,14 +334,18 @@ module Spaceship
         # 403 PPM.generic.unableProcessRequest.
         #
 
-        def compliance_form_account_url
+        def compliance_public_provider_id
           unless tunes_request_client.web_session?
             raise ComplianceFormNotSupportedError, "The compliance form can only be reached when logged in with an Apple ID; the App Store Connect API does not expose it"
           end
 
           public_provider_id = tunes_request_client.user_details_data.dig("provider", "publicProviderId")
           raise ComplianceFormNotSupportedError, "The compliance form needs an Apple ID session with a selected team (no publicProviderId found)" if public_provider_id.to_s.empty?
-          "https://appstoreconnect.apple.com/ppm/complianceform/v1/accounts/#{public_provider_id}"
+          return public_provider_id
+        end
+
+        def compliance_form_account_url
+          "https://appstoreconnect.apple.com/ppm/complianceform/v1/accounts/#{compliance_public_provider_id}"
         end
 
         def get_compliance_requirements(app_id:)
@@ -356,6 +360,50 @@ module Spaceship
         # answer is a PUT to the same path, which also re-signs the form.
         def post_compliance_requirement_form(requirement_id:, app_id:, form:)
           tunes_request_client.post("#{compliance_form_account_url}/contents/#{app_id}/requirements/#{requirement_id}/forms", form)
+        end
+
+        #
+        # appComplianceRequirements (App Compliance: mainland China Security Assessment, AI Generated Content)
+        #
+        # Only available with Apple ID auth, like the compliance form above. These
+        # declarations live on a separate service (ppm/compliancerequirements) that
+        # takes the app as `entity_id` / `entities/{id}`, and that service lists
+        # none of the compliance form's requirements.
+        #
+
+        def app_compliance_account_url
+          "https://appstoreconnect.apple.com/ppm/compliancerequirements/v1/accounts/#{compliance_public_provider_id}"
+        end
+
+        # Every requirement of the app, answered or not.
+        def get_app_compliance_requirements(app_id:)
+          tunes_request_client.get("#{app_compliance_account_url}/requirements", { entity_id: app_id })
+        end
+
+        # Computes the form for a draft answer and saves nothing: `constraints`
+        # (keyed by field id) lists the fields the form asks for, so the answer is
+        # sent again with each field it opens until the form asks for nothing new.
+        def post_app_compliance_requirement_metadata(requirement_id:, app_id:, fields: [])
+          body = {
+            accountId: compliance_public_provider_id,
+            entityId: app_id,
+            requirementId: requirement_id,
+            form: { fields: fields }
+          }
+          tunes_request_client.post("#{app_compliance_account_url}/entities/#{app_id}/requirements/#{requirement_id}/metadata", body)
+        end
+
+        # Saves the FIRST answer to a requirement. Changing an answer is a PUT to
+        # `forms/{formId}`, which this client does not wrap. A single try, so a
+        # gateway timeout does not resend a save Apple may have processed.
+        def post_app_compliance_requirement_form(requirement_id:, app_id:, fields:)
+          body = {
+            accountId: compliance_public_provider_id,
+            entityId: app_id,
+            requirementId: requirement_id,
+            fields: fields
+          }
+          tunes_request_client.post("#{app_compliance_account_url}/entities/#{app_id}/forms", body, tries: 1)
         end
 
         #
