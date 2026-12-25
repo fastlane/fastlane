@@ -105,6 +105,9 @@ module Fastlane
           return nil
         end
 
+        # No plist file in this configuration, e.g. because Xcode generates it (GENERATE_INFOPLIST_FILE)
+        return nil if plist_file.nil?
+
         # $(SRCROOT) is the path of where the XcodeProject is
         # We can just set this as empty string since we join with `folder` below
         if plist_file.include?("$(SRCROOT)/")
