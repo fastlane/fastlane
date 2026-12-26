@@ -156,7 +156,7 @@ module Match
         certificate_type(ct).flat_map do |cert|
           Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: cert })
         end
-      end.flatten.uniq(&:id) # the G2 query also returns DEVELOPER_ID_APPLICATION certificates
+      end.flatten.uniq(&:id)
 
       # Finds all the .cer and .p12 files in the file storage
       certs = []
@@ -398,7 +398,8 @@ module Match
         # Same limit as cert, which can't create these with an API key
         UI.user_error!("As of 2021-11-09, the App Store Connect API does not allow accessing DEVELOPER_ID_INSTALLER with the API Key. Log in with your Apple ID to nuke developer_id_installer certificates.") unless Spaceship::ConnectAPI.token.nil?
         return [
-          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER,
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER_G2
         ]
       when :distribution
         return [

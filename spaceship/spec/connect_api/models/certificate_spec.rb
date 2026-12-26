@@ -57,6 +57,23 @@ describe Spaceship::ConnectAPI::Certificate do
       expect(model.requester_first_name).to eq("Josh")
     end
 
+    ["DEVELOPER_ID_INSTALLER", "DEVELOPER_ID_INSTALLER_G2"].each do |installer_type|
+      it "#get_certificates with #{installer_type} filters on whole types in the response" do
+        expect(Spaceship::ConnectAPI).to receive(:get_certificates).with(default_parameters.merge(filter: {})).and_wrap_original do |original, **args|
+          response = original.call(**args)
+          models = response.to_models
+          models[0].certificate_type = installer_type
+          models[1].certificate_type = "DISTRIBUTION"
+          allow(response).to receive(:to_models).and_return(models)
+          allow(response).to receive(:all_pages).and_return([response])
+          response
+        end
+
+        certificates = Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: "#{installer_type},MAC_APP_DISTRIBUTION" })
+        expect(certificates.map(&:certificate_type)).to eq([installer_type])
+      end
+    end
+
     it '#get_certificates with a supported certificate type' do
       certificate_type = Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
 

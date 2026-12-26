@@ -64,7 +64,8 @@ module Match
         ].join(',')
       when :developer_id_installer
         certificate_type = [
-          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER,
+          Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPER_ID_INSTALLER_G2
         ].join(',')
       when :pass_type_id
         certificate_type = [
