@@ -12,8 +12,8 @@ module Fastlane
           UI.user_error!("You have to install oclint or provide path to oclint binary. Fore more details: ") + "http://docs.oclint.org/en/stable/intro/installation.html".yellow
         end
 
-        compile_commands = params[:compile_commands]
-        compile_commands_dir = params[:compile_commands]
+        compile_commands = Helper.resolve_path(params[:compile_commands])
+        compile_commands_dir = compile_commands
         UI.user_error!("Could not find json compilation database at path '#{compile_commands}'") unless File.exist?(compile_commands)
 
         # We'll attempt to sort things out so that we support receiving either a path to a
@@ -58,7 +58,7 @@ module Fastlane
         report_type = params[:report_type]
         report_path = params[:report_path] ? params[:report_path] : 'oclint_report.' + report_type
 
-        oclint_args = ["-report-type=#{report_type}", "-o=#{report_path.shellescape}"]
+        oclint_args = ["-report-type=#{report_type}", "-o=#{Helper.shell_path(report_path)}"]
 
         oclint_args << "-list-enabled-rules" if params[:list_enabled_rules]
 
@@ -79,7 +79,7 @@ module Fastlane
         oclint_args << "-enable-clang-static-analyzer" if params[:enable_clang_static_analyzer]
         oclint_args << "-enable-global-analysis" if params[:enable_global_analysis]
         oclint_args << "-allow-duplicated-violations" if params[:allow_duplicated_violations]
-        oclint_args << "-p #{compile_commands_dir.shellescape}"
+        oclint_args << "-p #{Helper.shell_path(compile_commands_dir)}"
 
         oclint_args << "-extra-arg=#{params[:extra_arg]}" if params[:extra_arg]
 
@@ -90,7 +90,7 @@ module Fastlane
           files.shelljoin
         ].join(' ')
 
-        Actions.lane_context[SharedValues::FL_OCLINT_REPORT_PATH] = File.expand_path(report_path)
+        Actions.lane_context[SharedValues::FL_OCLINT_REPORT_PATH] = Helper.resolve_path(report_path, absolute: true)
 
         return Action.sh(command)
       end
