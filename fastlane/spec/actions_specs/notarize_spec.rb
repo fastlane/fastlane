@@ -313,4 +313,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "expands the path before stapling the package" do
+    command = Fastlane::Actions::NotarizeAction.staple("~/My App.pkg", false)
+
+    expect(Shellwords.split(command).last).to eq(File.join(Dir.home, "My App.pkg"))
+  end
 end
