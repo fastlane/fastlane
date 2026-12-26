@@ -548,4 +548,12 @@ describe Screengrab::Runner do
       expect(@runner.select_device).to eq('e1dbf228')
     end
   end
+
+  it "passes each expanded APK path to adb as one argument" do
+    expect(@runner).to receive(:run_adb_command).twice do |command, **_options|
+      expect(Shellwords.split(command).last).to start_with(File.join(Dir.home, "My App/"))
+      "Success"
+    end
+    @runner.send(:install_apks, "device", "~/My App/app.apk", "~/My App/tests.apk")
+  end
 end
