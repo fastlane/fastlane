@@ -631,4 +631,10 @@ describe Fastlane do
       end
     end
   end
+
+  it "passes config_file under the home directory as one argument" do
+    command = Fastlane::Actions::SwiftlintAction.optional_flags(config_file: "~/My Rules.yml")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, 'My Rules.yml'))
+  end
 end
