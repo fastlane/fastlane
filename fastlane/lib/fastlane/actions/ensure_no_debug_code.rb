@@ -2,7 +2,7 @@ module Fastlane
   module Actions
     class EnsureNoDebugCodeAction < Action
       def self.run(params)
-        command = "grep -RE #{params[:text].shellescape} #{File.absolute_path(params[:path]).shellescape}"
+        command = "grep -RE #{params[:text].shellescape} #{Helper.shell_path(params[:path], absolute: true)}"
 
         extensions = []
         extensions << params[:extension] unless params[:extension].nil?
@@ -71,7 +71,7 @@ module Fastlane
                                        description: "The directory containing all the source files",
                                        default_value: ".",
                                        verify_block: proc do |value|
-                                         UI.user_error!("Couldn't find the folder at '#{File.absolute_path(value)}'") unless File.directory?(value)
+                                         UI.user_error!("Couldn't find the folder at '#{Helper.resolve_path(value, absolute: true)}'") unless File.directory?(Helper.resolve_path(value, absolute: true))
                                        end),
           FastlaneCore::ConfigItem.new(key: :extension,
                                        env_name: "FL_ENSURE_NO_DEBUG_CODE_EXTENSION",
