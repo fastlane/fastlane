@@ -1,8 +1,7 @@
-require_relative 'base'
 require_relative 'build'
 
 module Spaceship::TestFlight
-  class BuildTrains < Base
+  class BuildTrains < Hash
     ##
     # BuildTrains represent the collection of builds for a `train_version`
     #
@@ -20,31 +19,26 @@ module Spaceship::TestFlight
         platform: filter_platform
       )
 
-      trains = {}
+      trains = self.new
       connect_builds.each do |connect_build|
         train_version = connect_build.app_version
         trains[train_version] ||= []
         trains[train_version] << connect_build.to_testflight_build
       end
 
-      self.new(trains)
+      trains
     end
 
-    def initialize(trains = {})
-      @trains = trains
-    end
-
+    # @deprecated Use {#[]} instead.
     def get(key)
-      @trains[key]
-    end
-    alias [] get
-
-    def values
-      @trains.values
+      warn("Spaceship::TestFlight::BuildTrains#get has been deprecated, use #[] instead.")
+      self[key]
     end
 
+    # @deprecated Use {#keys} instead.
     def versions
-      @trains.keys
+      warn("Spaceship::TestFlight::BuildTrains#versions has been deprecated, use #keys instead.")
+      keys
     end
   end
 end

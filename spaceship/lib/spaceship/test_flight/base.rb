@@ -31,8 +31,8 @@ module Spaceship
         end
       end
 
-      def to_json
-        raw_data.to_json
+      def to_json(*options)
+        raw_data.to_json(*options)
       end
     end
   end
