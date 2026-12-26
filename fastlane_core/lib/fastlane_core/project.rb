@@ -75,7 +75,7 @@ module FastlaneCore
     # @param xcodebuild_suppress_stderr [Boolean] a flag to suppress output to stderr from xcodebuild
     def initialize(options)
       @options = options
-      @path = File.expand_path(self.options[:workspace] || self.options[:project])
+      @path = Helper.resolve_path(self.options[:workspace] || self.options[:project], absolute: true)
       @is_workspace = (self.options[:workspace].to_s.length > 0)
 
       if !path || !File.directory?(path)
@@ -335,21 +335,21 @@ module FastlaneCore
 
     def xcodebuild_parameters
       proj = []
-      proj << "-workspace #{options[:workspace].shellescape}" if options[:workspace]
+      proj << "-workspace #{Helper.shell_path(options[:workspace])}" if options[:workspace]
       proj << "-scheme #{options[:scheme].shellescape}" if options[:scheme]
-      proj << "-project #{options[:project].shellescape}" if options[:project]
+      proj << "-project #{Helper.shell_path(options[:project])}" if options[:project]
       proj << "-configuration #{options[:configuration].shellescape}" if options[:configuration]
-      proj << "-derivedDataPath #{options[:derived_data_path].shellescape}" if options[:derived_data_path]
-      proj << "-xcconfig #{options[:xcconfig].shellescape}" if options[:xcconfig]
+      proj << "-derivedDataPath #{Helper.shell_path(options[:derived_data_path])}" if options[:derived_data_path]
+      proj << "-xcconfig #{Helper.shell_path(options[:xcconfig])}" if options[:xcconfig]
       proj << "-scmProvider system" if options[:use_system_scm]
       proj << "-packageAuthorizationProvider #{options[:package_authorization_provider].shellescape}" if options[:package_authorization_provider]
 
       if options[:cloned_source_packages_path]
-        proj << "-clonedSourcePackagesDirPath #{options[:cloned_source_packages_path].shellescape}"
+        proj << "-clonedSourcePackagesDirPath #{Helper.shell_path(options[:cloned_source_packages_path])}"
       end
 
       if options[:package_cache_path]
-        proj << "-packageCachePath #{options[:package_cache_path].shellescape}"
+        proj << "-packageCachePath #{Helper.shell_path(options[:package_cache_path])}"
       end
 
       if options[:disable_package_automatic_updates]
