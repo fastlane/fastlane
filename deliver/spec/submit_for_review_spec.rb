@@ -1,3 +1,4 @@
+require 'deliver/options'
 require 'deliver/submit_for_review'
 require 'ostruct'
 
@@ -341,6 +342,70 @@ describe Deliver::SubmitForReview do
 
           review_submitter.submit!(options)
         end
+      end
+    end
+
+    context 'waiting for the build to be processed' do
+      let(:app) { double('app', id: 'some-app-id') }
+      let(:options) { FastlaneCore::Configuration.create(Deliver::Options.available_options, values) }
+
+      before do
+        allow(app).to receive(:get_edit_app_store_version).and_return(edit_version)
+        allow(Spaceship::ConnectAPI::Build).to receive(:all).and_return([])
+      end
+
+      context 'with wait_processing_timeout_duration' do
+        let(:values) { { platform: 'ios', app_version: '1.0.0', wait_processing_timeout_duration: 60 } }
+
+        it 'stops when the build does not show up in time' do
+          now = Time.now
+          allow(Time).to receive(:new) { now }
+          allow(FastlaneCore::BuildWatcher).to receive(:sleep) do |seconds|
+            now += seconds
+            raise 'still waiting after an hour' if now > Time.now + 3600
+          end
+
+          expect do
+            review_submitter.submit!(options)
+          end.to raise_error("FastlaneCore::BuildWatcher exceeded the '60' seconds, Stopping now!")
+        end
+      end
+
+      context 'without wait_processing_timeout_duration' do
+        let(:values) { { platform: 'ios', app_version: '1.0.0' } }
+
+        it 'sets no limit' do
+          expect(FastlaneCore::BuildWatcher).to receive(:wait_for_build_processing_to_be_complete)
+            .with(hash_including(timeout_duration: nil)).and_raise('boom')
+
+          expect do
+            review_submitter.submit!(options)
+          end.to raise_error('boom')
+        end
+      end
+    end
+  end
+
+  describe 'wait_processing_timeout_duration option' do
+    def configured_timeout(values = {})
+      FastlaneCore::Configuration.create(Deliver::Options.available_options, values)[:wait_processing_timeout_duration]
+    end
+
+    it 'has no default' do
+      expect(configured_timeout).to be_nil
+    end
+
+    it 'is read from the environment' do
+      FastlaneSpec::Env.with_env_values('DELIVER_WAIT_PROCESSING_TIMEOUT_DURATION' => '3600') do
+        expect(configured_timeout).to eq(3600)
+      end
+    end
+
+    [0, -1].each do |value|
+      it "rejects #{value}" do
+        expect do
+          configured_timeout(wait_processing_timeout_duration: value)
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, 'Please enter a valid positive number of seconds')
       end
     end
   end
