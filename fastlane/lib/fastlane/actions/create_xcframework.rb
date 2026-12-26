@@ -17,16 +17,17 @@ module Fastlane
 
         artifacts_type = params[:frameworks] || params[:frameworks_with_dsyms] ? '-framework' : '-library'
         create_command = ['xcodebuild', '-create-xcframework']
-        create_command << artifacts.map { |artifact, artifact_info| [artifacts_type, "\"#{artifact}\""] + artifact_info_as_options(artifact_info) }.flatten
-        create_command << ['-output', "\"#{params[:output]}\""]
+        create_command << artifacts.map { |artifact, artifact_info| [artifacts_type, Helper.shell_path(artifact)] + artifact_info_as_options(artifact_info) }.flatten
+        create_command << ['-output', Helper.shell_path(params[:output])]
         create_command << ['-allow-internal-distribution'] if params[:allow_internal_distribution]
 
-        if File.directory?(params[:output])
-          UI.message("Deleting existing: #{params[:output]}")
-          FileUtils.remove_dir(params[:output])
+        output = Helper.resolve_path(params[:output])
+        if File.directory?(output) && File.extname(output) == ".xcframework"
+          UI.message("Deleting existing: #{output}")
+          FileUtils.remove_dir(output)
         end
 
-        Actions.lane_context[SharedValues::XCFRAMEWORK_PATH] = params[:output]
+        Actions.lane_context[SharedValues::XCFRAMEWORK_PATH] = output
 
         sh(create_command)
       end
@@ -48,13 +49,13 @@ module Fastlane
       end
 
       def self.artifact_info_as_options(artifact_info)
-        artifact_info.map { |type, file| [PARAMETERS_TO_OPTIONS[type], "\"#{file}\""] }.flatten
+        artifact_info.map { |type, file| [PARAMETERS_TO_OPTIONS[type], Helper.shell_path(file)] }.flatten
       end
 
       def self.check_artifact_info(artifact_info)
         UI.user_error!("Headers and dSYMs information should be a hash") unless artifact_info.kind_of?(Hash)
-        UI.user_error!("#{artifact_info[:headers]} doesn't exist or is not a directory") if artifact_info[:headers] && !File.directory?(artifact_info[:headers])
-        UI.user_error!("#{artifact_info[:dsyms]} doesn't seem to be a dSYM archive") if artifact_info[:dsyms] && !File.directory?(artifact_info[:dsyms])
+        UI.user_error!("#{artifact_info[:headers]} doesn't exist or is not a directory") if artifact_info[:headers] && !File.directory?(Helper.resolve_path(artifact_info[:headers]))
+        UI.user_error!("#{artifact_info[:dsyms]} doesn't seem to be a dSYM archive") if artifact_info[:dsyms] && !File.directory?(Helper.resolve_path(artifact_info[:dsyms]))
       end
 
       #####################################################
@@ -112,8 +113,8 @@ module Fastlane
                                        verify_block: proc do |value|
                                          normalized_artifact_info(value, [:dsyms]).each do |framework, framework_info|
                                            UI.user_error!("#{framework} doesn't end with '.framework'. Is this really a framework?") unless framework.end_with?('.framework')
-                                           UI.user_error!("Couldn't find framework at #{framework}") unless File.exist?(framework)
-                                           UI.user_error!("#{framework} doesn't seem to be a framework") unless File.directory?(framework)
+                                           UI.user_error!("Couldn't find framework at #{framework}") unless File.exist?(Helper.resolve_path(framework))
+                                           UI.user_error!("#{framework} doesn't seem to be a framework") unless File.directory?(Helper.resolve_path(framework))
                                            check_artifact_info(framework_info)
                                          end
                                        end),
@@ -126,8 +127,8 @@ module Fastlane
                                        verify_block: proc do |value|
                                          normalized_artifact_info(value, [:dsyms]).each do |framework, framework_info|
                                            UI.user_error!("#{framework} doesn't end with '.framework'. Is this really a framework?") unless framework.end_with?('.framework')
-                                           UI.user_error!("Couldn't find framework at #{framework}") unless File.exist?(framework)
-                                           UI.user_error!("#{framework} doesn't seem to be a framework") unless File.directory?(framework)
+                                           UI.user_error!("Couldn't find framework at #{framework}") unless File.exist?(Helper.resolve_path(framework))
+                                           UI.user_error!("#{framework} doesn't seem to be a framework") unless File.directory?(Helper.resolve_path(framework))
                                            check_artifact_info(framework_info)
                                          end
                                        end),
@@ -139,7 +140,7 @@ module Fastlane
                                        conflicting_options: [:frameworks, :frameworks_with_dsyms, :libraries_with_headers_or_dsyms],
                                        verify_block: proc do |value|
                                          normalized_artifact_info(value, [:headers, :dsyms]).each do |library, library_info|
-                                           UI.user_error!("Couldn't find library at #{library}") unless File.exist?(library)
+                                           UI.user_error!("Couldn't find library at #{library}") unless File.exist?(Helper.resolve_path(library))
                                            check_artifact_info(library_info)
                                          end
                                        end),
@@ -151,7 +152,7 @@ module Fastlane
                                        conflicting_options: [:frameworks, :frameworks_with_dsyms, :libraries],
                                        verify_block: proc do |value|
                                          normalized_artifact_info(value, [:headers, :dsyms]).each do |library, library_info|
-                                           UI.user_error!("Couldn't find library at #{library}") unless File.exist?(library)
+                                           UI.user_error!("Couldn't find library at #{library}") unless File.exist?(Helper.resolve_path(library))
                                            check_artifact_info(library_info)
                                          end
                                        end),
