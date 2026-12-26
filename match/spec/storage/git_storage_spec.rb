@@ -224,11 +224,19 @@ describe Match do
     end
 
     describe "#authentication" do
+      it "clones normally when the private key environment value is empty" do
+        expect_command_execution("git clone #{git_url.shellescape} #{@path.shellescape}")
+        expect_command_execution(branch_checkout_commands(git_branch))
+
+        storage = Match::Storage::GitStorage.new(git_url: git_url, branch: git_branch, git_private_key: "")
+        storage.download
+      end
+
       describe "when using a private key file" do
         it "wraps the git command in ssh-agent shell" do
           expect(File).to receive(:file?).twice.and_return(true)
           private_key = "#{@path}/fastlane.match.id_dsa"
-          clone_command = "ssh-agent bash -c 'ssh-add #{private_key.shellescape}; git clone #{git_url.shellescape} #{@path.shellescape}'"
+          clone_command = "ssh-agent bash -c 'ssh-add \"$MATCH_SSH_ADD_PRIVATE_KEY\"; git clone #{git_url.shellescape} #{@path.shellescape}'"
 
           expect_command_execution(clone_command)
           expect_command_execution(branch_checkout_commands(git_branch))
@@ -418,6 +426,19 @@ describe Match do
         allow(ENV).to receive(:[]).with('GIT_SSH_COMMAND').and_return('ssh -o BatchMode=yes')
         storage = Match::Storage::GitStorage.new
         expect(storage.send(:git_env_values)['GIT_SSH_COMMAND']).to eq('ssh -o BatchMode=yes')
+      end
+    end
+  end
+
+  it "keeps a private key path with spaces usable after changing directories" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        path = File.join(home, "Runner's Key")
+        FileUtils.touch(path)
+        storage = Match::Storage::GitStorage.new(git_private_key: "~/Runner's Key")
+
+        expect(storage.send(:git_env_values)["MATCH_SSH_ADD_PRIVATE_KEY"]).to eq(path)
+        expect(storage.command_from_private_key("git push")).to include('ssh-add "$MATCH_SSH_ADD_PRIVATE_KEY"')
       end
     end
   end
