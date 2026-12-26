@@ -180,7 +180,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("cd 'Project' && bundle exec pod install")
+        expect(result).to eq("cd Project && bundle exec pod install")
       end
 
       it "changes directory if podfile is set to a directory" do
@@ -190,7 +190,7 @@ describe Fastlane do
           )
         end").runner.execute(:test)
 
-        expect(result).to eq("cd 'Project' && bundle exec pod install")
+        expect(result).to eq("cd Project && bundle exec pod install")
       end
 
       it "adds error_callback to command" do
@@ -259,5 +259,11 @@ describe Fastlane do
         end.to raise_error('error')
       end
     end
+  end
+
+  it "passes podfile under the home directory as one argument" do
+    command = Fastlane::Actions::CocoapodsAction.run(clean: true, integrate: true, ansi: true, podfile: "~/App's Sources/Podfile")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, "App's Sources"))
   end
 end

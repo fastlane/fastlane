@@ -18,7 +18,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec')
         end").runner.execute(:test)
 
-        expect(result).to eq("pod trunk push './fastlane/spec/fixtures/podspecs/test.podspec'")
+        expect(result).to eq("pod trunk push ./fastlane/spec/fixtures/podspecs/test.podspec")
       end
 
       it "generates the correct pod push command with a repo parameter" do
@@ -26,7 +26,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec', repo: 'MyRepo')
         end").runner.execute(:test)
 
-        expect(result).to eq("pod repo push MyRepo './fastlane/spec/fixtures/podspecs/test.podspec'")
+        expect(result).to eq("pod repo push MyRepo ./fastlane/spec/fixtures/podspecs/test.podspec")
       end
 
       it "generates the correct pod push command with a repo parameter with the swift version flag" do
@@ -34,7 +34,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec', repo: 'MyRepo', swift_version: '4.0')
         end").runner.execute(:test)
 
-        expect(result).to eq("pod repo push MyRepo './fastlane/spec/fixtures/podspecs/test.podspec' --swift-version=4.0")
+        expect(result).to eq("pod repo push MyRepo ./fastlane/spec/fixtures/podspecs/test.podspec --swift-version=4.0")
       end
 
       it "generates the correct pod push command with a repo parameter with the allow warnings and use libraries flags" do
@@ -42,7 +42,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec', repo: 'MyRepo', allow_warnings: true, use_libraries: true)
         end").runner.execute(:test)
 
-        expect(result).to eq("pod repo push MyRepo './fastlane/spec/fixtures/podspecs/test.podspec' --allow-warnings --use-libraries")
+        expect(result).to eq("pod repo push MyRepo ./fastlane/spec/fixtures/podspecs/test.podspec --allow-warnings --use-libraries")
       end
 
       it "generates the correct pod push command with a repo parameter with the skip import validation and skip tests flags" do
@@ -50,7 +50,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec', repo: 'MyRepo', skip_import_validation: true, skip_tests: true)
         end").runner.execute(:test)
 
-        expect(result).to eq("pod repo push MyRepo './fastlane/spec/fixtures/podspecs/test.podspec' --skip-import-validation --skip-tests")
+        expect(result).to eq("pod repo push MyRepo ./fastlane/spec/fixtures/podspecs/test.podspec --skip-import-validation --skip-tests")
       end
 
       it "generates the correct pod push command with a repo parameter with the use json flag" do
@@ -58,7 +58,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec', repo: 'MyRepo', use_json: true)
         end").runner.execute(:test)
 
-        expect(result).to eq("pod repo push MyRepo './fastlane/spec/fixtures/podspecs/test.podspec' --use-json")
+        expect(result).to eq("pod repo push MyRepo ./fastlane/spec/fixtures/podspecs/test.podspec --use-json")
       end
 
       it "generates the correct pod push command with a json file" do
@@ -66,7 +66,7 @@ describe Fastlane do
           pod_push(path: './fastlane/spec/fixtures/podspecs/test.podspec.json', repo: 'MyRepo')
         end").runner.execute(:test)
 
-        expect(result).to eq("pod repo push MyRepo './fastlane/spec/fixtures/podspecs/test.podspec.json'")
+        expect(result).to eq("pod repo push MyRepo ./fastlane/spec/fixtures/podspecs/test.podspec.json")
       end
 
       it "errors if the path file does not end with .podspec or .podspec.json" do
@@ -124,5 +124,11 @@ describe Fastlane do
         expect(result).to eq("pod trunk push --local-only")
       end
     end
+  end
+
+  it "passes path under the home directory as one argument" do
+    command = Fastlane::Actions::PodPushAction.run(path: "~/App's Lib.podspec")
+
+    expect(Shellwords.split(command)).to include(File.join(Dir.home, "App's Lib.podspec"))
   end
 end
