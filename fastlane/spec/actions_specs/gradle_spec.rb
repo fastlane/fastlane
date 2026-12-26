@@ -15,6 +15,19 @@ describe Fastlane do
         end
       end
 
+      it "uses the expanded project directory for both the wrapper and the project flag" do
+        FastlaneSpec::Env.with_env_values("HOME" => Dir.pwd) do
+          FileUtils.mkdir("My App")
+          FileUtils.touch("My App/gradlew")
+          path = File.join(Dir.pwd, "My App")
+          expected = "#{File.join(path, 'gradlew').shellescape} tasks -p #{path.shellescape}"
+          expect(Fastlane::Actions).to receive(:sh_control_output).with(expected, print_command: true, print_command_output: true)
+          Fastlane::FastFile.new.parse("lane :build do
+            gradle(task: 'tasks', project_dir: '~/My App')
+          end").runner.execute(:build)
+        end
+      end
+
       describe "output controls" do
         let(:expected_command) { "#{File.expand_path('README.md').shellescape} tasks -p ." }
 
