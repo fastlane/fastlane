@@ -10,7 +10,7 @@ module Fastlane
 
         cmd << [params[:key].shellescape]
         cmd << [params[:value].shellescape]
-        cmd << [params[:project].shellescape] if params[:project]
+        cmd << [Helper.shell_path(params[:project])] if params[:project]
 
         Actions.sh(cmd.join(' '))
       end
