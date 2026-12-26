@@ -33,6 +33,19 @@ describe Fastlane do
         expect(result).to include("<string>#{app_identifier}</string>")
       end
 
+      it "updates a binary plist, and keeps it binary" do
+        require 'fastlane_core/core_ext/cfpropertylist'
+        path = File.join(test_path, "Binary.plist")
+        File.binwrite(path, { "CFBundleIdentifier" => "empty", "Count" => 1, "Flag" => true }.to_binary_plist)
+
+        Fastlane::FastFile.new.parse("lane :test do
+          update_plist(plist_path: '#{path}', block: proc { |plist| plist['CFBundleIdentifier'] = '#{app_identifier}'; plist.delete('Flag') })
+        end").runner.execute(:test)
+
+        expect(File.binread(path)).to start_with("bplist00")
+        expect(CFPropertyList.native_types(CFPropertyList::List.new(file: path).value)).to eq("CFBundleIdentifier" => app_identifier, "Count" => 1)
+      end
+
       it "throws an error when the plist file does not exist" do
         # This is path update_plist creates to locate the plist file.
         full_path = [test_path, proj_file, '..', "NOEXIST-#{plist_path}"].join(File::SEPARATOR)

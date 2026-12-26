@@ -15,12 +15,19 @@ module Fastlane
         plist_path = params[:plist_path]
 
         UI.user_error!("Couldn't find plist file at path '#{plist_path}'") unless File.exist?(plist_path)
+        # Xcode builds binary plists into an app
+        binary = File.binread(plist_path, 8) == "bplist00"
         plist = Xcodeproj::Plist.read_from_path(plist_path)
 
         params[:block].call(plist) if params[:block]
 
-        # Write changes to file
-        Xcodeproj::Plist.write_to_path(plist, plist_path)
+        # Write changes to file, in the format it had
+        if binary
+          require 'fastlane_core/core_ext/cfpropertylist'
+          File.binwrite(plist_path, plist.to_binary_plist)
+        else
+          Xcodeproj::Plist.write_to_path(plist, plist_path)
+        end
 
         UI.success("Updated #{params[:plist_path]} 💾.")
         File.read(plist_path)
