@@ -1607,6 +1607,21 @@ module Spaceship
 
     private
 
+    # Overridden from Spaceship::Client
+    # A legacy endpoint that is gone answers with an HTML error page. `handle_itc_response` only gets the body and returns nil
+    # for it, so raise here, where the status, method and URL are known. Errors sent as JSON are left to the caller.
+    def send_request(method, url_or_path, params, headers, resend: true, &block)
+      response = super
+      return response if response.status < 400 || response.body.kind_of?(Hash)
+
+      # The same client also calls other services, such as the sign-in, which handle their own error statuses
+      url = response.env.url.to_s
+      return response unless url.start_with?(self.class.hostname)
+
+      # The whole page, because `build_trains` searches the message for the errors it retries
+      raise UnexpectedResponse, "App Store Connect returned #{response.status} for #{method.upcase} #{url}: #{response.body}"
+    end
+
     def with_tunes_retry(tries = 5, potential_server_error_tries = 3, &_block)
       return yield
     rescue Spaceship::TunesClient::ITunesConnectTemporaryError => ex
