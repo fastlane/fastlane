@@ -17,7 +17,12 @@ module Fastlane
         UI.user_error!("Couldn't find plist file at path '#{plist_path}'") unless File.exist?(plist_path)
         # Xcode builds binary plists into an app
         binary = File.binread(plist_path, 8) == "bplist00"
-        plist = Xcodeproj::Plist.read_from_path(plist_path)
+        if binary # TEMP: drop when Xcodeproj reads binary plists (fastlane/Xcodeproj#1063)
+          require 'fastlane_core/core_ext/cfpropertylist'
+          plist = CFPropertyList.native_types(CFPropertyList::List.new(file: plist_path).value)
+        else
+          plist = Xcodeproj::Plist.read_from_path(plist_path)
+        end
 
         params[:block].call(plist) if params[:block]
 
