@@ -47,9 +47,9 @@ module Scan
       valid_types = @output_types & SUPPORTED_REPORT_TYPES
       valid_types.each do |raw_type|
         type = raw_type.strip
-        output_path = File.join(File.expand_path(@output_directory), determine_output_file_name(type))
+        output_path = File.join(Helper.resolve_path(@output_directory, absolute: true), determine_output_file_name(type))
         reporter << "--report #{type}"
-        reporter << "--output #{output_path.shellescape}"
+        reporter << "--output #{Helper.shell_path(output_path)}"
 
         if type == "html" && @open_report
           Scan.cache[:open_html_report_path] = output_path
