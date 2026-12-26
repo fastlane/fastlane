@@ -345,4 +345,14 @@ describe Fastlane do
       end
     end
   end
+
+  it "finds a build under the home directory" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        app = File.join(home, "My App.app")
+        FileUtils.mkdir(app)
+        expect(Fastlane::Actions::VerifyBuildAction.app_path({ build_path: "~/My App.app" }, home)).to eq(app)
+      end
+    end
+  end
 end
