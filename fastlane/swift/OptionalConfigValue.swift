@@ -23,6 +23,22 @@ public enum OptionalConfigValue<T> {
     }
 }
 
+// A value from a config file such as Scanfile.swift: sent to the tool only when the file changes the default,
+// so defaults left alone don't override environment variables or count as conflicting options
+public extension OptionalConfigValue where T: Equatable {
+    static func configFile(_ value: T, default defaultValue: T) -> OptionalConfigValue<T> {
+        return value == defaultValue ? .fastlaneDefault(value) : .userDefined(value)
+    }
+}
+
+// [String: Any] is not Equatable
+public extension OptionalConfigValue where T == [String: Any]? {
+    static func configFile(_ value: T, default defaultValue: T) -> OptionalConfigValue<T> {
+        let isDefault = value.map { NSDictionary(dictionary: $0) } == defaultValue.map { NSDictionary(dictionary: $0) }
+        return isDefault ? .fastlaneDefault(value) : .userDefined(value)
+    }
+}
+
 extension OptionalConfigValue: ExpressibleByUnicodeScalarLiteral where T == String? {
     public typealias UnicodeScalarLiteralType = String
 

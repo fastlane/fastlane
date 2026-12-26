@@ -380,44 +380,49 @@ module Fastlane
         param = sanitize_reserved_word(word: param)
         var_for_parameter_name = param
 
-        unless default_value.nil?
-          if type == "Bool" || type == "[String]" || type == "Int" || default_value.kind_of?(Array)
-            default_value = default_value.to_s
-          elsif default_value.kind_of?(Hash)
-            # we can't handle default values for Hashes, yet
-            # see method parameters for similar behavior
-            default_value = "[:]"
-          else
-            default_value = "\"#{default_value}\""
-          end
-        end
-
-        # if we don't have a default value, but the param is options, just set a default value to nil
-        if optional && default_value.nil?
-          default_value = "nil"
-        end
-
-        # if we don't have a default value still, we need to assign them based on type
-        if type == "String"
-          default_value ||= "\"\""
-        end
-
-        if type == "Bool"
-          default_value ||= "false"
-        end
-
-        if type == "[String]"
-          default_value ||= "[]"
-        end
-
-        if type == "[String : Any]"
-          default_value ||= "[:]"
-        end
-
-        "  var #{var_for_parameter_name}: #{type} { return #{default_value} }"
+        "  var #{var_for_parameter_name}: #{type} { return #{swift_default_value(default_value: default_value, optional: optional, type: type)} }"
       end
 
       return swift_implementations
+    end
+
+    # The value the config file protocol returns when the config file doesn't set the option
+    def swift_default_value(default_value: nil, optional: nil, type: nil)
+      unless default_value.nil?
+        if type == "Bool" || type == "[String]" || type == "Int" || default_value.kind_of?(Array)
+          default_value = default_value.to_s
+        elsif default_value.kind_of?(Hash)
+          # we can't handle default values for Hashes, yet
+          # see method parameters for similar behavior
+          default_value = "[:]"
+        else
+          default_value = "\"#{default_value}\""
+        end
+      end
+
+      # if we don't have a default value, but the param is options, just set a default value to nil
+      if optional && default_value.nil?
+        default_value = "nil"
+      end
+
+      # if we don't have a default value still, we need to assign them based on type
+      if type == "String"
+        default_value ||= "\"\""
+      end
+
+      if type == "Bool"
+        default_value ||= "false"
+      end
+
+      if type == "[String]"
+        default_value ||= "[]"
+      end
+
+      if type == "[String : Any]"
+        default_value ||= "[:]"
+      end
+
+      default_value
     end
 
     def parameters
@@ -427,6 +432,7 @@ module Fastlane
 
       param_names_and_types = @param_names.zip(param_default_values, param_optionality_values, param_type_overrides).map do |param, default_value, optional, param_type_override, is_string|
         type = get_type(param: param, default_value: default_value, optional: optional, param_type_override: param_type_override, is_string: is_string)
+        original_param = param
 
         param = camel_case_lower(string: param)
         param = sanitize_reserved_word(word: param)
@@ -435,7 +441,9 @@ module Fastlane
         if type == "((String) -> Void)?"
           "#{param}: #{type} = nil"
         elsif (optional && type.end_with?('?') && !type.start_with?('Any')) || type.start_with?('Bool')
-          "#{param}: OptionalConfigValue<#{type}> = .fastlaneDefault(#{self.class_name.downcase}.#{static_var_for_parameter_name})"
+          protocol_type = get_type(param: original_param, default_value: default_value, optional: optional, param_type_override: param_type_override)
+          protocol_default = swift_default_value(default_value: default_value, optional: optional, type: protocol_type)
+          "#{param}: OptionalConfigValue<#{type}> = .configFile(#{self.class_name.downcase}.#{static_var_for_parameter_name}, default: #{protocol_default})"
         else
           "#{param}: #{type} = #{self.class_name.downcase}.#{static_var_for_parameter_name}"
         end
