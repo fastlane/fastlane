@@ -63,15 +63,15 @@ module Fastlane
 
         # Check if an output path was given
         if params_hash[:output]
-          Actions.lane_context[SharedValues::APPLEDOC_DOCUMENTATION_OUTPUT] = File.expand_path(params_hash[:output])
-          create_output_dir_if_not_exists(params_hash[:output])
+          Actions.lane_context[SharedValues::APPLEDOC_DOCUMENTATION_OUTPUT] = Helper.resolve_path(params_hash[:output], absolute: true)
+          create_output_dir_if_not_exists(Helper.resolve_path(params_hash[:output]))
         end
 
         # Maps parameter hash to CLI args
         appledoc_args = params_hash_to_cli_args(params_hash)
         UI.success("Generating documentation.")
         cli_args = appledoc_args.join(' ')
-        input_cli_arg = Array(params_hash[:input]).map(&:shellescape).join(' ')
+        input_cli_arg = Array(params_hash[:input]).map { |path| Helper.shell_path(path) }.join(' ')
         command = "appledoc #{cli_args}".strip + " " + input_cli_arg
         UI.verbose(command)
         Actions.sh(command)
@@ -88,6 +88,8 @@ module Fastlane
             if key != :input
               cli_args << value
             end
+          elsif %i(output templates docset_install_path include ignore index_desc).include?(key)
+            Array(value).each { |path| cli_args << "#{args} #{Helper.shell_path(path)}" }
           elsif value.kind_of?(Array)
             value.each do |v|
               cli_args << cli_param(args, v)
