@@ -571,6 +571,9 @@ module Pilot
         localizations_by_lang[localization.locale.to_sym] = localization
       end
 
+      # The default info needs a language to go to
+      localizations_by_lang[app.primary_locale.to_sym] = nil if default_info && localizations_by_lang.empty?
+
       # Create or update localized app review info
       localizations_by_lang.each do |lang_code, localization|
         info = info_by_lang[lang_code]
@@ -616,6 +619,9 @@ module Pilot
       localizations.each do |localization|
         localizations_by_lang[localization.locale.to_sym] = localization
       end
+
+      # The default info needs a language to go to
+      localizations_by_lang[app.primary_locale.to_sym] = nil if default_info && localizations_by_lang.empty?
 
       # Create or update localized app review info
       localizations_by_lang.each do |lang_code, localization|

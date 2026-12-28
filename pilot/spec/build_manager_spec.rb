@@ -721,6 +721,50 @@ describe "Build Manager" do
 
       expect(options[:beta_app_review_info][:demo_account_required]).to be(true)
     end
+
+    describe "with info for no specific language" do
+      let(:fake_app) { double("fake app", id: "123", primary_locale: "en-GB", get_beta_app_localizations: app_localizations) }
+      let(:fake_build) { double("fake build", id: "456", get_beta_build_localizations: build_localizations) }
+      let(:app_localizations) { [] }
+      let(:build_localizations) { [] }
+
+      before { allow(fake_build_manager).to receive(:app).and_return(fake_app) }
+
+      context "when App Store Connect has no localization yet" do
+        it "creates the primary language from the default localized_app_info" do
+          expect(Spaceship::ConnectAPI).to receive(:post_beta_app_localizations).with(app_id: "123", attributes: { description: "Beta", locale: :"en-GB" })
+          fake_build_manager.update_beta_app_meta({ localized_app_info: { "default" => { description: "Beta" } } }, fake_build)
+        end
+
+        it "creates the primary language from beta_app_description and beta_app_feedback_email" do
+          expect(Spaceship::ConnectAPI).to receive(:post_beta_app_localizations).with(app_id: "123", attributes: { feedbackEmail: "beta@example.com", description: "Beta", locale: :"en-GB" })
+          fake_build_manager.update_beta_app_meta({ beta_app_description: "Beta", beta_app_feedback_email: "beta@example.com" }, fake_build)
+        end
+
+        it "creates the primary language from the changelog" do
+          expect(Spaceship::ConnectAPI).to receive(:post_beta_build_localizations).with(build_id: "456", attributes: { whatsNew: "Fixes", locale: :"en-GB" })
+          fake_build_manager.update_beta_app_meta({ changelog: "Fixes" }, fake_build)
+        end
+
+        it "creates only the languages given when there are any" do
+          expect(Spaceship::ConnectAPI).to receive(:post_beta_app_localizations).once.with(app_id: "123", attributes: { description: "Bêta", locale: :"fr-FR" })
+          fake_build_manager.update_beta_app_meta({ localized_app_info: { "default" => { description: "Beta" }, "fr-FR" => { description: "Bêta" } } }, fake_build)
+        end
+      end
+
+      context "when App Store Connect has another language" do
+        let(:app_localizations) { [double("app localization", id: "1", locale: "fr-FR")] }
+        let(:build_localizations) { [double("build localization", id: "2", locale: "fr-FR")] }
+
+        it "updates it and does not create the primary language" do
+          expect(Spaceship::ConnectAPI).not_to receive(:post_beta_app_localizations)
+          expect(Spaceship::ConnectAPI).not_to receive(:post_beta_build_localizations)
+          expect(Spaceship::ConnectAPI).to receive(:patch_beta_app_localizations).with(localization_id: "1", attributes: { description: "Beta" })
+          expect(Spaceship::ConnectAPI).to receive(:patch_beta_build_localizations).with(localization_id: "2", attributes: { whatsNew: "Fixes" })
+          fake_build_manager.update_beta_app_meta({ beta_app_description: "Beta", changelog: "Fixes" }, fake_build)
+        end
+      end
+    end
   end
 
   describe "#update_routing_app_coverage" do
