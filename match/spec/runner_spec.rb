@@ -1250,13 +1250,34 @@ describe Match do
         expect(runner.files_to_commit).to eq([profile_path])
       end
 
+      it "deletes the old profile on the portal before it recreates the profile" do
+        stub_profile_certificates("FIRST11111")
+        portal_profile = instance_double(Spaceship::ConnectAPI::Profile)
+        runner.spaceship = instance_double(Match::SpaceshipEnsure)
+        runner.cache = instance_double(Match::Portal::Cache, portal_profile: portal_profile, forget_portal_profile: nil)
+
+        expect(portal_profile).to receive(:delete!).once.ordered
+        expect(Match::Generator).to receive(:generate_provisioning_profile).ordered.and_return(profile_path)
+
+        fetch_profile
+      end
+
       it "warns about a profile that doesn't include the selected certificate in readonly mode" do
         stub_profile_certificates("FIRST11111")
         expect(Match::Generator).not_to receive(:generate_provisioning_profile)
         allow(FastlaneCore::UI).to receive(:important)
         expect(FastlaneCore::UI).to receive(:important).with(/doesn't include the certificate 'SECOND2222'/)
+        expect(FastlaneCore::UI).to receive(:important).with(/Run match without `readonly` to recreate the profile/)
 
         expect(fetch_profile(readonly: true)).to eq("uuid")
+      end
+
+      it "mentions force_for_new_certificates in readonly mode with include_all_certificates" do
+        stub_profile_certificates("FIRST11111")
+        allow(FastlaneCore::UI).to receive(:important)
+        expect(FastlaneCore::UI).to receive(:important).with(/Run match without `readonly` and with `force_for_new_certificates` to recreate the profile/)
+
+        expect(fetch_profile(readonly: true, include_all_certificates: true)).to eq("uuid")
       end
 
       it "keeps a profile that includes the selected certificate" do

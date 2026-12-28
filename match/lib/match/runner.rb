@@ -376,11 +376,15 @@ module Match
 
       if stored_profile_path && !force && !profile_includes_certificate?(stored_profile_path, prov_type: prov_type, certificate_id: certificate_id, keychain_path: keychain_path)
         if params[:readonly]
-          UI.important("Provisioning profile '#{File.basename(stored_profile_path)}' doesn't include the certificate '#{certificate_id}', signing with it will fail")
-          UI.important("Run match without `readonly` to recreate the profile, or use `certificate_id` to select the certificate of the profile")
+          UI.important("Provisioning profile '#{File.basename(stored_profile_path)}' doesn't include the certificate '#{certificate_id}', signing with it may fail")
+          # A profile for all certificates is only recreated with this option
+          required_option = " and with `force_for_new_certificates`" if params[:include_all_certificates]
+          UI.important("Run match without `readonly`#{required_option} to recreate the profile, or use `certificate_id` to select the certificate of the profile")
         else
           UI.important("Provisioning profile '#{File.basename(stored_profile_path)}' doesn't include the certificate '#{certificate_id}', recreating it")
           force = true
+          # sigh only deletes a profile that includes the selected certificate: this one would stay, and keep its name
+          portal_profile&.delete!
         end
       end
 
