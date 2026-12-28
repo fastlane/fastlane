@@ -503,6 +503,15 @@ describe Spaceship::ConnectAPI::App do
       expect(WebMock).not_to(have_requested(:post, form_url))
     end
 
+    it('saves nothing when the form asks the Yes/No question twice') do
+      ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(also_asks: "doesyourap2852f")
+      ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_form
+
+      expect { app.declare_no_compliance_requirement(:security_assessment) }.to raise_error(Spaceship::ConnectAPI::ComplianceRequirementError, /asks for "doesyourap2852f"/)
+      expect(WebMock).not_to(have_requested(:post, form_url))
+    end
+
     it('saves nothing when "no" opens another field') do
       ConnectAPIStubbing::Tunes.stub_get_app_compliance_requirements
       ConnectAPIStubbing::Tunes.stub_post_app_compliance_requirement_metadata(then_asks: "proofofacocb097")
