@@ -800,7 +800,6 @@ function resign {
             warning "WARNING: Resigned app will allow all pass types from the new team, even if old app only allowed a restricted list"
         else
             DENYLISTED_KEYS+=(\
-                "com.apple.security.application-groups" \
                 "com.apple.developer.in-app-payments" \
                 "com.apple.developer.ubiquity-container-identifiers" \
                 "com.apple.developer.icloud-container-identifiers" \
@@ -852,7 +851,6 @@ function resign {
         # If we don't change team while resigning, we should use the following entitlements from the existing App and not from the PP
         if [[ "$OLD_TEAM_ID" == "$NEW_TEAM_ID" ]]; then
             ENTITLEMENTS_TRANSFER_RULES+=(\
-                "com.apple.security.application-groups" \
                 "com.apple.developer.in-app-payments" \
                 "com.apple.developer.ubiquity-container-identifiers" \
                 "com.apple.developer.icloud-container-identifiers" \
@@ -939,6 +937,15 @@ function resign {
         fi
         /usr/bin/sed -i .bak "s!<string>group\.${ESCAPED_OLD_BUNDLE_ID}</string>!<string>group.${NEW_BUNDLE_ID}</string>!g" "$PATCHED_ENTITLEMENTS"
         /usr/bin/sed -i .bak "s!<string>${ESCAPED_OLD_BUNDLE_ID}</string>!<string>${NEW_BUNDLE_ID}</string>!g" "$PATCHED_ENTITLEMENTS"
+
+        # App Groups belong to this bundle's new profile, even on the same team.
+        # Restore them after the substitutions so a shared group named group.<old bundle ID> stays intact.
+        local APP_GROUPS_KEY='com\.apple\.security\.application-groups'
+        local APP_GROUPS
+        if APP_GROUPS=$(plutil -extract "$APP_GROUPS_KEY" xml1 -o - "$PROFILE_ENTITLEMENTS" 2>/dev/null); then
+            plutil -replace "$APP_GROUPS_KEY" -xml "$APP_GROUPS" "$PATCHED_ENTITLEMENTS"
+            checkStatus
+        fi
 
         log "Resigning application using certificate: '$CERTIFICATE'"
         log "and patched entitlements:"
