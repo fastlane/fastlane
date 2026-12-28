@@ -42,6 +42,8 @@ module Spaceship
         return resps.flat_map(&:to_models)
       end
 
+      # Needs an Apple ID login. App Store Connect no longer asks for a secret question, secret answer
+      # or birth date: they are accepted for compatibility and not sent.
       def self.create(client: nil, first_name: nil, last_name: nil, email: nil, password: nil, confirm_password: nil, secret_question: nil, secret_answer: nil, birth_date: nil, app_store_territory: nil)
         client ||= Spaceship::ConnectAPI
         attributes = {
@@ -55,7 +57,8 @@ module Spaceship
           birthDate: birth_date,
           appStoreTerritory: app_store_territory
         }
-        return client.post_sandbox_tester(attributes: attributes).first
+        client.post_sandbox_tester(attributes: attributes)
+        return self.new(nil, attributes)
       end
 
       def delete!(client: nil)

@@ -427,4 +427,66 @@ describe Spaceship::ConnectAPI::Tunes::Client do
       end
     end
   end
+
+  describe "creating a sandbox tester" do
+    let(:account_url) { "https://appstoreconnect.apple.com/sandbox/v2/account" }
+    let(:name_and_email) { { firstName: "Test", lastName: "Three", acAccountName: "sandbox@example.com" } }
+    let(:with_password) { name_and_email.merge(acAccountPassword: "Passwordtest1") }
+    let(:with_territory) { with_password.merge(storeFront: "USA") }
+
+    def create
+      Spaceship::ConnectAPI::SandboxTester.create(client: client, first_name: "Test", last_name: "Three", email: "sandbox@example.com", password: "Passwordtest1", confirm_password: "Passwordtest1", secret_question: "Question", secret_answer: "Answer", birth_date: "1980-03-01", app_store_territory: "USA")
+    end
+
+    it "validates the fields and creates the account, as the App Store Connect website does" do
+      requests = [
+        stub_request(:post, "#{account_url}/validateFields").with(body: name_and_email.to_json).to_return(status: 204),
+        stub_request(:post, "#{account_url}/validateFields").with(body: with_password.to_json).to_return(status: 204),
+        stub_request(:post, "#{account_url}/create").with(body: with_territory.to_json).to_return(status: 204)
+      ]
+
+      tester = create
+
+      requests.each { |request| expect(request).to have_been_requested.once }
+      expect(tester).to have_attributes(first_name: "Test", last_name: "Three", email: "sandbox@example.com", app_store_territory: "USA")
+    end
+
+    it "accepts attributes with string keys" do
+      stub_request(:post, "#{account_url}/validateFields").to_return(status: 204)
+      request = stub_request(:post, "#{account_url}/create").with(body: with_territory.to_json).to_return(status: 204)
+
+      client.post_sandbox_tester(attributes: { "firstName" => "Test", "lastName" => "Three", "email" => "sandbox@example.com", "password" => "Passwordtest1", "appStoreTerritory" => "USA" })
+
+      expect(request).to have_been_requested.once
+    end
+
+    it "raises when a step is refused, whatever the body looks like, and does not go on" do
+      stub_request(:post, "#{account_url}/validateFields").to_return(status: 400, body: { reason: "taken" }.to_json, headers: { "Content-Type" => "application/json" })
+      create_request = stub_request(:post, "#{account_url}/create")
+
+      expect { create }.to raise_error(Spaceship::UnexpectedResponse, /validateFields.*400.*taken/)
+      expect(create_request).not_to have_been_requested
+    end
+
+    it "names the step and the status when the refusal has no body" do
+      stub_request(:post, "#{account_url}/validateFields").to_return(status: 204)
+      stub_request(:post, "#{account_url}/create").to_return(status: 400)
+
+      expect { create }.to raise_error(Spaceship::UnexpectedResponse, /create.*400/)
+    end
+
+    it "does not send the create request again after a server error" do
+      stub_request(:post, "#{account_url}/validateFields").to_return(status: 204)
+      request = stub_request(:post, "#{account_url}/create").to_return(status: 500)
+
+      expect { create }.to raise_error(Spaceship::UnexpectedResponse, /create.*500/)
+      expect(request).to have_been_requested.once
+    end
+
+    it "refuses an App Store Connect API key session" do
+      allow(client).to receive(:web_session?).and_return(false)
+
+      expect { create }.to raise_error(Spaceship::ConnectAPI::Tunes::SandboxTesterCreationNotSupportedError, /logged in with an Apple ID/)
+    end
+  end
 end

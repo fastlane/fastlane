@@ -9,6 +9,9 @@ module Spaceship
       # Apple ID (web session) logins.
       class ComplianceFormNotSupportedError < StandardError; end
 
+      # Raised when creating a sandbox tester with an App Store Connect API key.
+      class SandboxTesterCreationNotSupportedError < StandardError; end
+
       module API
         module Version
           V1 = "v1"
@@ -1549,16 +1552,36 @@ module Spaceship
           tunes_request_client.get("#{Version::V1}/sandboxTesters", params)
         end
 
+        # Only available with Apple ID auth. The public API can't create sandbox testers, and
+        # v1/sandboxTesters answers that every email is already used, so this sends what the
+        # App Store Connect website sends. See fastlane#22339.
         def post_sandbox_tester(attributes: {})
-          body = {
-            data: {
-              type: "sandboxTesters",
-              attributes: attributes
-            }
-          }
+          unless tunes_request_client.web_session?
+            raise SandboxTesterCreationNotSupportedError, "Sandbox testers can only be created when logged in with an Apple ID; the App Store Connect API does not support it"
+          end
 
-          tunes_request_client.post("#{Version::V1}/sandboxTesters", body)
+          attributes = attributes.transform_keys(&:to_sym)
+          body = {
+            firstName: attributes[:firstName],
+            lastName: attributes[:lastName],
+            acAccountName: attributes[:email]
+          }
+          post_sandbox_account("validateFields", body)
+
+          body[:acAccountPassword] = attributes[:password]
+          post_sandbox_account("validateFields", body)
+
+          body[:storeFront] = attributes[:appStoreTerritory]
+          post_sandbox_account("create", body)
         end
+
+        def post_sandbox_account(operation, body)
+          response = tunes_request_client.raw_request(:post, "https://appstoreconnect.apple.com/sandbox/v2/account/#{operation}", body, tries: 1)
+          return response if (200...300).cover?(response.status)
+
+          raise UnexpectedResponse, "App Store Connect refused the sandbox tester (#{operation}, status #{response.status}): #{response.body}"
+        end
+        private :post_sandbox_account
 
         def delete_sandbox_tester(sandbox_tester_id: nil)
           params = tunes_request_client.build_params(filter: nil, includes: nil, limit: nil, sort: nil)

@@ -348,16 +348,12 @@ testers.each do |tester|
   end
 end
 
-# Create a sandbox tester
-testers = Spaceship::ConnectAPI::SandboxTester.create(
+# Create a sandbox tester. Needs an Apple ID login, not an App Store Connect API key
+tester = Spaceship::ConnectAPI::SandboxTester.create(
   first_name: "Test", # required
   last_name: "Three", # required
   email: "sandbox@test.com", # required
   password: "Passwordtest1", # required. Must contain >=8 characters, >=1 uppercase, >=1 lowercase, >=1 numeric.
-  confirm_password: "Passwordtest1", # required
-  secret_question: "Question", # required. Must contain >=6 characters
-  secret_answer: "Answer", # required. Must contain >=6 characters
-  birth_date: "1980-03-01", # required
   app_store_territory: "USA" # required
 )
 ```
