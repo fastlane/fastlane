@@ -160,6 +160,7 @@ module Snapshot
     def uninstall_app(device_type)
       launcher_config.app_identifier ||= UI.input("App Identifier: ")
       device_udid = TestCommandGenerator.device_udid(device_type)
+      return unless device_udid
 
       FastlaneCore::Simulator.uninstall_app(launcher_config.app_identifier, device_type, device_udid)
     end
