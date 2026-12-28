@@ -184,7 +184,7 @@ module Trainer
             key = [child['name'], occurrences[child['name']] += 1]
             if (merged = arguments[key])
               merged['children'] += child['children'] || []
-              merged['result'] = 'Failed' if child['result'] == 'Failed'
+              merged['result'] = merge_results([merged['result'], child['result']])
             else
               arguments[key] = child.merge('children' => child['children'] || [])
               children << arguments[key]
@@ -194,6 +194,12 @@ module Trainer
         node.merge('children' => children)
       end
       private_class_method :merge_devices
+
+      # The result of a test that ran several times, e.g. on several devices, whatever their order
+      def self.merge_results(results)
+        ['Failed', 'Passed', 'Expected Failure', 'Skipped'].find { |result| results.include?(result) } || results.first
+      end
+      private_class_method :merge_results
 
       # With several test plan configurations, each one's results are in a `Test Plan Configuration` child of the test case,
       # or of each `Device` when there are several run destinations too.
@@ -205,10 +211,9 @@ module Trainer
         nodes = (devices.empty? ? [node] : devices).flat_map { |parent| Helper.find_json_children(parent, 'Test Plan Configuration') }
 
         nodes.group_by { |child| child['name'] }.transform_values do |runs|
-          results = runs.map { |run| run['result'] }
           durations = runs.flat_map { |run| run_durations(run) }
           node.merge(
-            'result' => ['Failed', 'Passed'].find { |result| results.include?(result) } || results.first,
+            'result' => merge_results(runs.map { |run| run['result'] }),
             'durationInSeconds' => durations.sum / durations.count,
             'children' => runs.map { |run| run.merge('nodeType' => 'Device') }
           )

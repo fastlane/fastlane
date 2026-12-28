@@ -50,6 +50,21 @@ describe Trainer::XCResult::TestCase do
       expect(test_cases.map(&:result)).to eq(['Passed', 'Failed'])
       expect(test_cases.last.failure_messages).to eq(['b failed on B'])
     end
+
+    it "gives an argument the same result whatever the order of the devices" do
+      argument = ->(result) { { 'nodeType' => 'Arguments', 'name' => '1', 'result' => result, 'children' => [] } }
+
+      { ['Skipped', 'Passed'] => 'Passed', ['Skipped', 'Failed'] => 'Failed', ['Passed', 'Failed'] => 'Failed',
+        ['Skipped', 'Expected Failure'] => 'Expected Failure' }.each do |results, expected|
+        devices = results.map { |result| device("iPhone #{result}", result, [argument.call(result)]) }
+
+        [devices, devices.reverse].each do |ordered_devices|
+          test_cases = described_class.from_json(node: test_case(expected, ordered_devices))
+
+          expect(test_cases.map(&:result)).to eq([expected])
+        end
+      end
+    end
   end
 
   describe "with several test plan configurations" do
@@ -121,6 +136,19 @@ describe Trainer::XCResult::TestCase do
 
       expect(test_cases.map { |t| [t.configuration, t.result, t.duration] }).to eq([['English', 'Passed', 1.5], ['Turkish', 'Failed', 1.5]])
       expect(test_cases.last.failure_messages).to eq(['failed on B'])
+    end
+
+    it "gives an argument of a configuration the same result whatever the order of the devices" do
+      devices = ['Skipped', 'Passed'].map do |result|
+        device("iPhone #{result}", result, [configuration('English', result, [argument('1', result, 1.0)])])
+      end
+
+      [devices, devices.reverse].each do |ordered_devices|
+        test_cases = described_class.from_json(node: test_case('Passed', ordered_devices))
+
+        expect(test_cases.map { |t| [t.configuration, t.argument, t.result] }).to eq([['English', '1', 'Passed']])
+        expect(test_cases.flat_map(&:to_xml_nodes).flat_map { |testcase| testcase.get_elements('skipped') }).to be_empty
+      end
     end
 
     it "writes the configuration to the name and the properties" do
