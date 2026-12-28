@@ -1,4 +1,4 @@
-require 'open3'
+require 'fastlane_core/command_executor'
 require 'tmpdir'
 require 'fileutils'
 
@@ -39,8 +39,7 @@ module Spaceship
         FileUtils.copy(original, path)
         if mac? # sips is only available on macOS
           %w[bmp png].each do |format|
-            output, status = Open3.capture2e("sips", "-s", "format", format, path)
-            raise "Failed to convert '#{original}' to #{format} via sips: #{output.strip}" unless status.success?
+            FastlaneCore::CommandExecutor.run("sips", "-s", "format", format, path, print_command: false)
           end
         end
         return path
