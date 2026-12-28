@@ -152,7 +152,7 @@ module Spaceship
       end
 
       # The raw response, with retries but without raising for 4xx statuses (401 and 403 still raise).
-      def raw_request(method, url_or_path, body = nil, tries: 5, headers: {})
+      def raw_request(method, url_or_path, body = nil, tries: 5)
         # As in post, a single try is never resent
         request_options = tries > 1 ? {} : { resend: false }
         with_asc_retry(tries) do
@@ -160,7 +160,6 @@ module Spaceship
             req.url(url_or_path)
             req.body = body.to_json if body
             req.headers['Content-Type'] = 'application/json' if body
-            req.headers.update(headers)
           end
         end
       end
