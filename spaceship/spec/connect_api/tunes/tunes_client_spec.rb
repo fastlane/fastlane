@@ -439,10 +439,11 @@ describe Spaceship::ConnectAPI::Tunes::Client do
     end
 
     it "validates the fields and creates the account, as the App Store Connect website does" do
+      headers = { "Origin" => "https://appstoreconnect.apple.com", "Referer" => "https://appstoreconnect.apple.com/access/users/sandbox", "Content-Type" => "application/json" }
       requests = [
-        stub_request(:post, "#{account_url}/validateFields").with(body: name_and_email.to_json).to_return(status: 204),
-        stub_request(:post, "#{account_url}/validateFields").with(body: with_password.to_json).to_return(status: 204),
-        stub_request(:post, "#{account_url}/create").with(body: with_territory.to_json).to_return(status: 204)
+        stub_request(:post, "#{account_url}/validateFields").with(body: name_and_email.to_json, headers: headers).to_return(status: 204),
+        stub_request(:post, "#{account_url}/validateFields").with(body: with_password.to_json, headers: headers).to_return(status: 204),
+        stub_request(:post, "#{account_url}/create").with(body: with_territory.to_json, headers: headers).to_return(status: 204)
       ]
 
       tester = create

@@ -1576,7 +1576,9 @@ module Spaceship
         end
 
         def post_sandbox_account(operation, body)
-          response = tunes_request_client.raw_request(:post, "https://appstoreconnect.apple.com/sandbox/v2/account/#{operation}", body, tries: 1)
+          website = "https://appstoreconnect.apple.com"
+          headers = { 'Origin' => website, 'Referer' => "#{website}/access/users/sandbox" }
+          response = tunes_request_client.raw_request(:post, "#{website}/sandbox/v2/account/#{operation}", body, tries: 1, headers: headers)
           return response if (200...300).cover?(response.status)
 
           raise UnexpectedResponse, "App Store Connect refused the sandbox tester (#{operation}, status #{response.status}): #{response.body}"
