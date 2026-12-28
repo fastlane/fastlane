@@ -53,32 +53,41 @@ describe Gym::Runner do
     end
 
     context "when BCSymbolMaps exist", unless: FastlaneCore::Helper.windows? do
-      it "fails when dwarfdump fails" do
+      it "warns, skips dsymutil, and still writes the zip when dwarfdump fails" do
         Dir.mktmpdir do |tmp|
           archive_path = File.join(tmp, "App.xcarchive")
           dsym_path = File.join(archive_path, "dSYMs", "App.app.dSYM")
           FileUtils.mkdir_p(File.join(dsym_path, "Contents"))
+          File.write(File.join(dsym_path, "Contents", "Info.plist"), "")
           FileUtils.mkdir_p(File.join(archive_path, "BCSymbolMaps"))
           output_directory = File.join(tmp, "output")
           FileUtils.mkdir_p(output_directory)
+          dsymutil_called = File.join(tmp, "dsymutil_called")
 
           bin_dir = File.join(tmp, "bin")
           FileUtils.mkdir_p(bin_dir)
           File.write(File.join(bin_dir, "dwarfdump"), "#!/bin/sh\necho 'error: invalid dSYM' >&2\nexit 1\n")
           File.chmod(0o755, File.join(bin_dir, "dwarfdump"))
+          File.write(File.join(bin_dir, "dsymutil"), "#!/bin/sh\ntouch #{dsymutil_called.shellescape}\n")
+          File.chmod(0o755, File.join(bin_dir, "dsymutil"))
 
           allow(Gym::PackageCommandGenerator).to receive(:dsym_path).and_return(dsym_path)
           allow(Gym).to receive(:config).and_return({ output_directory: output_directory, output_name: "App", silent: true })
 
-          expect do
-            FastlaneCore::Helper.with_env_values("PATH" => "#{bin_dir}:#{ENV['PATH']}") do
-              Gym::Runner.new.send(:compress_and_move_dsym)
-            end
-          end.to raise_error(FastlaneCore::Interface::FastlaneError, /Could not read UUIDs from dSYM.*error: invalid dSYM/m)
+          expect(FastlaneCore::UI).to receive(:important).with(/Could not read UUIDs from dSYM.*error: invalid dSYM/)
+
+          FastlaneCore::Helper.with_env_values("PATH" => "#{bin_dir}:#{ENV['PATH']}") do
+            Gym::Runner.new.send(:compress_and_move_dsym)
+          end
+
+          zip_path = File.join(output_directory, "App.app.dSYM.zip")
+          expect(File.exist?(dsymutil_called)).to be(false)
+          expect(File.exist?(zip_path)).to be(true)
+          expect(`unzip -Z1 #{zip_path.shellescape}`.lines.map(&:chomp)).to include("App.app.dSYM/Contents/Info.plist")
         end
       end
 
-      it "fails when dsymutil fails" do
+      it "warns and still writes the zip when dsymutil fails" do
         Dir.mktmpdir do |tmp|
           archive_path = File.join(tmp, "App.xcarchive")
           dsym_path = File.join(archive_path, "dSYMs", "App.app.dSYM")
@@ -102,11 +111,15 @@ describe Gym::Runner do
           allow(Gym::PackageCommandGenerator).to receive(:dsym_path).and_return(dsym_path)
           allow(Gym).to receive(:config).and_return({ output_directory: output_directory, output_name: "App", silent: true })
 
-          expect do
-            FastlaneCore::Helper.with_env_values("PATH" => "#{bin_dir}:#{ENV['PATH']}") do
-              Gym::Runner.new.send(:compress_and_move_dsym)
-            end
-          end.to raise_error(FastlaneCore::Interface::FastlaneError, /Could not map dSYM.*error: cannot parse symbol map/m)
+          expect(FastlaneCore::UI).to receive(:important).with(/Could not map dSYM.*error: cannot parse symbol map/)
+
+          FastlaneCore::Helper.with_env_values("PATH" => "#{bin_dir}:#{ENV['PATH']}") do
+            Gym::Runner.new.send(:compress_and_move_dsym)
+          end
+
+          zip_path = File.join(output_directory, "App.app.dSYM.zip")
+          expect(File.exist?(zip_path)).to be(true)
+          expect(`unzip -Z1 #{zip_path.shellescape}`.lines.map(&:chomp)).to include("App.app.dSYM/Contents/Resources/DWARF/App")
         end
       end
 

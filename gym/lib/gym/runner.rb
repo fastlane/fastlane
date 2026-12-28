@@ -190,8 +190,10 @@ module Gym
           dwarfdump_result = FastlaneCore::CommandExecutor.run("dwarfdump", "--uuid", dsym,
                                                                print_command: false,
                                                                error: proc do |output|
-                                                                 UI.user_error!("Could not read UUIDs from dSYM '#{dsym}':\n#{output}")
+                                                                 UI.important("Could not read UUIDs from dSYM '#{dsym}': #{output.to_s.strip}")
+                                                                 nil
                                                                end)
+          next if dwarfdump_result.nil?
           architecture_infos = dwarfdump_result.split("\n")
           architecture_infos.each do |info|
             info_array = info.split(" ", 4)
@@ -230,7 +232,7 @@ module Gym
                                               print_command: !Gym.config[:silent],
                                               print_output: !Gym.config[:silent],
                                               error: proc do |output|
-                                                UI.user_error!("Could not map dSYM '#{dsym}' with symbol map '#{symbol_map_path}':\n#{output}")
+                                                UI.important("Could not map dSYM '#{dsym}' with symbol map '#{symbol_map_path}': #{output.to_s.strip}")
                                               end)
           end
         end
