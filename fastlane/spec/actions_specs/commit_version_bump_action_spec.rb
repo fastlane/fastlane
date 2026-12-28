@@ -103,7 +103,7 @@ describe Fastlane::Actions::CommitVersionBumpAction do
 
   # The action supports only ios and mac
   unless FastlaneCore::Helper.windows?
-    describe 'a project with accents in its name' do
+    describe 'a project with accents or quotes in its path' do
       before do
         allow(FastlaneCore::Helper).to receive(:sh_enabled?).and_return(true)
         Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::MODIFIED_FILES] = nil
@@ -137,6 +137,30 @@ describe Fastlane::Actions::CommitVersionBumpAction do
       { composed: :nfc, decomposed: :nfd }.each do |description, form|
         it "commits the version bump when the name on disk is #{description}" do
           commit_project('Üç Mühür.xcodeproj'.unicode_normalize(form))
+
+          action.run(message: 'Version Bump', include: [])
+
+          expect(git('log', '-1', '--format=%s').strip).to eq('Version Bump')
+          expect(git('status', '--porcelain')).to be_empty
+        end
+      end
+
+      it 'commits the version bump when the name has quotes, which git escapes' do
+        commit_project('My "App".xcodeproj')
+
+        action.run(message: 'Version Bump', include: [])
+
+        expect(git('log', '-1', '--format=%s').strip).to eq('Version Bump')
+        expect(git('status', '--porcelain')).to be_empty
+      end
+
+      it 'commits the version bump when only the folder of the repository has a decomposed name' do
+        folder = 'Café'.unicode_normalize(:nfd)
+        Dir.mkdir(folder)
+        Dir.chdir(folder) do
+          commit_project('App.xcodeproj')
+          File.write('VERSION', '2')
+          Fastlane::Actions.add_modified_files([File.expand_path('VERSION')])
 
           action.run(message: 'Version Bump', include: [])
 
