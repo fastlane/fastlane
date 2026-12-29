@@ -1161,7 +1161,14 @@ module Spaceship
     def log_response(method, url, response, headers = nil, &block)
       url ||= extract_key_from_block('url', &block)
       body = response.body.kind_of?(String) ? response.body.dup.force_encoding(Encoding::UTF_8) : response.body
-      logger.debug("<< #{method.upcase} #{url}: #{response.status} #{body}")
+      logger.debug("<< #{method.upcase} #{url}: #{response.status} #{hide_private_key(body)}")
+    end
+
+    # A second layer for the API keys of App Store Connect: their private key is downloaded with ConnectAPI::APIClient#get_secret
+    def hide_private_key(body)
+      body = body.to_s
+      return body unless body.include?("privateKey")
+      body.scrub.gsub(/("privateKey"\s*(?:=>|:)\s*")(?:[^"\\]|\\.)*/, '\1***')
     end
 
     def extract_key_from_block(key, &block)

@@ -494,6 +494,48 @@ webhooks.first.delete!
 new_webhook.delete!
 ```
 
+### App Store Connect API keys (Apple ID)
+
+The team keys of _Users and Access > Integrations_ are not part of the App Store Connect API, so this only works with Apple ID login (not API Key), as Account Holder or Admin.
+
+```ruby
+# Create a key. It has access to all apps, and its roles can't be changed later.
+api_key = Spaceship::ConnectAPI::ApiKey.create(
+  nickname: "Release automation",
+  roles:    [Spaceship::ConnectAPI::User::UserRole::APP_MANAGER]
+)
+
+# Apple gives out the private key once, so open the file before asking for it: 0600 lets only you read it,
+# and "wx" raises an error instead of overwriting a file. An empty file is removed
+# if this fails, but a partly written one may remain.
+path = "AuthKey_#{api_key.id}.p8"
+file = File.open(path, "wx", 0o600)
+begin
+  begin
+    file.write(api_key.download)
+  ensure
+    file.close
+  end
+ensure
+  File.delete(path) if File.zero?(path)
+end
+
+# Use the new key. The nil keeps irb and pry from printing the token
+token = Spaceship::ConnectAPI::Token.create(
+  key_id:    api_key.id,
+  issuer_id: api_key.fetch_issuer_id,
+  filepath:  path
+); nil
+
+# Fetch all keys, revoked ones included
+api_keys = Spaceship::ConnectAPI::ApiKey.all
+
+# Revoke a key by its id, it can't be activated again
+api_keys.find { |key| key.id == "ABCDE12345" }.revoke!
+```
+
+**Important**: In irb or pry, don't call `download` on a line of its own, that prints the private key. If `create` fails with a server error or a timeout, look for the key in `ApiKey.all` before you try again, Apple may have created it. You can call `download` again if Apple doesn't find a new key yet. If it fails in another way and the key's `can_download` is `false` in `ApiKey.all`, revoke the key and create a new one.
+
 ## License
 
 > This project and all fastlane tools are in no way affiliated with Apple Inc. This project is open source under the MIT license, which means you have full access to the source code and can modify it to fit your own needs. All fastlane tools run on your own computer or server, so your credentials or other sensitive information will never leave your own computer. You are responsible for how you use fastlane tools.

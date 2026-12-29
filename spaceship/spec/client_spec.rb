@@ -673,6 +673,22 @@ BODY
       response = TestResponse.new("".freeze)
       expect(subject.send(:log_response, :get, TestClient.hostname, response)).to be_truthy
     end
+
+    {
+      'a parsed' => { "data" => { "id" => "123", "attributes" => { "privateKey" => "not-a-key", "nickname" => "CI" } } },
+      'an unparsed' => '{"data":{"id":"123","attributes":{"privateKey":"not-a-key","nickname":"CI"}}}'.freeze,
+      'an invalid UTF-8' => %({"id":"123\xFF","privateKey" : "not-a-key","nickname":"CI"}).b,
+      'a cut off' => '{"nickname":"CI","id":"123","privateKey":"not-a-k'
+    }.each do |description, body|
+      it "hides the private key of an API key in #{description} body" do
+        expect(subject.logger).to receive(:debug) do |message|
+          expect(message).to include("CI", "123", '"***')
+          expect(message).not_to include("not-a-k")
+        end
+
+        subject.send(:log_response, :get, TestClient.hostname, TestResponse.new(body))
+      end
+    end
   end
 
   describe "#persistent_cookie_path" do

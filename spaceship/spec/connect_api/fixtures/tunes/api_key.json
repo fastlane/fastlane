@@ -1,0 +1,42 @@
+{
+  "data": {
+    "type": "apiKeys",
+    "id": "123456789-key",
+    "attributes": {
+      "nickname": "Release automation",
+      "roles": [
+        "APP_MANAGER"
+      ],
+      "allAppsVisible": true,
+      "canDownload": false,
+      "isActive": true,
+      "keyType": "PUBLIC_API",
+      "lastUsed": null,
+      "revokingDate": null,
+      "privateKey": null
+    },
+    "relationships": {
+      "provider": {
+        "data": {
+          "type": "contentProviders",
+          "id": "12345678-1234-1234-1234-123456789012"
+        }
+      }
+    },
+    "links": {
+      "self": "https://appstoreconnect.apple.com/iris/v1/apiKeys/123456789-key"
+    }
+  },
+  "included": [
+    {
+      "type": "contentProviders",
+      "id": "12345678-1234-1234-1234-123456789012",
+      "attributes": {
+        "name": "Example Provider"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://appstoreconnect.apple.com/iris/v1/apiKeys/123456789-key?include=provider"
+  }
+}

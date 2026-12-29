@@ -74,6 +74,16 @@ class ConnectAPIStubbing
           to_return(status: 200, body: read_fixture_file('review_submission_items.json'), headers: { 'Content-Type' => 'application/json' })
       end
 
+      def stub_get_api_keys
+        stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/apiKeys").
+          to_return(status: 200, body: read_fixture_file('api_keys.json'), headers: { 'Content-Type' => 'application/json' })
+      end
+
+      def stub_get_api_key
+        stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/apiKeys/123456789-key?include=provider").
+          to_return(status: 200, body: read_fixture_file('api_key.json'), headers: { 'Content-Type' => 'application/json' })
+      end
+
       def stub_get_app_custom_product_page
         stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/appCustomProductPages/cpp-123?include=app").
           to_return(status: 200, body: read_fixture_file('app_custom_product_page.json'), headers: { 'Content-Type' => 'application/json' })
