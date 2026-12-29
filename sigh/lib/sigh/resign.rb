@@ -24,7 +24,7 @@ module Sigh
       resign_path = find_resign_path
 
       if keychain_path
-        keychain_path_absolute = File.expand_path(keychain_path)
+        keychain_path_absolute = Helper.resolve_path(keychain_path, absolute: true)
 
         current_keychains = Security::Keychain.list(:user).map(&:filename)
 
@@ -52,12 +52,12 @@ module Sigh
       verbose = "-v" if FastlaneCore::Globals.verbose?
       bundle_id = "-b '#{new_bundle_id}'" if new_bundle_id
       use_app_entitlements_flag = "--use-app-entitlements" if use_app_entitlements
-      specific_keychain = "--keychain-path #{keychain_path.shellescape}" if keychain_path
+      specific_keychain = "--keychain-path #{Helper.shell_path(keychain_path)}" if keychain_path
       pagesize_option = "--pagesize #{pagesize}" if pagesize
 
       command = [
         resign_path.shellescape,
-        ipa.shellescape,
+        Helper.shell_path(ipa),
         signing_identity.shellescape,
         provisioning_options, # we are already shellescaping this above, when we create the provisioning_options from the provisioning_profiles
         entitlements,
@@ -70,7 +70,7 @@ module Sigh
         bundle_id,
         specific_keychain,
         pagesize_option,
-        ipa.shellescape # Output path must always be last argument
+        Helper.shell_path(ipa) # Output path must always be last argument
       ].join(' ')
 
       puts(command.magenta)
@@ -141,7 +141,7 @@ module Sigh
     def create_entitlements_options(entitlements)
       entitlements = [entitlements] unless entitlements.kind_of?(Enumerable)
       entitlements.map do |bundle_id, path|
-        path ? "-e #{bundle_id.shellescape}=#{File.expand_path(path).shellescape}" : "-e #{bundle_id.shellescape}"
+        path ? "-e #{bundle_id.shellescape}=#{Helper.shell_path(path, absolute: true)}" : "-e #{Helper.shell_path(bundle_id)}"
       end.join(' ')
     end
 
@@ -159,11 +159,10 @@ module Sigh
       #   ]
       provisioning_profiles.map do |app_id, app_id_prov|
         if app_id_prov
-          app_id_prov = File.expand_path(app_id_prov)
+          "-p #{app_id.shellescape}=#{Helper.shell_path(app_id_prov, absolute: true)}"
         else
-          app_id = File.expand_path(app_id)
+          "-p #{Helper.shell_path(app_id, absolute: true)}"
         end
-        "-p #{[app_id, app_id_prov].compact.map(&:shellescape).join('=')}"
       end.join(' ')
     end
 
@@ -178,7 +177,7 @@ module Sigh
     end
 
     def validate_ipa_file(ipa)
-      UI.user_error!("ipa file could not be found or is not an ipa file (#{ipa})") unless File.exist?(ipa) && ipa.end_with?('.ipa')
+      UI.user_error!("ipa file could not be found or is not an ipa file (#{ipa})") unless File.exist?(Helper.resolve_path(ipa)) && ipa.end_with?('.ipa')
     end
 
     def validate_provisioning_file(provisioning_profile)
