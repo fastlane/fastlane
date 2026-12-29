@@ -39,4 +39,16 @@ describe FastlaneCore::KeychainImporter do
       FastlaneCore::KeychainImporter.set_partition_list("cert.p12", keychain_path, keychain_password: "", output: false)
     end
   end
+
+  it "passes unescaped home paths to the certificate importer" do
+    Dir.mktmpdir do |home|
+      FastlaneSpec::Env.with_env_values("HOME" => home) do
+        file = File.join(home, "My Certificate.p12")
+        FileUtils.touch(file)
+        expect(Security::Certificate).to receive(:import).with(file, keychain: File.join(home, "My Keys"), password: "", format: nil)
+
+        described_class.import_file("~/My Certificate.p12", "~/My Keys", skip_set_partition_list: true, output: false)
+      end
+    end
+  end
 end
