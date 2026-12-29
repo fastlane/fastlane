@@ -76,6 +76,19 @@ describe Spaceship::SpaceauthRunner do
       end.to output(/Valid session found \(.*\). Exiting./).to_stdout
     end
 
+    it 'does not need a password' do
+      allow_any_instance_of(Spaceship::Client).to receive(:has_valid_session).and_return(true)
+      allow_any_instance_of(CredentialsManager::AccountManager).to receive(:password).and_return(nil)
+
+      expect do
+        expect do
+          Spaceship::SpaceauthRunner.new(username: 'spaceship@krausefx.com').run
+        end.to raise_error(SystemExit) do |error|
+          expect(error.status).to eq(0)
+        end
+      end.to output(/^Valid session found/).to_stdout
+    end
+
     it 'when passed an unknown user, it should return a message saying no valid session found with an exit code of 1' do
       allow_any_instance_of(Spaceship::Client).to receive(:has_valid_session).and_return(false)
 
