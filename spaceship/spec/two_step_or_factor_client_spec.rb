@@ -370,5 +370,115 @@ describe Spaceship::Client do
         end
       end
     end
+
+    context 'when Apple refuses a request' do
+      let(:response) { OpenStruct.new(body: trusted_devices_response) }
+      let(:device_code_url) { 'https://idmsa.apple.com/appleauth/auth/verify/trusteddevice/securitycode' }
+      let(:phone_code_url) { 'https://idmsa.apple.com/appleauth/auth/verify/phone/securitycode' }
+      let(:phone_url) { 'https://idmsa.apple.com/appleauth/auth/verify/phone' }
+      let(:trust_url) { 'https://idmsa.apple.com/appleauth/auth/2sv/trust' }
+      let(:too_many_codes) { "Too many verification codes have been sent. Enter the last code you received or try again later." }
+
+      # The body of the 400s logged in #16126
+      def refusal(code, message, key: "service_errors")
+        { status: 400, body: { key => [{ code: code, message: message, suppressDismissal: false }], hasError: true }.to_json, headers: { 'Content-Type' => 'application/json' } }
+      end
+
+      def with_default_phone_number(&block)
+        FastlaneSpec::Env.with_env_values('SPACESHIP_2FA_SMS_DEFAULT_PHONE_NUMBER' => '+49 123 4567885', &block)
+      end
+
+      ["Incorrect verification code.", nil].each do |message|
+        it "stops after three wrong codes from a device (message: #{message.inspect})" do
+          stub_request(:post, device_code_url).to_return(refusal("-21669", message))
+          expect(subject).to receive(:ask_for_2fa_code).exactly(3).times.and_return('123')
+
+          expect { subject.handle_two_factor(response) }.to raise_error(Spaceship::TwoFactorCodeRejected)
+          expect(WebMock).to have_requested(:post, device_code_url).times(3)
+          expect(WebMock).to have_not_requested(:get, trust_url)
+        end
+      end
+
+      it 'asks again for a wrong code from the default phone number, without requesting another one' do
+        stub_request(:post, phone_code_url).to_return(refusal("-21669", "Incorrect verification code."), { status: 204 })
+        expect(subject).to receive(:ask_for_2fa_code).twice.and_return('123', '456')
+
+        with_default_phone_number { expect(subject.handle_two_factor(response)).to eq(true) }
+        expect(WebMock).to have_requested(:put, phone_url).once
+        expect(WebMock).to have_requested(:post, phone_code_url).with(body: { securityCode: { code: "456" }, phoneNumber: { id: 1 }, mode: "sms" }).once
+      end
+
+      it 'asks again for a wrong code from the chosen phone number, without choosing or requesting again' do
+        response.body = no_trusted_devices_two_numbers_response
+        stub_request(:post, phone_code_url).to_return(refusal("-21669", "Incorrect verification code."), { status: 204 })
+        expect(subject).to receive(:choose_phone_number).once.and_return("+49 ••••• •••••81")
+        expect(subject).to receive(:ask_for_2fa_code).twice.and_return('123', '456')
+
+        expect(subject.handle_two_factor(response)).to eq(true)
+        expect(WebMock).to have_requested(:put, phone_url).once
+        expect(WebMock).to have_requested(:post, phone_code_url).with(body: { securityCode: { code: "456" }, phoneNumber: { id: 2 }, mode: "sms" }).once
+      end
+
+      it 'still requests another code after a wrong one reported in serviceErrors' do
+        stub_request(:post, phone_code_url).to_return(refusal("-21669", "Incorrect verification code.", key: "serviceErrors"), { status: 204 })
+
+        with_default_phone_number { expect(subject.handle_two_factor(response)).to eq(true) }
+        expect(WebMock).to have_requested(:put, phone_url).twice
+      end
+
+      it "shows any other reason for refusing the code, and continues" do
+        stub_request(:post, phone_code_url).to_return(refusal("-1", too_many_codes))
+        expect(subject).to receive(:ask_for_2fa_code).once.and_return('123')
+
+        with_default_phone_number do
+          expect { expect(subject.handle_two_factor(response)).to eq(true) }
+            .to output(/^Apple answered 400 to the request to check the code\. #{Regexp.escape(too_many_codes)} \(-1\)$/).to_stdout
+        end
+        expect(WebMock).to have_requested(:put, phone_url).once
+        expect(WebMock).to have_requested(:post, phone_code_url).once
+        expect(WebMock).to have_requested(:get, trust_url).once
+      end
+
+      it 'shows the status when there is no reason, and continues' do
+        stub_request(:post, device_code_url).to_return(status: 412, body: '{"authType":"hsa2"}', headers: { 'Content-Type' => 'application/json' })
+
+        expect { expect(subject.handle_two_factor(response)).to eq(true) }
+          .to output(/^Apple answered 412 to the request to check the code\.$/).to_stdout
+        expect(WebMock).to have_requested(:get, trust_url).once
+      end
+
+      it 'shows why no code was sent, and still asks for the last one' do
+        stub_request(:put, phone_url).to_return(refusal("-1", too_many_codes))
+        expect(subject).to receive(:ask_for_2fa_code).once.and_return('123')
+
+        expect { subject.request_two_factor_code_from_phone(1, "+49 •••• •••••85", 6) }
+          .to output("Apple answered 400 to the request to send a code to +49 •••• •••••85. #{too_many_codes} (-1)\n").to_stdout
+      end
+
+      it 'still stops without asking when no code was sent, reported in serviceErrors' do
+        # The error of #28816
+        stub_request(:put, phone_url).to_return(refusal("-28248", "Verification codes can’t be sent to this phone number at this time. Please try again later.", key: "serviceErrors"))
+        expect(subject).not_to receive(:ask_for_2fa_code)
+
+        expect do
+          expect { subject.request_two_factor_code_from_phone(1, "+49 •••• •••••85", 6) }.to raise_error(Spaceship::Tunes::Error, /-28248/)
+        end.not_to output.to_stdout
+      end
+
+      it 'shows that the session is not trusted, and still stores it' do
+        stub_request(:get, trust_url).to_return(refusal("-20528", "Error Description not available"))
+        expect(subject).to receive(:store_cookie)
+
+        expect { expect(subject.handle_two_factor(response)).to eq(true) }
+          .to output(/^Apple answered 400 to the request to trust this session\. Error Description not available \(-20528\)$/).to_stdout
+      end
+
+      it 'says nothing when Apple answers 204' do
+        stub_request(:post, device_code_url).to_return(status: 204)
+        stub_request(:get, trust_url).to_return(status: 204)
+
+        expect { expect(subject.handle_two_factor(response)).to eq(true) }.not_to output(/Apple answered/).to_stdout
+      end
+    end
   end
 end

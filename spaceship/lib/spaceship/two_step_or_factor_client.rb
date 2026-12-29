@@ -40,6 +40,31 @@ module Spaceship
       raise Tunes::Error.new, "Apple could not start two-factor authentication: #{message}"
     end
 
+    # Apple can refuse a two-factor request with a 400 and "service_errors", which `handle_itc_response` does not read. See fastlane#16126.
+    # Only shows it: the login can still work, e.g. with the last code received, or see the comments in `store_session`.
+    #
+    # @return (Bool) Did Apple accept the request?
+    def check_two_factor_response(response, request_name)
+      return true if (200..299).cover?(response.status)
+
+      reasons = two_factor_service_errors(response).map { |error| "#{error['message']} (#{error['code']})".strip }
+      puts("Apple answered #{response.status} to the request to #{request_name}. #{reasons.join(' ')}".strip)
+      return false
+    end
+
+    # Only for "service_errors": `handle_itc_response` already raised for "serviceErrors"
+    def wrong_two_factor_code?(response)
+      return false if (200..299).cover?(response.status)
+
+      two_factor_service_errors(response).any? { |error| error["code"].to_s == "-21669" }
+    end
+
+    def two_factor_service_errors(response)
+      return [] unless response.body.kind_of?(Hash)
+
+      response.body.values_at("serviceErrors", "service_errors").flatten.grep(Hash)
+    end
+
     def handle_two_step(response)
       if response.body.fetch("securityCode", {})["tooManyCodesLock"].to_s.length > 0
         raise Tunes::Error.new, "Too many verification codes have been sent. Enter the last code you received, use one of your devices, or try again later."
@@ -125,7 +150,8 @@ module Spaceship
       return true
     end
 
-    def handle_two_factor(response, depth = 0)
+    # @param phone_body (String) The body with the wrong code sent for a phone, to ask for the code again without requesting another one
+    def handle_two_factor(response, depth = 0, phone_body = nil)
       if depth == 0
         puts("Two-factor Authentication (6 digits code) is enabled for account '#{self.user}'")
         puts("More information about Two-factor Authentication: https://support.apple.com/en-us/HT204915")
@@ -154,7 +180,14 @@ module Spaceship
       puts("")
       env_2fa_sms_default_phone_number = ENV["SPACESHIP_2FA_SMS_DEFAULT_PHONE_NUMBER"]
 
-      if env_2fa_sms_default_phone_number
+      if phone_body
+        phone = JSON.parse(phone_body)
+        phone_id = phone["phoneNumber"]["id"]
+        phone_number = response.body["trustedPhoneNumbers"].find { |number| number["id"] == phone_id }["numberWithDialCode"]
+
+        code_type = 'phone'
+        body = request_two_factor_code_from_phone(phone_id, phone_number, code_length, phone["mode"], false)
+      elsif env_2fa_sms_default_phone_number
         raise Tunes::Error.new, "Environment variable SPACESHIP_2FA_SMS_DEFAULT_PHONE_NUMBER is set, but empty." if env_2fa_sms_default_phone_number.empty?
 
         puts("Environment variable `SPACESHIP_2FA_SMS_DEFAULT_PHONE_NUMBER` is set, automatically requesting 2FA token via SMS to that number")
@@ -231,6 +264,12 @@ module Spaceship
 
         raise ex
       end
+
+      if wrong_two_factor_code?(r)
+        puts("Error: Incorrect verification code")
+        return handle_two_factor(response, depth + 1, code_type == 'phone' ? body : nil)
+      end
+      check_two_factor_response(r, "check the code")
 
       store_session
 
@@ -365,7 +404,7 @@ If it is, please open an issue at https://github.com/fastlane/fastlane/issues/ne
         # since this might be from the Dev Portal, but for 2 step
         Spaceship::TunesClient.new.handle_itc_response(r.body)
 
-        puts("Successfully requested text message to #{phone_number}")
+        puts("Successfully requested text message to #{phone_number}") if check_two_factor_response(r, "send a code to #{phone_number}")
       end
 
       code = ask_for_2fa_code("Please enter the #{code_length} digit code you received at #{phone_number}:")
@@ -386,13 +425,14 @@ If it is, please open an issue at https://github.com/fastlane/fastlane/issues/ne
       # - DES5c148586dfd451e55afb0175f62418f91
       # We actually only care about the DES value
 
-      request(:get) do |req|
+      r = request(:get) do |req|
         req.url("https://idmsa.apple.com/appleauth/auth/2sv/trust")
         update_request_headers(req)
       end
       # This request will fail if the user isn't added to a team on iTC
       # However we don't really care, this request will still return the
       # correct DES... cookie
+      check_two_factor_response(r, "trust this session")
 
       self.store_cookie
     end
