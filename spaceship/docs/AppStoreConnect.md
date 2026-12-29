@@ -6,6 +6,7 @@
   * [AppVersions](#appversions)
   * [Select a build for review](#select-a-build-for-review)
   * [Regulated medical device declaration](#regulated-medical-device-declaration)
+  * [EU trader status](#eu-trader-status)
   * [Submit app for App Store Review](#submit-app-for-app-store-review)
   * [Release reviewed build](#release-reviewed-build)
   * [Build Trains (TestFlight)](#build-trains-testflight)
@@ -234,6 +235,33 @@ app.fetch_regulated_medical_device_declaration
 # Returns false when there is nothing to answer; never changes an existing answer.
 app.declare_not_regulated_medical_device
 ```
+
+### EU trader status
+
+Apple does not distribute an app in the EU until the team has declared whether it is a trader (Digital Services Act). The App Store Connect API tells whether that blocks an app:
+
+```ruby
+app = Spaceship::ConnectAPI::App.find("com.krausefx.app")
+
+status = Spaceship::ConnectAPI::TerritoryAvailability::ContentStatus
+app.get_app_availabilities.territory_availabilities.any? do |territory|
+  (territory.content_statuses & [
+    status::TRADER_STATUS_NOT_PROVIDED,
+    status::TRADER_STATUS_VERIFICATION_FAILED,
+    status::TRADER_STATUS_VERIFICATION_STATUS_MISSING
+  ]).any?
+end
+```
+
+What the team declared is not part of the App Store Connect API, so this only works with Apple ID login (not API Key):
+
+```ruby
+trader_status = Spaceship::ConnectAPI::TraderStatus.get
+trader_status.trader_declaration # e.g. "TRADER"
+trader_status.sellers.map { |seller| [seller.verification_status, seller.eu_covered] } # e.g. [["VERIFIED", true]]
+```
+
+These are the values that Apple returns, which it doesn't document. The name, address, email and phone of the seller are part of Apple's response, but _spaceship_ doesn't return or log them. The declaration can only be made on the website: it is a legal statement, and Apple asks for identity documents and a verification code.
 
 ### Submit app for App Store Review
 

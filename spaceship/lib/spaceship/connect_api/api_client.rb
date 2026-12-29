@@ -114,6 +114,42 @@ module Spaceship
         handle_response(response)
       end
 
+      # For a response with personal data: its body is not logged, and no error quotes it or has the URL.
+      # Sends the headers of Apple's web UI.
+      def get_private(url)
+        log_request(:get, url, nil)
+        headers = {
+          'Accept' => 'application/json',
+          'Content-Type' => 'application/json',
+          'X-Requested-With' => 'XMLHttpRequest',
+          'Origin' => 'https://appstoreconnect.apple.com',
+          'Referer' => 'https://appstoreconnect.apple.com/',
+          'User-Agent' => USER_AGENT
+        }.merge(csrf_tokens, additional_headers)
+
+        response = with_retry do
+          begin
+            response = @client.get(url, nil, headers)
+          rescue Faraday::ParsingError
+            # Its message quotes the body, and with_retry would log it
+            raise InternalServerError, "Could not read the response to a request for personal data", cause: nil
+          end
+          logger.debug("<< GET #{url}: #{response.status} [body not logged]")
+
+          raise UnauthorizedAccessError, "Unauthorized Access" if response.status == 401
+          raise AccessForbiddenError, "Access forbidden" if response.status == 403
+          raise InternalServerError, "Server error got #{response.status}" if (500...600).cover?(response.status)
+          response
+        end
+
+        unless response.status == 200 && response.body.kind_of?(Hash) && !response.body['errors']
+          raise UnexpectedResponse, "Unexpected response to a request for personal data (status #{response.status}). Its body is not shown"
+        end
+        store_csrf_tokens(response)
+
+        return Spaceship::ConnectAPI::Response.new(body: response.body, status: response.status, headers: response.headers, client: self)
+      end
+
       def post(url_or_path, body, tries: 5)
         # A single try also stops the transport from resending a POST that Apple may have processed
         request_options = tries > 1 ? {} : { resend: false }

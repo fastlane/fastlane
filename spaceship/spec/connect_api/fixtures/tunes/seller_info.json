@@ -1,0 +1,19 @@
+{
+  "accountId": "12345678-1234-1234-1234-123456789012",
+  "traderDeclaration": "TRADER",
+  "contactEmail": "private@example.com",
+  "sellerInfo": [
+    {
+      "verificationStatus": "VERIFIED",
+      "isEuCovered": true,
+      "name": "Private Name",
+      "email": "private@example.com",
+      "phone": "+10000000000",
+      "address": "1 Private Street"
+    },
+    {
+      "verificationStatus": "PENDING_VERIFY",
+      "name": "Private Name"
+    }
+  ]
+}

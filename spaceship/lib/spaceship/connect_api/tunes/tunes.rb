@@ -4,9 +4,9 @@ module Spaceship
   class ConnectAPI
     module Tunes
       # Raised when the compliance form service (the regulated medical device
-      # declaration) is used while authenticated with an App Store Connect API key,
-      # or with a web session that has no team selected. Apple only exposes it to
-      # Apple ID (web session) logins.
+      # declaration) or the trader status is used while authenticated with an App
+      # Store Connect API key, or with a web session that has no team selected.
+      # Apple only exposes them to Apple ID (web session) logins.
       class ComplianceFormNotSupportedError < StandardError; end
 
       module API
@@ -335,13 +335,17 @@ module Spaceship
         #
 
         def compliance_form_account_url
+          "https://appstoreconnect.apple.com/ppm/complianceform/v1/accounts/#{public_provider_id('The compliance form')}"
+        end
+
+        def public_provider_id(feature)
           unless tunes_request_client.web_session?
-            raise ComplianceFormNotSupportedError, "The compliance form can only be reached when logged in with an Apple ID; the App Store Connect API does not expose it"
+            raise ComplianceFormNotSupportedError, "#{feature} can only be reached when logged in with an Apple ID; the App Store Connect API does not expose it"
           end
 
           public_provider_id = tunes_request_client.user_details_data.dig("provider", "publicProviderId")
-          raise ComplianceFormNotSupportedError, "The compliance form needs an Apple ID session with a selected team (no publicProviderId found)" if public_provider_id.to_s.empty?
-          "https://appstoreconnect.apple.com/ppm/complianceform/v1/accounts/#{public_provider_id}"
+          raise ComplianceFormNotSupportedError, "#{feature} needs an Apple ID session with a selected team (no publicProviderId found)" if public_provider_id.to_s.empty?
+          public_provider_id
         end
 
         def get_compliance_requirements(app_id:)
@@ -1595,6 +1599,27 @@ module Spaceship
         def get_review_rejection(filter: {}, includes: nil)
           params = tunes_request_client.build_params(filter: filter, includes: includes)
           tunes_request_client.get("#{Version::V1}/reviewRejections", params)
+        end
+
+        #
+        # sellerInfo (trader status for the EU Digital Services Act)
+        #
+        # Only available with Apple ID auth, and read only. The response also has the
+        # name, address, email and phone of the seller, so it goes through get_private,
+        # and only the fields below are returned.
+        #
+
+        def fetch_trader_status
+          account_id = public_provider_id("The trader status")
+          response = tunes_request_client.get_private("https://appstoreconnect.apple.com/v1/accounts/#{account_id}/sellerInfo")
+          answered_id = response.body["accountId"]
+          raise UnexpectedResponse, "Apple returned the trader status of another account" unless answered_id.nil? || answered_id.to_s.casecmp?(account_id)
+
+          sellers = [response.body.fetch("sellerInfo", false)].flatten.compact
+          raise UnexpectedResponse, "Could not read the sellers in the response to the request for the trader status" unless sellers.all?(Hash)
+          sellers = sellers.map { |seller| seller.slice("verificationStatus", "isEuCovered") }
+          body = response.body.slice("accountId", "traderDeclaration").merge("sellerInfo" => sellers)
+          Spaceship::ConnectAPI::Response.new(body: body, status: response.status, headers: response.headers, client: tunes_request_client)
         end
 
         #
