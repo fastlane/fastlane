@@ -89,7 +89,8 @@ module Fastlane
 
         # Set derived data path.
         params[:derivedDataPath] ||= ENV["XCODE_DERIVED_DATA_PATH"]
-        Actions.lane_context[SharedValues::XCODEBUILD_DERIVED_DATA_PATH] = params[:derivedDataPath]
+        derived_data_path = params[:derivedDataPath]
+        Actions.lane_context[SharedValues::XCODEBUILD_DERIVED_DATA_PATH] = derived_data_path && Helper.resolve_path(derived_data_path)
 
         # Append slash to build path, if needed
         if build_path && !build_path.end_with?("/")
@@ -127,7 +128,7 @@ module Fastlane
             export_format = params[:export_format] || "ipa"
 
             # Store IPA path for later deploy steps (i.e. Crashlytics)
-            Actions.lane_context[SharedValues::IPA_OUTPUT_PATH] = params[:export_path] + "." + export_format.downcase
+            Actions.lane_context[SharedValues::IPA_OUTPUT_PATH] = Helper.resolve_path(params[:export_path]) + "." + export_format.downcase
           else
             # If not passed, check for archive scheme & workspace/project env vars
             params[:scheme] ||= scheme
@@ -146,7 +147,7 @@ module Fastlane
             params[:archive_path] ||= "#{build_path}#{params[:scheme]}.xcarchive"
 
             # Cache path for later xcodebuild calls
-            Actions.lane_context[SharedValues::XCODEBUILD_ARCHIVE] = params[:archive_path]
+            Actions.lane_context[SharedValues::XCODEBUILD_ARCHIVE] = Helper.resolve_path(params[:archive_path])
           end
 
           if params.key? :enable_address_sanitizer
@@ -170,6 +171,8 @@ module Fastlane
 
         # By default we put xcodebuild.log in the Logs folder
         buildlog_path ||= File.expand_path("#{FastlaneCore::Helper.buildlog_path}/fastlane/xcbuild/#{Time.now.strftime('%F')}/#{Process.pid}")
+
+        buildlog_path = Helper.resolve_path(buildlog_path)
 
         # Joins args into space delimited string
         xcodebuild_args = xcodebuild_args.join(" ")
@@ -199,13 +202,13 @@ module Fastlane
               report_string = "--report #{report[:report]}"
 
               if report[:output]
-                report_string << " --output \"#{report[:output]}\""
+                report_string << " --output #{Helper.shell_path(report[:output])}"
               elsif report[:report] == 'junit'
-                report_string << " --output \"#{build_path}report/report.xml\""
+                report_string << " --output #{Helper.shell_path("#{build_path}report/report.xml")}"
               elsif report[:report] == 'html'
-                report_string << " --output \"#{build_path}report/report.html\""
+                report_string << " --output #{Helper.shell_path("#{build_path}report/report.html")}"
               elsif report[:report] == 'json-compilation-database'
-                report_string << " --output \"#{build_path}report/report.json\""
+                report_string << " --output #{Helper.shell_path("#{build_path}report/report.json")}"
               end
 
               if report[:screenshots]
@@ -238,9 +241,9 @@ module Fastlane
 
             # Test report file path
             if params[:report_path]
-              xcpretty_args.push "--output \"#{params[:report_path]}\""
+              xcpretty_args.push "--output #{Helper.shell_path(params[:report_path])}"
             elsif build_path
-              xcpretty_args.push "--output \"#{build_path}report\""
+              xcpretty_args.push "--output #{Helper.shell_path("#{build_path}report")}"
             end
           end
         end
@@ -260,7 +263,7 @@ module Fastlane
           xcpretty_command = "#{xcpretty_command} --utf" if xcpretty_utf
         end
 
-        pipe_command = "| tee #{File.join(buildlog_path, 'xcodebuild.log').shellescape} #{xcpretty_command}"
+        pipe_command = "| tee #{Helper.shell_path(File.join(buildlog_path, 'xcodebuild.log'))} #{xcpretty_command}"
 
         FileUtils.mkdir_p buildlog_path
         UI.message("For a more detailed xcodebuild log open #{buildlog_path}/xcodebuild.log")
@@ -293,7 +296,7 @@ module Fastlane
 
         # If raw_buildlog and some reports had to be created, create xcpretty reports from the build log
         if raw_buildlog && xcpretty_args.include?('--report')
-          output_result = Actions.sh "set -o pipefail && cat #{File.join(buildlog_path, 'xcodebuild.log').shellescape} | xcpretty #{xcpretty_args} > /dev/null"
+          output_result = Actions.sh "set -o pipefail && cat #{Helper.shell_path(File.join(buildlog_path, 'xcodebuild.log'))} | xcpretty #{xcpretty_args} > /dev/null"
         end
 
         output_result
@@ -329,7 +332,9 @@ module Fastlane
         # Maps nice developer param names to CLI arguments
         hash.map do |k, v|
           v ||= ""
-          if arg = ARGS_MAP[k]
+          if %i(archive_path derivedDataPath export_options_plist export_path project result_bundle_path workspace xcconfig).include?(k)
+            "#{ARGS_MAP[k]} #{Helper.shell_path(v)}"
+          elsif arg = ARGS_MAP[k]
             value = (v != true && v.to_s.length > 0 ? "\"#{v}\"" : "")
             "#{arg} #{value}".strip
           elsif k == :build_settings
@@ -339,9 +344,10 @@ module Fastlane
             end.join(' ')
           elsif k == :destination
             [*v].collect { |dst| "-destination \"#{dst}\"" }.join(' ')
-          elsif k == :keychain && v.to_s.length > 0
+          elsif k == :keychain && !v.to_s.empty?
             # If keychain is specified, append as OTHER_CODE_SIGN_FLAGS
-            "OTHER_CODE_SIGN_FLAGS=\"--keychain #{v}\""
+            flags = "--keychain #{Helper.shell_path(v)}"
+            "OTHER_CODE_SIGN_FLAGS=#{flags.shellescape}"
           elsif k == :xcargs && v.to_s.length > 0
             # Add more xcodebuild arguments
             "#{v}"

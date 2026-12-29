@@ -60,13 +60,13 @@ describe Fastlane do
 
         expect(result).to eq(
           "set -o pipefail && xcodebuild analyze archive build clean install installsrc test -arch \"architecture\" " \
-          "-alltargets -archivePath \"./build/MyApp.xcarchive\" -configuration \"Debug\" -derivedDataPath \"/derived/data/path\" " \
+          "-alltargets -archivePath ./build/MyApp.xcarchive -configuration \"Debug\" -derivedDataPath /derived/data/path " \
           "-destination \"name=iPhone 5s,OS=8.1\" -destination-timeout \"240\" -dry-run -exportArchive -exportFormat \"ipa\" " \
-          "-exportInstallerIdentity -exportOptionsPlist \"/path/to/plist\" -exportPath \"./build/MyApp\" -exportProvisioningProfile " \
+          "-exportInstallerIdentity -exportOptionsPlist /path/to/plist -exportPath ./build/MyApp -exportProvisioningProfile " \
           "\"MyApp Distribution\" -exportSigningIdentity \"Distribution: MyCompany, LLC\" -exportWithOriginalSigningIdentity " \
-          "-hideShellScriptEnvironment -jobs \"5\" -parallelizeTargets OTHER_CODE_SIGN_FLAGS=\"--keychain /path/to/My.keychain\" -project " \
-          "\"MyApp.xcodeproj\" -resultBundlePath \"/result/bundle/path\" -scheme \"MyApp\" -sdk \"iphonesimulator\" -skipUnavailableActions -target " \
-          "\"MyAppTarget\" -toolchain \"toolchain name\" -workspace \"MyApp.xcworkspace\" -xcconfig \"my.xcconfig\" -newArgument YES -enableAddressSanitizer " \
+          "-hideShellScriptEnvironment -jobs \"5\" -parallelizeTargets OTHER_CODE_SIGN_FLAGS=#{'--keychain /path/to/My.keychain'.shellescape} -project " \
+          "MyApp.xcodeproj -resultBundlePath /result/bundle/path -scheme \"MyApp\" -sdk \"iphonesimulator\" -skipUnavailableActions -target " \
+          "\"MyAppTarget\" -toolchain \"toolchain name\" -workspace MyApp.xcworkspace -xcconfig my.xcconfig -newArgument YES -enableAddressSanitizer " \
           "\"YES\" -enableThreadSanitizer \"NO\" -enableCodeCoverage \"YES\" | tee mypath/xcodebuild.log | xcpretty --color --test"
         )
       end
@@ -89,7 +89,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 4,OS=7.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -114,7 +114,7 @@ describe Fastlane do
           + "PROVISIONING_PROFILE=\"JoshIsCoolProfile\" " \
           + "GCC_PREPROCESSOR_DEFINITIONS=\"\\$(inherited) NDEBUG=1\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
 
@@ -144,12 +144,12 @@ describe Fastlane do
         expect(result).to start_with(
           "set -o pipefail && " \
           + "xcodebuild " \
-          + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+          + "-archivePath ./build-dir/MyApp.xcarchive " \
           + "-exportArchive " \
         )
-        expect(result).to match(/-exportOptionsPlist \".*\.plist\"/)
+        expect(result).to match(/-exportOptionsPlist .*\.plist/)
         expect(result).to end_with(
-          "-exportPath \"./build-dir/MyApp\" " \
+          "-exportPath ./build-dir/MyApp " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -170,14 +170,29 @@ describe Fastlane do
         expect(result).to start_with(
           "set -o pipefail && " \
           + "xcodebuild " \
-          + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+          + "-archivePath ./build-dir/MyApp.xcarchive " \
           + "-exportArchive " \
         )
-        expect(result).to match(/-exportOptionsPlist \".*\.plist\"/)
+        expect(result).to match(/-exportOptionsPlist .*\.plist/)
         expect(result).to end_with(
-          "-exportPath \"./build-dir/MyApp\" " \
+          "-exportPath ./build-dir/MyApp " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
+      end
+
+      it "stores the expanded paths for subsequent actions" do
+        Fastlane::FastFile.new.parse("lane :test do
+          xcodebuild(archive: true, archive_path: '~/My App.xcarchive', scheme: 'MyApp', workspace: 'MyApp.xcworkspace')
+          xcodebuild(export_archive: true, export_path: '~/My App', derivedDataPath: '~/My Builds')
+        end").runner.execute(:test)
+
+        expect(Fastlane::Actions.lane_context[:XCODEBUILD_ARCHIVE]).to eq(File.join(Dir.home, "My App.xcarchive"))
+        expect(Fastlane::Actions.lane_context[:IPA_OUTPUT_PATH]).to eq(File.join(Dir.home, "My App.ipa"))
+        expect(Fastlane::Actions.lane_context[:XCODEBUILD_DERIVED_DATA_PATH]).to eq(File.join(Dir.home, "My Builds"))
+      end
+
+      it "omits an empty optional keychain" do
+        expect(Fastlane::Actions::XcodebuildAction.hash_to_args(keychain: "")).to be_empty
       end
 
       it "when archiving, should cache the archive path for a later export step" do
@@ -212,8 +227,8 @@ describe Fastlane do
           "set -o pipefail && " \
           + "xcodebuild " \
           + "-exportArchive " \
-          + "-exportPath \"./build-dir/MyApp\" " \
-          + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+          + "-exportPath ./build-dir/MyApp " \
+          + "-archivePath ./build-dir/MyApp.xcarchive " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -268,8 +283,8 @@ describe Fastlane do
           + "xcodebuild " \
           + "archive " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
-          + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+          + "-workspace MyApp.xcworkspace " \
+          + "-archivePath ./build-dir/MyApp.xcarchive " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -287,9 +302,9 @@ describe Fastlane do
         expect(result).to eq(
           "set -o pipefail && " \
           + "xcodebuild " \
-          + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+          + "-archivePath ./build-dir/MyApp.xcarchive " \
           + "-exportArchive " \
-          + "-exportPath \"./build-dir/MyApp\" " \
+          + "-exportPath ./build-dir/MyApp " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -308,9 +323,9 @@ describe Fastlane do
         expect(result).to eq(
           "set -o pipefail && " \
           + "xcodebuild " \
-          + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+          + "-archivePath ./build-dir/MyApp.xcarchive " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "archive " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
@@ -330,7 +345,7 @@ describe Fastlane do
           "set -o pipefail && " \
           + "xcodebuild " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
@@ -351,7 +366,7 @@ describe Fastlane do
           "set -o pipefail && " \
           + "xcodebuild " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "| tee #{build_log_path.shellescape} "
         )
@@ -373,7 +388,7 @@ describe Fastlane do
     #       "set -o pipefail && " \
     #       + "xcodebuild " \
     #       + "-scheme \"MyApp\" " \
-    #       + "-workspace \"MyApp.xcworkspace\" " \
+    #       + "-workspace MyApp.xcworkspace " \
     #       + "build test " \
     #       + "| tee '#{build_log_path}' "
     #     )
@@ -446,9 +461,9 @@ describe Fastlane do
     #     expect(result).to eq(
     #       "set -o pipefail && " \
     #       + "xcodebuild " \
-    #       + "-archivePath \"./build-dir/MyApp.xcarchive\" " \
+    #       + "-archivePath ./build-dir/MyApp.xcarchive " \
     #       + "-exportArchive " \
-    #       + "-exportPath \"./build-dir/MyApp\" " \
+    #       + "-exportPath ./build-dir/MyApp " \
     #       + "| tee '#{build_log_path}' | xcpretty --color --simple"
     #     )
     #   end
@@ -471,7 +486,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --test"
@@ -497,7 +512,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "-enableAddressSanitizer \"YES\" " \
@@ -522,7 +537,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "-enableAddressSanitizer \"NO\" " \
@@ -549,7 +564,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "-enableThreadSanitizer \"YES\" " \
@@ -574,7 +589,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "-enableThreadSanitizer \"NO\" " \
@@ -596,7 +611,7 @@ describe Fastlane do
           "set -o pipefail && " \
           + "xcodebuild " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -615,7 +630,7 @@ describe Fastlane do
           + "arch -x86_64 " \
           + "xcodebuild " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color --simple"
         )
       end
@@ -639,7 +654,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "-enableCodeCoverage \"YES\" " \
@@ -664,7 +679,7 @@ describe Fastlane do
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-destination-timeout \"240\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "-enableCodeCoverage \"NO\" " \
@@ -690,12 +705,12 @@ describe Fastlane do
           + "xcodebuild " \
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color " \
           + "--report junit " \
-          + "--output \"./build-dir/test-report\" " \
+          + "--output ./build-dir/test-report " \
           + "--test"
         )
       end
@@ -717,13 +732,13 @@ describe Fastlane do
             + "xcodebuild " \
             + "-destination \"name=iPhone 5s,OS=8.1\" " \
             + "-scheme \"MyApp\" " \
-            + "-workspace \"MyApp.xcworkspace\" " \
+            + "-workspace MyApp.xcworkspace " \
             + "build " \
             + "test " \
             + "| tee #{build_log_path.shellescape} | xcpretty --color " \
             + "--report html " \
             + "--screenshots " \
-            + "--output \"./build/report\" " \
+            + "--output ./build/report " \
             + "--test"
           )
         end
@@ -744,7 +759,7 @@ describe Fastlane do
           + "xcodebuild " \
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color " \
@@ -763,7 +778,7 @@ describe Fastlane do
             workspace: 'MyApp.xcworkspace',
             reports: [{
               report: 'html',
-              output: './build-dir/test-report.html',
+              output: '~/My Reports/test-report.html',
               screenshots: 1
             },
             {
@@ -778,15 +793,15 @@ describe Fastlane do
           + "xcodebuild " \
           + "-destination \"name=iPhone 5s,OS=8.1\" " \
           + "-scheme \"MyApp\" " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "build " \
           + "test " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color " \
           + "--report html " \
-          + "--output \"./build-dir/test-report.html\" " \
+          + "--output #{File.join(Dir.home, 'My Reports/test-report.html').shellescape} " \
           + "--screenshots " \
           + "--report junit " \
-          + "--output \"./build-dir/test-report.xml\" " \
+          + "--output ./build-dir/test-report.xml " \
           + "--test"
         )
       end
@@ -812,14 +827,14 @@ describe Fastlane do
             + "xcodebuild " \
             + "-destination \"name=iPhone 5s,OS=8.1\" " \
             + "-scheme \"MyApp\" " \
-            + "-workspace \"MyApp.xcworkspace\" " \
+            + "-workspace MyApp.xcworkspace " \
             + "build " \
             + "test " \
             + "| tee #{build_log_path.shellescape} | xcpretty --color " \
             + "--report html " \
-            + "--output \"./build/report/report.html\" " \
+            + "--output ./build/report/report.html " \
             + "--report junit " \
-            + "--output \"./build/report/report.xml\" " \
+            + "--output ./build/report/report.xml " \
             + "--test"
           )
         end
@@ -836,7 +851,7 @@ describe Fastlane do
           "set -o pipefail && " \
           + "xcodebuild " \
           + "build " \
-          + "-workspace \"MyApp.xcworkspace\" " \
+          + "-workspace MyApp.xcworkspace " \
           + "| tee #{build_log_path.shellescape} | xcpretty --color " \
           + "--simple"
         )
@@ -883,5 +898,11 @@ describe Fastlane::Actions::XcodebuildAction do
         end
       end
     end
+  end
+
+  it "expands project paths without changing a scheme that starts with a tilde" do
+    args = Fastlane::Actions::XcodebuildAction.hash_to_args(project: "~/My App.xcodeproj", scheme: "~App")
+
+    expect(Shellwords.split(args.join(" "))).to eq(["-project", File.join(Dir.home, "My App.xcodeproj"), "-scheme", "~App"])
   end
 end
