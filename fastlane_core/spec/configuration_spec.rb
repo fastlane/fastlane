@@ -259,10 +259,10 @@ describe FastlaneCore do
                                                      description: 'xcargs',
                                                      type: :shell_string)
 
-          hash = { CURRENT_PROJECT_VERSION: 42, SWIFT_VERSION: 5.9, SKIP_INSTALL: false, ENABLE_TESTABILITY: true, CODE_SIGN_STYLE: :Manual }
+          hash = { CURRENT_PROJECT_VERSION: 42, SCALE_FACTOR: 1.5, SKIP_INSTALL: false, ENABLE_TESTABILITY: true, CODE_SIGN_STYLE: :Manual }
           value = config_item.auto_convert_value(hash)
 
-          expect(value).to eq('CURRENT_PROJECT_VERSION=42 SWIFT_VERSION=5.9 SKIP_INSTALL=false ENABLE_TESTABILITY=true CODE_SIGN_STYLE=Manual')
+          expect(value).to eq('CURRENT_PROJECT_VERSION=42 SCALE_FACTOR=1.5 SKIP_INSTALL=false ENABLE_TESTABILITY=true CODE_SIGN_STYLE=Manual')
         end
 
         it "auto converts nil in Hash values to an empty String if allowed" do
@@ -273,6 +273,18 @@ describe FastlaneCore do
           value = config_item.auto_convert_value({ CODE_SIGN_IDENTITY: nil })
 
           expect(value).to eq("CODE_SIGN_IDENTITY=#{''.shellescape}")
+        end
+
+        it "raises an error for an Array or a Hash in Hash values if allowed" do
+          config_item = FastlaneCore::ConfigItem.new(key: :xcargs,
+                                                     description: 'xcargs',
+                                                     type: :shell_string)
+
+          [['-D', 'FOO'], { DEBUG: 1 }].each do |flags|
+            expect do
+              config_item.auto_convert_value({ OTHER_SWIFT_FLAGS: flags })
+            end.to raise_error(FastlaneCore::Interface::FastlaneError, "The value of OTHER_SWIFT_FLAGS in 'xcargs' must be a String, a number, a boolean, a symbol or nil, not #{flags.class}")
+          end
         end
 
         it "does not auto convert Array values to Strings if not allowed" do
