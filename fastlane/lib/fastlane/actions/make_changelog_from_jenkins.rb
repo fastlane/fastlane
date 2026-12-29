@@ -17,8 +17,8 @@ module Fastlane
         if build_url.empty?
           UI.important("Unable to read changelog from jenkins: the BUILD_URL environment variable is not set") if Helper.ci?
         elsif Helper.ci? || Helper.test?
-          jenkins_api_url = URI(build_url + "api/json\?wrapper\=changes\&xpath\=//changeSet//comment")
           begin
+            jenkins_api_url = URI(build_url + "api/json\?wrapper\=changes\&xpath\=//changeSet//comment")
             json = JSON.parse(Net::HTTP.get(jenkins_api_url))
             json['changeSet']['items'].each do |item|
               comment = params[:include_commit_body] ? item['comment'] : item['msg']

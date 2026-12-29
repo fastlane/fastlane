@@ -47,6 +47,16 @@ describe Fastlane do
         end
       end
 
+      it "returns the fallback if BUILD_URL is not a valid URL" do
+        ENV['BUILD_URL'] = "https://jenkinsurl.com/my job/"
+
+        result = Fastlane::FastFile.new.parse("lane :test do
+          make_changelog_from_jenkins(fallback_changelog: 'FOOBAR')
+        end").runner.execute(:test)
+
+        expect(result).to eq("FOOBAR")
+      end
+
       it "correctly parses the data if it was able to retrieve it and does not include the commit body" do
         stub_request(:get, "https://jenkinsurl.com/JOB/api/json\?wrapper\=changes\&xpath\=//changeSet//comment").
           with(headers: { 'Host' => 'jenkinsurl.com' }).
