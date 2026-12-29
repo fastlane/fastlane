@@ -7,6 +7,7 @@ require 'fastlane_core/ui/help_formatter'
 require_relative 'playground'
 require_relative 'spaceauth_runner'
 require_relative 'api_runner'
+require_relative 'accept_agreement_runner'
 
 module Spaceship
   class CommandsGenerator
@@ -77,6 +78,17 @@ module Spaceship
             yes: options.yes
           ).run
           STDOUT.puts(output) if output # $stdout may point at stderr, see CLIToolsDistributor
+        end
+      end
+
+      command :accept_agreement do |c|
+        c.syntax = 'fastlane spaceship accept_agreement <AGREEMENT_ID> --team_id TEAM_ID'
+        c.description = 'Read a pending agreement of the Apple Developer Portal, and accept it as the Account Holder. Without an ID, shows the pending agreements'
+        c.option('--team_id TEAM_ID', String, 'The ID of the team that accepts the agreement. It is not taken from the Appfile or the environment')
+
+        c.action do |args, options|
+          FastlaneCore::UI.user_error!("Usage: #{c.syntax}") if args.size > 1
+          Spaceship::AcceptAgreementRunner.new(agreement_id: args.first, team_id: options.team_id, username: options.user).run
         end
       end
 
