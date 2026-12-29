@@ -61,6 +61,19 @@ describe Match::Storage::GoogleCloudStorage do
       end
     end
 
+    context 'with folders created in the Google Cloud console' do
+      let(:folders) { [remote_file('TEAMID/'), remote_file('TEAMID/certs/')] }
+      let(:pages) { [[*folders, remote_file('TEAMID/certs/distribution/CERTID.p12')]] }
+
+      it 'downloads the files and skips the folders' do
+        folders.each { |folder| expect(folder).not_to receive(:download) }
+
+        subject.download
+
+        expect(File.read(File.join(@working_directory, 'TEAMID/certs/distribution/CERTID.p12'))).to eq('TEAMID/certs/distribution/CERTID.p12')
+      end
+    end
+
     context 'with two threads' do
       let(:pages) { [[remote_file('TEAMID/certs/distribution/CERTID.p12'), remote_file('TEAMID/certs/development/CERTID.p12')]] }
 
