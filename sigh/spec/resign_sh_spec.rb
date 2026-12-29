@@ -640,6 +640,7 @@ describe "resign.sh" do
           prepare_bundle(app, File.join(dir, "new.mobileprovision"), nil)
         end
         expect(status.success?).to be(true), stderr
+        expect(stderr).to include("WARNING: The app uses the App Group 'group.legacy', which is not in the new provisioning profile: the re-signed app will not have it")
         expect(system("unzip", "-q", File.join(dir, "resigned.ipa"), "-d", File.join(dir, "out"))).to be(true)
         expect(signed_entitlements(dir, "Test.app")).not_to have_key("com.apple.security.application-groups")
       end

@@ -940,6 +940,13 @@ function resign {
 
         # App Groups belong to this bundle's new profile, even on the same team.
         # Restore them after the substitutions so a shared group named group.<old bundle ID> stays intact.
+        # Warn about groups the app uses that the new profile does not authorize,
+        # so dropping them does not silently cut off a shared container.
+        local PROFILE_GROUPS
+        PROFILE_GROUPS=$(PlistBuddy -c "Print com.apple.security.application-groups" "$PROFILE_ENTITLEMENTS" 2>/dev/null)
+        while read -r GROUP; do
+            grep -qxF "    $GROUP" <<< "$PROFILE_GROUPS" || warning "WARNING: The app uses the App Group '$GROUP', which is not in the new provisioning profile: the re-signed app will not have it"
+        done < <(PlistBuddy -c "Print com.apple.security.application-groups" "$APP_ENTITLEMENTS" 2>/dev/null | /usr/bin/sed -n 's/^    //p')
         local APP_GROUPS_KEY='com\.apple\.security\.application-groups'
         local APP_GROUPS
         if APP_GROUPS=$(plutil -extract "$APP_GROUPS_KEY" xml1 -o - "$PROFILE_ENTITLEMENTS" 2>/dev/null); then
