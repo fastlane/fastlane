@@ -115,7 +115,7 @@ module Spaceship
       end
 
       # For a response with personal data: its body is not logged, and no error quotes it or has the URL.
-      # Sends the headers of Apple's web UI.
+      # Sends the headers of Apple's website.
       def get_private(url)
         log_request(:get, url, nil)
         headers = {
