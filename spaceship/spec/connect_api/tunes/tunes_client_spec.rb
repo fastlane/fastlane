@@ -252,6 +252,79 @@ describe Spaceship::ConnectAPI::Tunes::Client do
       end
     end
 
+    describe "resolutionCenterDraftMessages" do
+      context 'post_resolution_center_draft_message' do
+        let(:path) { "v1/resolutionCenterDraftMessages" }
+        let(:thread_id) { "123456789-thread" }
+        let(:message_body) { "First line<br>Second line" }
+        let(:body) do
+          {
+            data: {
+              type: "resolutionCenterDraftMessages",
+              attributes: {
+                messageBody: message_body
+              },
+              relationships: {
+                resolutionCenterThread: {
+                  data: {
+                    type: "resolutionCenterThreads",
+                    id: thread_id
+                  }
+                }
+              }
+            }
+          }
+        end
+
+        it 'succeeds' do
+          url = path
+          req_mock = test_request_body(url, body)
+
+          expect(client).to receive(:request).with(:post).and_yield(req_mock).and_return(req_mock)
+          client.post_resolution_center_draft_message(thread_id: thread_id, message_body: message_body)
+        end
+      end
+    end
+
+    describe "resolutionCenterMessages" do
+      context 'post_resolution_center_message' do
+        let(:path) { "v1/resolutionCenterMessages" }
+        let(:draft_message_id) { "123456789-draft" }
+        let(:body) do
+          {
+            data: {
+              type: "resolutionCenterMessages",
+              relationships: {
+                createFromDraftMessage: {
+                  data: {
+                    type: "resolutionCenterDraftMessages",
+                    id: draft_message_id
+                  }
+                }
+              }
+            }
+          }
+        end
+
+        it 'succeeds' do
+          url = path
+          req_mock = test_request_body(url, body)
+
+          expect(client).to receive(:request).with(:post, resend: false).and_yield(req_mock).and_return(req_mock)
+          client.post_resolution_center_message(draft_message_id: draft_message_id)
+        end
+
+        it 'does not retry on a server error' do
+          url = path
+          req_mock = test_request_body(url, body)
+          allow(req_mock).to receive(:status).and_return(504)
+
+          expect(client).to receive(:request).with(:post, resend: false).once.and_yield(req_mock).and_return(req_mock)
+          client.post_resolution_center_message(draft_message_id: draft_message_id)
+        end
+      end
+    end
+
     describe "appInfoLocalizations" do
       context 'post_app_info_localization' do
         let(:app_info_id) { "123456789" }

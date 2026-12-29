@@ -74,6 +74,21 @@ class ConnectAPIStubbing
           to_return(status: 200, body: read_fixture_file('review_submission_items.json'), headers: { 'Content-Type' => 'application/json' })
       end
 
+      def stub_get_resolution_center_threads
+        stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/resolutionCenterThreads?filter%5BreviewSubmission%5D=123456789").
+          to_return(status: 200, body: read_fixture_file('resolution_center_threads.json'), headers: { 'Content-Type' => 'application/json' })
+      end
+
+      def stub_create_resolution_center_draft_message
+        stub_request(:post, "https://appstoreconnect.apple.com/iris/v1/resolutionCenterDraftMessages").
+          to_return(status: 201, body: read_fixture_file('resolution_center_draft_message_created.json'), headers: { 'Content-Type' => 'application/json' })
+      end
+
+      def stub_create_resolution_center_message
+        stub_request(:post, "https://appstoreconnect.apple.com/iris/v1/resolutionCenterMessages").
+          to_return(status: 201, body: read_fixture_file('resolution_center_message_created.json'), headers: { 'Content-Type' => 'application/json' })
+      end
+
       def stub_get_app_custom_product_page
         stub_request(:get, "https://appstoreconnect.apple.com/iris/v1/appCustomProductPages/cpp-123?include=app").
           to_return(status: 200, body: read_fixture_file('app_custom_product_page.json'), headers: { 'Content-Type' => 'application/json' })

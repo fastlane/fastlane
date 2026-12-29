@@ -245,6 +245,23 @@ version.create_app_store_version_submission
 **Important**: For a complete example how to prepare version for review and submit it for review check out [submit_for_review.rb](https://github.com/fastlane/fastlane/blob/master/deliver/lib/deliver/submit_for_review.rb).
 
 
+### Reply to App Review
+
+The Resolution Center is not part of the App Store Connect API, so this only works with Apple ID login (not API Key).
+
+```ruby
+submission = app.get_review_submissions(filter: { state: "UNRESOLVED_ISSUES" }).first
+thread = submission.fetch_resolution_center_threads.first
+
+# What App Review wrote, as HTML
+thread.fetch_messages.map(&:message_body)
+
+# Sends the reply right away. Takes plain text, line breaks are kept.
+thread.reply(text: "The demo account is active again.\n\nPlease try signing in once more.")
+```
+
+**Important**: Reply before you submit again: that closes the thread, and Apple then refuses the reply. If `reply` fails with a server error or a timeout, check `thread.fetch_messages` before you try again, Apple may have received it.
+
 ### Release reviewed build
 
 ```ruby
