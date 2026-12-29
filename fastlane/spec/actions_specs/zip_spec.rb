@@ -9,6 +9,19 @@ describe Fastlane do
         expect(action.include).to eq([])
         expect(action.exclude).to eq([])
       end
+
+      [".", "./"].each do |path|
+        it "runs zip in the current directory for '#{path}'" do
+          directory = Dir.pwd
+          action = Fastlane::Actions::ZipAction::Runner.new(path: path, output_path: "test.zip", include: ["x.txt", "y.txt"])
+
+          expect(Fastlane::Actions).to receive(:sh) do
+            expect(Dir.pwd).to eq(directory)
+          end
+
+          action.run_zip_command
+        end
+      end
     end
   end
 
