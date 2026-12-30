@@ -937,7 +937,7 @@ different, [Apple explains this here](https://developer.apple.com/documentation/
 
 ## Creative assets (product page header and search results)
 
-Use `creative_assets` to upload PNG or JPEG images to Apple's App Asset Library and place them on an editable App Store version. Each entry specifies a locale, a file, a placement type, and a placement group. Supported types are `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` (organic search results).
+Use `creative_assets` to upload PNG or JPEG images to Apple's App Asset Library and place them on an editable App Store version. Each entry specifies a locale, a file, a placement type, and optionally a placement group. Supported types are `PRODUCT_PAGE_HEADER_ASSET` and `APP_STORE_SEARCH_RESULTS_ASSET` (organic search results).
 
 Placement groups and image requirements come from Apple's current reference data, not from screenshot display types. Authenticate with an App Store Connect API key, then inspect the catalog:
 
@@ -950,7 +950,7 @@ puts reference.image_specs # image dimensions, file formats and other requiremen
 puts reference.features # placement policies and limits for APP_STORE_VERSIONS
 ```
 
-Choose a supported group from that catalog and export an image matching one of its image specifications:
+Export an image matching one of the image specifications in that catalog. `placement_group` is optional: without it, _deliver_ picks the one group that is allowed for the placement type and has a specification that fits the file's exact size. If no group fits, or several do, it stops before uploading anything; set `placement_group` for that entry then, as in the second one here:
 
 ```ruby-skip-tests
 deliver(
@@ -960,8 +960,7 @@ deliver(
     {
       locale: 'en-US',
       path: './fastlane/creative-assets/header.png',
-      placement_type: 'PRODUCT_PAGE_HEADER_ASSET',
-      placement_group: ENV.fetch('ASC_HEADER_PLACEMENT_GROUP')
+      placement_type: 'PRODUCT_PAGE_HEADER_ASSET'
     },
     {
       locale: 'en-US',

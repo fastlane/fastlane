@@ -167,6 +167,25 @@ describe Deliver::UploadCreativeAssets do
         expect { uploader.check(options) }.to raise_error(/fits 2/)
       end
 
+      it 'places two images of one locale and type whose sizes fit different groups' do
+        square = File.join(File.dirname(@path), 'square.png')
+        FileUtils.cp(@path, square)
+        allow(FastImage).to receive(:size).with(@path).and_return([3840, 1646])
+        allow(FastImage).to receive(:size).with(square).and_return([100, 100])
+        allow(Spaceship::ConnectAPI::AppAssetLibraryImage).to receive(:create).with(hash_including(path: File.expand_path(square))).and_return(double('square', id: 'square-id', spec_id: 'square-spec'))
+        expect(Spaceship::ConnectAPI::AppAssetLibraryPlacement).to receive(:create).with(hash_including(placement_group: 'wide-group'))
+        expect(Spaceship::ConnectAPI::AppAssetLibraryPlacement).to receive(:create).with(hash_including(placement_group: 'other-group'))
+        uploader.upload(options.merge(creative_assets: [entry, entry.merge(path: square)]))
+      end
+
+      it 'stops before uploading when an explicit group and a resolved one are the same target' do
+        allow(FastImage).to receive(:size).with(@path).and_return([3840, 1646])
+        expect(Spaceship::ConnectAPI::AppAssetLibraryImage).not_to receive(:create)
+        entries = [entry.merge(placement_group: 'wide-group'), entry]
+        expect { uploader.check(options.merge(creative_assets: entries)) }.to raise_error(/Duplicate.*wide-group/)
+        expect { uploader.check(options.merge(creative_assets: [entry, entry])) }.to raise_error(/Duplicate.*wide-group/)
+      end
+
       it 'stops when the image size cannot be read' do
         allow(FastImage).to receive(:size).with(@path).and_return(nil)
         expect { uploader.check(options) }.to raise_error(/Cannot read the size/)

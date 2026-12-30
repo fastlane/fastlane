@@ -26,10 +26,15 @@ module Deliver
         UI.user_error!("Unsupported creative asset placement_type: #{entry[:placement_type]}") unless PLACEMENT_TYPES.include?(entry[:placement_type])
         UI.user_error!("Could not find creative asset '#{entry[:path]}'") unless File.file?(entry[:path])
         UI.user_error!('Creative assets currently support PNG or JPEG images') unless %w[.png .jpg .jpeg].include?(File.extname(entry[:path]).downcase)
-        target = entry.values_at(:locale, :placement_type, :placement_group)
-        UI.user_error!("Duplicate creative asset target: #{target.join(' / ')}") if targets.include?(target)
-        targets << target
+        # An entry without a group gets one from its size later; placement_plans checks it then.
+        check_duplicate_target(targets, entry) if entry[:placement_group]
       end
+    end
+
+    def self.check_duplicate_target(targets, entry)
+      target = entry.values_at(:locale, :placement_type, :placement_group)
+      UI.user_error!("Duplicate creative asset target: #{target.join(' / ')}") if targets.include?(target)
+      targets << target
     end
 
     def check(options)
@@ -67,9 +72,11 @@ module Deliver
       UI.user_error!('Apple returned no asset library reference data') unless reference
 
       # Check every target before uploading files or removing existing placements.
+      targets = []
       entries.filter_map do |entry|
         entry = entry.transform_keys(&:to_sym)
         entry = entry.merge(placement_group: resolve_placement_group(reference, entry)) unless entry[:placement_group]
+        self.class.check_duplicate_target(targets, entry)
         specs = compatible_specs(reference, entry)
         localization = localizations.find { |item| item.locale == entry[:locale] }
         next if allow_missing_localizations && !localization
