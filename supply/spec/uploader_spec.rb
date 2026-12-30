@@ -478,15 +478,44 @@ describe Supply do
         expect { subject.perform_upload_meta([1], 'production') }.to raise_error("Could not find release for version code '1' in track 'production' to update changelog")
       end
 
-      it 'uploads screenshots without a version code when changelogs are skipped' do
-        Supply.config = { track: 'production', metadata_path: metadata_dir, skip_upload_metadata: true, skip_upload_images: true, skip_upload_changelogs: true }
-        FileUtils.mkdir_p(File.join(metadata_dir, 'en-US'))
-        release = AndroidPublisher::TrackRelease.new(version_codes: ['1'])
-        allow(client).to receive(:tracks).with('production').and_return([AndroidPublisher::Track.new(releases: [release])])
-        allow(client).to receive(:listing_for_language).with('en-US')
-        expect(subject).to receive(:upload_screenshots).with('en-US')
+      context 'when changelogs are skipped' do
+        let(:release) { AndroidPublisher::TrackRelease.new(status: 'completed', version_codes: ['1']) }
+        let(:rollout) { AndroidPublisher::TrackRelease.new(status: 'inProgress', version_codes: ['2'], user_fraction: 0.1) }
 
-        subject.perform_upload_meta([], 'production')
+        before do
+          Supply.config = { track: 'production', metadata_path: metadata_dir, skip_upload_metadata: true, skip_upload_images: true, skip_upload_changelogs: true }
+          FileUtils.mkdir_p(File.join(metadata_dir, 'en-US'))
+          allow(client).to receive(:listing_for_language).with('en-US')
+        end
+
+        it 'uploads screenshots without a version code' do
+          allow(client).to receive(:tracks).with('production').and_return([AndroidPublisher::Track.new(releases: [release])])
+          expect(subject).to receive(:upload_screenshots).with('en-US')
+
+          subject.perform_upload_meta([], 'production')
+        end
+
+        it 'uploads screenshots during a staged rollout' do
+          allow(client).to receive(:tracks).with('production').and_return([AndroidPublisher::Track.new(releases: [rollout, release])])
+          expect(subject).to receive(:upload_screenshots).with('en-US')
+
+          subject.perform_upload_meta([], 'production')
+        end
+
+        it 'uploads screenshots when the version code has no release in the track' do
+          Supply.config[:version_code] = 3
+          allow(client).to receive(:tracks).with('production').and_return([AndroidPublisher::Track.new(releases: [release])])
+          expect(subject).to receive(:upload_screenshots).with('en-US')
+
+          subject.perform_upload_meta([], 'production')
+        end
+
+        it 'uploads screenshots when the track does not exist' do
+          allow(client).to receive(:tracks).with('production').and_return([])
+          expect(subject).to receive(:upload_screenshots).with('en-US')
+
+          subject.perform_upload_meta([], 'production')
+        end
       end
     end
 
