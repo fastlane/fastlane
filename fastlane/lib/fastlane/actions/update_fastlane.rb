@@ -60,7 +60,9 @@ module Fastlane
           UI.message("Updating #{tool} from #{local_version.to_s.yellow} to #{latest_official_version.to_s.yellow}... 🚀")
 
           if Helper.homebrew?
-            Helper.backticks('brew upgrade fastlane')
+            failure = nil
+            FastlaneCore::CommandExecutor.run('brew', 'upgrade', 'fastlane', print_output: true, error: proc { |message, _status| failure = message })
+            return UI.important("`brew upgrade fastlane` failed: #{failure[-500..] || failure}. Continuing without an update.") if failure
           else
             # Approximate_recommendation will create a string like "~> 0.10" from a version 0.10.0, e.g. one that is valid for versions >= 0.10 and <1.0
             requirement_version = local_version.approximate_recommendation
