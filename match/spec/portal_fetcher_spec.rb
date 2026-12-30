@@ -72,6 +72,16 @@ describe Match do
         # THEN
         expect(portal_certificates).to eq([portal_certificate])
       end
+
+      it "asks for both Developer ID Installer types and leaves the caller's array alone" do
+        additional_cert_types = ['developer_id_installer']
+
+        2.times { default_sut.certificates(platform: 'macos', profile_type: 'MAC_APP_DIRECT', additional_cert_types: additional_cert_types) }
+
+        expect(additional_cert_types).to eq(['developer_id_installer'])
+        expect(Spaceship::ConnectAPI::Certificate).to have_received(:all)
+          .with(filter: { certificateType: a_string_matching(/\bDEVELOPER_ID_INSTALLER,DEVELOPER_ID_INSTALLER_G2\b/) }).twice
+      end
     end
 
     describe "devices" do
