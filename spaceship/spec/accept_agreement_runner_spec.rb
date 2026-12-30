@@ -31,7 +31,8 @@ describe Spaceship::AcceptAgreementRunner do
     allow(FastlaneCore::Helper).to receive(:mac?).and_return(true)
     allow_any_instance_of(described_class).to receive(:system) do |_, command, path|
       expect(command).to eq("open")
-      expect(File.stat(File.dirname(path)).mode & 0o077).to eq(0) # nobody else can change what is read
+      # Nobody else can change what is read. Windows does not have these permissions
+      expect(File.stat(File.dirname(path)).mode & 0o077).to eq(0) unless FastlaneCore::Helper.windows?
       lines << "opened #{File.binread(path)}"
       opened << path
       true
