@@ -42,7 +42,7 @@ describe Fastlane do
       end
 
       it 'closes the file' do
-        stub_request(:put, %r{\Ahttps://api.github.com/repos/fastlane/fastlane/contents/}).to_return(status: 200, body: response_body)
+        stub_request(:put, %r{\Ahttps://api\.github\.com/repos/fastlane/fastlane/contents/}).to_return(status: 200, body: response_body)
 
         Dir.mktmpdir do |dir|
           path = File.join(dir, 'TEST_FILE.md')
