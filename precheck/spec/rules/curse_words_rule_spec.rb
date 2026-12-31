@@ -14,6 +14,11 @@ module Precheck
         expect(result.status).to eq(VALIDATION_STATES[:passed])
       end
 
+      it "closes the word list" do
+        rule.check_item(happy_item)
+        expect(ObjectSpace.each_object(File).reject(&:closed?).map(&:path)).not_to include(end_with("curse_word_hashes/en_us.txt"))
+      end
+
       it "fails for curse word" do
         result = rule.check_item(curse_item)
         expect(result.status).to eq(VALIDATION_STATES[:failed])
