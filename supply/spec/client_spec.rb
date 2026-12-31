@@ -54,6 +54,31 @@ describe Supply do
         Supply::Client.make_from_config(params: { json_key: file_path, timeout: 1 })
       end
 
+      # Windows cannot delete or replace a file that is still open.
+      describe "closes the json_key file" do
+        let(:file_path) { fixture_file("sample-authorized-user.json") }
+        let(:open_files) { ObjectSpace.each_object(File).reject(&:closed?).map(&:path) }
+
+        before do
+          stub_request(:post, "https://oauth2.googleapis.com/token").
+            to_return(status: 200, body: '{"access_token": "fake-access-token", "token_type": "Bearer", "expires_in": 3600}', headers: { 'Content-Type' => 'application/json' })
+        end
+
+        it "given as an option" do
+          Supply::Client.make_from_config(params: { json_key: file_path, timeout: 1 })
+          expect(open_files).not_to include(file_path)
+        end
+
+        it "given at the prompt" do
+          allow(Google::Auth).to receive(:get_application_default).and_raise(RuntimeError, "Your credentials were not found.")
+          allow(UI).to receive(:interactive?).and_return(true)
+          allow(UI).to receive(:input).and_return(file_path)
+
+          Supply::Client.make_from_config(params: { timeout: 1 })
+          expect(open_files).not_to include(file_path)
+        end
+      end
+
       it "with Application Default Credentials when no json_key is provided" do
         # A verifying double keeps googleauth's method visibility: fetch_access_token! is private on this class (#30562).
         mock_auth_client = instance_double(Google::Auth::ImpersonatedServiceAccountCredentials)

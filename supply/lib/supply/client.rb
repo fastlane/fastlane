@@ -37,7 +37,7 @@ module Supply
         json_key_path = File.expand_path(json_key_path)
         UI.user_error!("Could not find service account json file at path '#{json_key_path}'") unless File.exist?(json_key_path)
         params[:json_key] = json_key_path
-        return self.new(service_account_json: File.open(json_key_path), params: params)
+        return self.new(service_account_json: StringIO.new(File.read(json_key_path)), params: params)
       else
         UI.user_error!("Could not load Google credentials. Provide 'json_key'/'json_key_data', set GOOGLE_APPLICATION_CREDENTIALS, or run: gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher")
       end
@@ -47,7 +47,7 @@ module Supply
     # Returns an IO object for the credentials file, or nil if no explicit credentials were provided.
     def self.service_account_authentication(params: nil)
       if params[:json_key]
-        File.open(File.expand_path(params[:json_key]))
+        StringIO.new(File.read(File.expand_path(params[:json_key])))
       elsif params[:json_key_data]
         StringIO.new(params[:json_key_data])
       end
