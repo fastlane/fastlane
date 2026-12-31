@@ -25,7 +25,7 @@ module Fastlane
         payload = {
           path: api_file_path,
           message: commit_message || "Updated : #{file_name}",
-          content: Base64.encode64(File.open(expanded_file_path).read),
+          content: Base64.encode64(File.read(expanded_file_path)),
           branch: branch
         }
 

@@ -54,6 +54,18 @@ describe Fastlane do
           end").runner.execute(:test)
         end
 
+        it "closes the :json_key file" do
+          Dir.mktmpdir do |dir|
+            path = File.join(dir, "key.json")
+            FileUtils.cp(json_key_path, path)
+            Fastlane::FastFile.new.parse("lane :test do
+              get_managed_play_store_publishing_rights(json_key: '#{path}')
+            end").runner.execute(:test)
+
+            expect(ObjectSpace.each_object(File).reject(&:closed?).map(&:path)).not_to include(path)
+          end
+        end
+
         it "with :json_key_data" do
           expect(UI).to receive(:important).with("https://play.google.com/apps/publish/delegatePrivateApp?service_account=#{json_key_client_email}&continueUrl=https://fastlane.github.io/managed_google_play-callback/callback.html")
 

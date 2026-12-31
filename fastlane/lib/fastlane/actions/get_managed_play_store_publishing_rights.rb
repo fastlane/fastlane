@@ -19,7 +19,7 @@ module Fastlane
         )
 
         if (keyfile = params[:json_key])
-          json_key_data = File.open(keyfile, 'rb').read
+          json_key_data = File.binread(keyfile)
         else
           json_key_data = params[:json_key_data]
         end

@@ -53,7 +53,7 @@ module Precheck
 
     def hashed_curse_word_set
       curse_hashes = []
-      File.open(File.dirname(__FILE__) + '/rules_data/curse_word_hashes/en_us.txt').each do |line|
+      File.foreach(File.dirname(__FILE__) + '/rules_data/curse_word_hashes/en_us.txt') do |line|
         curse_hashes << line.to_s.strip
       end
       return curse_hashes.to_set
