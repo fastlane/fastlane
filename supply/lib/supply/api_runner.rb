@@ -143,6 +143,14 @@ module Supply
     class StatusCommand < Google::Apis::Core::HttpCommand
       attr_reader :status
 
+      # Google's ApiCommand sends the quota project, but it also raises errors that `response` has to return.
+      def prepare!
+        quota_project = options.quota_project
+        quota_project ||= options.authorization.quota_project_id if options.authorization.respond_to?(:quota_project_id)
+        header['X-Goog-User-Project'] = quota_project if quota_project
+        super
+      end
+
       def process_response(status, header, body)
         @status = status
         super

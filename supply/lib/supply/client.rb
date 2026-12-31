@@ -26,7 +26,7 @@ module Supply
       UI.verbose("No json_key provided, attempting Application Default Credentials...")
       begin
         auth_client = Google::Auth.get_application_default(self::SCOPE)
-        return self.new(auth_client: auth_client, params: params)
+        return self.new(auth_client: auth_client, params: params, quota_project: ENV["GOOGLE_CLOUD_QUOTA_PROJECT"])
       rescue RuntimeError => e
         UI.verbose("Application Default Credentials not available: #{e.message}")
       end
@@ -56,7 +56,8 @@ module Supply
     # Initializes the service and its auth_client using the specified information
     # @param service_account_json: The raw service account Json data
     # @param auth_client: A pre-built auth client (e.g. from Application Default Credentials discovery)
-    def initialize(service_account_json: nil, auth_client: nil, params: nil)
+    # @param quota_project: The project to bill requests to, instead of the one in the credentials
+    def initialize(service_account_json: nil, auth_client: nil, params: nil, quota_project: nil)
       if auth_client.nil?
         # decode the json and check its type
         begin
@@ -97,6 +98,7 @@ module Supply
 
       service = self.class::SERVICE.new
       service.authorization = auth_client
+      service.request_options.quota_project = quota_project unless quota_project.to_s.empty?
 
       if params[:root_url]
         # Google's client expects the root_url string to end with "/".
