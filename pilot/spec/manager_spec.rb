@@ -6,7 +6,7 @@ describe Pilot do
       "./spaceship/spec/connect_api/fixtures/asc_key.json"
     end
     let(:fake_api_key) do
-      JSON.parse(File.read(fake_api_key_json_path), { symbolize_names: true })
+      JSON.parse(File.read(fake_api_key_json_path), symbolize_names: true)
     end
 
     let(:fake_app_id) { "fake app_id" }

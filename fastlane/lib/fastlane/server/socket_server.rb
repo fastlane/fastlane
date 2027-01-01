@@ -279,7 +279,7 @@ module Fastlane
           status: "failure",
           failure_information: exception_array.flatten,
           failure_class: ec,
-          failure_message: em
+          failure_message: return_value_processor.prepare_object(return_value: em, return_value_type: :string)
         }
       }
       return JSON.generate(payload)

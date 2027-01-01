@@ -38,7 +38,7 @@ module Spaceship
 
       def self.from_json_file(filepath)
         begin
-          json = JSON.parse(File.read(filepath), { symbolize_names: true })
+          json = JSON.parse(File.read(filepath), symbolize_names: true)
         rescue JSON::ParserError
           # Don't dump secret into logs in case a secret (p8) is passed. See fastlane/fastlane#21017
           raise "Invalid JSON in App Store Connect API key file '#{filepath}'. Expected a JSON file with at least the 'key_id' and 'key' fields."
