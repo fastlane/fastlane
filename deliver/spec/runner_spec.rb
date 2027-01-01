@@ -507,6 +507,15 @@ describe Deliver::Runner do
 
       runner.run
     end
+
+    it 'checks the version of the platform being uploaded with an API key' do
+      runner.options.merge!(api_key_path: fake_team_api_key_json_path, precheck_include_in_app_purchases: false, platform: 'appletvos')
+      allow(precheck_runner).to receive(:run).and_return(true)
+
+      runner.precheck_app
+
+      expect(Precheck.config[:platform]).to eq('appletvos')
+    end
   end
 
   describe :upload_metadata do
