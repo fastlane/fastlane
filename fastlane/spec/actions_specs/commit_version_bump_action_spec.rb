@@ -100,4 +100,83 @@ describe Fastlane::Actions::CommitVersionBumpAction do
       expect(command).to eq("git commit -m 'my commit message' --no-verify")
     end
   end
+
+  # The action supports only ios and mac
+  unless FastlaneCore::Helper.windows?
+    describe 'a project with accents or quotes in its path' do
+      before do
+        allow(FastlaneCore::Helper).to receive(:sh_enabled?).and_return(true)
+        Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::MODIFIED_FILES] = nil
+      end
+
+      around do |example|
+        Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } }
+      end
+
+      def git(*command)
+        output, status = Open3.capture2e('git', *command)
+        raise output unless status.success?
+        output
+      end
+
+      def commit_project(name)
+        git('init', '--quiet')
+        # The spec must not depend on the developer's git configuration
+        { 'user.name' => 'fastlane', 'user.email' => 'fastlane@example.com', 'commit.gpgsign' => 'false', 'core.quotePath' => 'true' }.each do |key, value|
+          git('config', key, value)
+        end
+        project = Xcodeproj::Project.new(File.expand_path(name))
+        project.save
+        git('add', '.')
+        git('commit', '--quiet', '-m', 'Add project')
+
+        project.new_group('Version Bump')
+        project.save
+      end
+
+      { composed: :nfc, decomposed: :nfd }.each do |description, form|
+        it "commits the version bump when the name on disk is #{description}" do
+          commit_project('Üç Mühür.xcodeproj'.unicode_normalize(form))
+
+          action.run(message: 'Version Bump', include: [])
+
+          expect(git('log', '-1', '--format=%s').strip).to eq('Version Bump')
+          expect(git('status', '--porcelain')).to be_empty
+        end
+      end
+
+      it 'commits the version bump when the name has quotes, which git escapes' do
+        commit_project('My "App".xcodeproj')
+
+        action.run(message: 'Version Bump', include: [])
+
+        expect(git('log', '-1', '--format=%s').strip).to eq('Version Bump')
+        expect(git('status', '--porcelain')).to be_empty
+      end
+
+      it 'commits the version bump when only the folder of the repository has a decomposed name' do
+        folder = 'Café'.unicode_normalize(:nfd)
+        Dir.mkdir(folder)
+        Dir.chdir(folder) do
+          commit_project('App.xcodeproj')
+          File.write('VERSION', '2')
+          Fastlane::Actions.add_modified_files([File.expand_path('VERSION')])
+
+          action.run(message: 'Version Bump', include: [])
+
+          expect(git('log', '-1', '--format=%s').strip).to eq('Version Bump')
+          expect(git('status', '--porcelain')).to be_empty
+        end
+      end
+
+      it 'still refuses a changed file that is not part of the version bump' do
+        commit_project('Üç Mühür.xcodeproj')
+        File.write('çöp.txt', '')
+
+        expect do
+          action.run(message: 'Version Bump', include: [])
+        end.to raise_error(FastlaneCore::Interface::FastlaneError, /But found these actual changes:.*çöp\.txt/m)
+      end
+    end
+  end
 end

@@ -27,7 +27,7 @@ module Fastlane
         xcodeproj_path = params[:xcodeproj] ? File.expand_path(File.join('.', params[:xcodeproj])) : nil
 
         # find the repo root path
-        repo_path = Actions.sh('git rev-parse --show-toplevel').strip
+        repo_path = composed_on_mac(Actions.sh('git rev-parse --show-toplevel').strip)
         repo_pathname = Pathname.new(repo_path)
 
         if xcodeproj_path
@@ -49,6 +49,8 @@ module Fastlane
           # one project found: great
           xcodeproj_path = xcodeproj_paths.first
         end
+
+        xcodeproj_path = composed_on_mac(xcodeproj_path)
 
         # find the pbxproj path, relative to git directory
         pbxproj_pathname = Pathname.new(File.join(xcodeproj_path, 'project.pbxproj'))
@@ -94,13 +96,16 @@ module Fastlane
         expected_changed_files.flatten!.uniq!
 
         # get the list of files that have actually changed in our git workdir
-        git_dirty_files = Actions.sh('git diff --name-only HEAD').split("\n") + Actions.sh('git ls-files --other --exclude-standard').split("\n")
+        # -z: otherwise git puts a name with a quote, a backslash or a non-ASCII character in quotes, and escapes it
+        git_dirty_files = [%w[diff --name-only -z HEAD], %w[ls-files --other --exclude-standard -z]].flat_map do |arguments|
+          FastlaneCore::CommandExecutor.run("git", *arguments, separate_stderr: true).split("\0")
+        end
 
         # little user hint
         UI.user_error!("No file changes picked up. Make sure you run the `increment_build_number` action first.") if git_dirty_files.empty?
 
         # check if the files changed are the ones we expected to change (these should be only the files that have version info in them)
-        changed_files_as_expected = Set.new(git_dirty_files.map(&:downcase)).subset?(Set.new(expected_changed_files.map(&:downcase)))
+        changed_files_as_expected = comparable_paths(git_dirty_files).subset?(comparable_paths(expected_changed_files))
         unless changed_files_as_expected
           unless params[:force]
             error = [
@@ -266,13 +271,29 @@ module Fastlane
           return File.join(settings_bundle.real_path, settings_file_name)
         end
 
+        # On macOS a file name can hold "Ü" as "U" + U+0308, while git prints the single character (core.precomposeunicode).
+        # NFC gives both the same form. It changes how a character is stored, not how it reads.
+        def comparable_paths(paths)
+          paths.map { |path| composed(path).downcase }.to_set
+        end
+
+        def composed(path)
+          path.encoding == Encoding::UTF_8 && path.valid_encoding? ? path.unicode_normalize(:nfc) : path
+        end
+
+        # git and Ruby can give the folder of the repository in different forms, and then no path is relative to it.
+        # Only for macOS, which opens a file by either form: elsewhere they are the names of two different files.
+        def composed_on_mac(path)
+          FastlaneCore::Helper.mac? ? composed(path) : path
+        end
+
         def modified_files_relative_to_repo_root(repo_root)
           return [] if Actions.lane_context[SharedValues::MODIFIED_FILES].nil?
 
           root_pathname = Pathname.new(repo_root)
           all_modified_files = Actions.lane_context[SharedValues::MODIFIED_FILES].map do |path|
             next path unless path =~ %r{^/}
-            Pathname.new(path).relative_path_from(root_pathname).to_s
+            Pathname.new(composed_on_mac(path)).relative_path_from(root_pathname).to_s
           end
           return all_modified_files.uniq
         end
