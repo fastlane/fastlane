@@ -151,6 +151,37 @@ describe Match::Generator do
         Match::Generator.generate_provisioning_profile(params: params, prov_type: :development, certificate_id: 'fake_cert_id', app_identifier: params[:app_identifier], force: false, working_directory: "workspace")
       end
 
+      context 'deprecated template_name' do
+        let(:params) {
+          {
+            app_identifier: 'app_identifier',
+            type: :development,
+            username: 'username',
+            team_id: 'team_id',
+            platform: :ios,
+          }
+        }
+
+        before do
+          allow(Sigh::Manager).to receive(:start).and_return("fake_path")
+        end
+
+        def generate(params)
+          Match::Generator.generate_provisioning_profile(params: params, prov_type: :development, certificate_id: 'fake_cert_id', app_identifier: params[:app_identifier], force: false, working_directory: "workspace")
+        end
+
+        it 'does not warn when template_name is not set' do
+          expect(UI).not_to receive(:deprecated)
+          generate(params)
+        end
+
+        it 'warns when template_name is set' do
+          expect(UI).to receive(:deprecated).with(/--template_name/)
+          generate(params.merge(template_name: 'template_name'))
+          expect(Sigh.config[:template_name]).to eq('template_name')
+        end
+      end
+
       context 'keychain_path passthrough' do
         let(:params) {
           {
