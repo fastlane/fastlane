@@ -116,6 +116,9 @@ module Spaceship
     end
   end
 
+  # Raised when App Store Connect accepted a request, but its answer can't be read
+  class UnreadableResponse < UnexpectedResponse; end
+
   # Raised when 302 is received from portal request
   class AppleTimeoutError < BasicPreferredInfoError; end
 

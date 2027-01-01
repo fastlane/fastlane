@@ -114,6 +114,42 @@ module Spaceship
         handle_response(response)
       end
 
+      # For a response that can hold a secret: its body is not logged, and not quoted in an error.
+      # The error has what Apple says in its list of errors, without what looks like key material.
+      # Only a refused request (403, 429) or one that was not sent is sent again.
+      def get_secret(url_or_path, params = nil)
+        log_request(:get, url_or_path, params)
+        headers = { 'User-Agent' => USER_AGENT, 'Content-Type' => 'application/json' }.merge(csrf_tokens, additional_headers)
+        response = nil
+        begin
+          with_asc_retry(1) do
+            with_retry(resend: false) do
+              response = nil
+              response = @client.get(url_or_path, params, headers) { |req| req.options.params_encoder = Faraday::NestedParamsEncoder }
+              logger.debug("<< GET #{url_or_path}: #{response.status} [body not logged]")
+              raise AccessForbiddenError, "Access forbidden" if response.status == 403
+              response
+            end
+          end
+        rescue StandardError => error
+          failure = error # its message can quote the body
+        end
+
+        body = response && response.body.kind_of?(Hash) ? response.body : {}
+        if response&.success? && !body.empty? && !body['errors']
+          return Spaceship::ConnectAPI::Response.new(body: body, status: response.status, headers: response.headers, client: self)
+        end
+
+        errors = Array(body['errors']).grep(Hash).map { |item| item.values_at('title', 'detail').compact.join(" - ") }
+        errors.reject! { |text| text.empty? || text.match?(%r{PRIVATE KEY|[A-Za-z0-9+/=]{24}}) }
+        if errors.empty?
+          status = response ? response.status : (failure.response&.status if failure.kind_of?(Faraday::ParsingError))
+          errors << "No readable response to GET #{url_or_path} (#{status ? "status #{status}" : failure.class}). A body is not shown, because it can hold a secret"
+          errors.last << ". Apple may not send it again" unless (400...500).cover?(status) || unsent_request?(failure)
+        end
+        raise UnexpectedResponse, errors.join("\n")
+      end
+
       def post(url_or_path, body, tries: 5)
         # A single try also stops the transport from resending a POST that Apple may have processed
         request_options = tries > 1 ? {} : { resend: false }
@@ -227,7 +263,7 @@ module Spaceship
         raise InternalServerError, "Server error got #{response.status}" if (500...600).cover?(response.status)
 
         unless response.body.kind_of?(Hash)
-          raise UnexpectedResponse, response.body
+          raise (200...300).cover?(response.status) ? UnreadableResponse : UnexpectedResponse, response.body
         end
 
         raise UnexpectedResponse, response.body['error'] if response.body['error']
@@ -243,7 +279,7 @@ module Spaceship
 
       # Overridden from Spaceship::Client
       def handle_error(response)
-        body = response.body.empty? ? {} : response.body
+        body = response.body.nil? || response.body.empty? ? {} : response.body
 
         # A body that is not JSON, such as a 502 page, stays a String
         begin
@@ -347,7 +383,7 @@ module Spaceship
         #   ]
         # }
 
-        body = response.body.empty? ? {} : response.body
+        body = response.body.nil? || response.body.empty? ? {} : response.body
         if body.kind_of?(String)
           begin
             body = JSON.parse(body)

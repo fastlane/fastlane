@@ -1598,6 +1598,57 @@ module Spaceship
         end
 
         #
+        # apiKeys
+        #
+        # The team keys of "Users and Access > Integrations", which are not available with an API Key.
+        # This only works with Apple ID auth.
+        #
+
+        def get_api_keys(limit: nil, sort: nil)
+          params = tunes_request_client.build_params(limit: limit, sort: sort)
+          tunes_request_client.get("#{Version::V1}/apiKeys", params)
+        end
+
+        def get_api_key(api_key_id:, includes: nil)
+          params = tunes_request_client.build_params(includes: includes)
+          tunes_request_client.get("#{Version::V1}/apiKeys/#{api_key_id}", params)
+        end
+
+        def get_api_key_private_key(api_key_id:)
+          params = tunes_request_client.build_params(fields: { apiKeys: "privateKey" })
+          tunes_request_client.get_secret("#{Version::V1}/apiKeys/#{api_key_id}", params)
+        end
+
+        def post_api_key(nickname:, roles:)
+          body = {
+            data: {
+              type: "apiKeys",
+              attributes: {
+                nickname: nickname,
+                roles: roles,
+                allAppsVisible: true,
+                keyType: "PUBLIC_API"
+              }
+            }
+          }
+
+          # Apple may have created the key when the response is lost, so a timeout must not create a second one
+          tunes_request_client.post("#{Version::V1}/apiKeys", body, tries: 1)
+        end
+
+        def patch_api_key(api_key_id:, attributes:)
+          body = {
+            data: {
+              type: "apiKeys",
+              id: api_key_id,
+              attributes: attributes
+            }
+          }
+
+          tunes_request_client.patch("#{Version::V1}/apiKeys/#{api_key_id}", body)
+        end
+
+        #
         # webhooks
         #
 
