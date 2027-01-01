@@ -16,6 +16,8 @@ module Trainer
       attr_reader :result
       attr_reader :classname
       attr_reader :argument
+      # @return [String, nil] Name of the test plan configuration, only set when the test ran with more than one
+      attr_reader :configuration
       # @return [Array<Repetition>] Array of retry attempts for this test case, **including the initial attempt**
       # This will be `nil` if the test case was not run multiple times, but will contain all repetitions if it was run more than once.
       attr_reader :retries
@@ -26,7 +28,7 @@ module Trainer
       attr_reader :tags
 
       def initialize(
-        name:, identifier:, duration:, result:, classname:, argument: nil, tags: [], retries: nil,
+        name:, identifier:, duration:, result:, classname:, argument: nil, configuration: nil, tags: [], retries: nil,
         failure_messages: [], failure_locations: [], source_references: [], attachments: []
       )
         @name = name
@@ -35,6 +37,7 @@ module Trainer
         @result = result
         @classname = classname
         @argument = argument
+        @configuration = configuration
         @tags = tags
         @retries = retries
         @failure_messages = failure_messages
@@ -44,8 +47,14 @@ module Trainer
       end
 
       def self.from_json(node:)
-        node = merge_devices(node)
+        configurations = split_configurations(node)
+        return from_node(merge_devices(node)) if configurations.empty?
 
+        configurations.flat_map { |name, configuration_node| from_node(merge_devices(configuration_node), configuration: name) }
+      end
+
+      # @return [Array<TestCase>] One test case for each argument, or a single one for a test without arguments
+      def self.from_node(node, configuration: nil)
         # Handle test case arguments
         argument_nodes = Helper.find_json_children(node, 'Arguments')
         argument_nodes = [nil] if argument_nodes.empty?
@@ -90,6 +99,7 @@ module Trainer
             result: node_for_attributes['result'],
             classname: extract_classname(node),
             argument: arg_node&.[]('name'), # Only set if there is an argument
+            configuration: configuration,
             tags: node['tags'] || [],
             retries: retries,
             failure_messages: failure_messages,
@@ -99,6 +109,7 @@ module Trainer
           )
         end
       end
+      private_class_method :from_node
 
       # Generates XML nodes for the test case
       #
@@ -111,11 +122,7 @@ module Trainer
 
         runs.map do |run|
           Helper.create_xml_element('testcase',
-            name: if @argument.nil?
-                    @name
-                  else
-                    @name.match?(/(\(.*\))/) ? @name.gsub(/(\(.*\))/, "(#{@argument})") : "#{@name} (#{@argument})"
-                  end,
+            name: xml_name,
             classname: @classname,
             time: (run || self).duration.to_s).tap do |testcase|
             add_xml_result_elements(testcase, run || self)
@@ -177,7 +184,7 @@ module Trainer
             key = [child['name'], occurrences[child['name']] += 1]
             if (merged = arguments[key])
               merged['children'] += child['children'] || []
-              merged['result'] = 'Failed' if child['result'] == 'Failed'
+              merged['result'] = merge_results([merged['result'], child['result']])
             else
               arguments[key] = child.merge('children' => child['children'] || [])
               children << arguments[key]
@@ -187,6 +194,40 @@ module Trainer
         node.merge('children' => children)
       end
       private_class_method :merge_devices
+
+      # The result of a test that ran several times, e.g. on several devices, whatever their order
+      def self.merge_results(results)
+        ['Failed', 'Passed', 'Expected Failure', 'Skipped'].find { |result| results.include?(result) } || results.first
+      end
+      private_class_method :merge_results
+
+      # With several test plan configurations, each one's results are in a `Test Plan Configuration` child of the test case,
+      # or of each `Device` when there are several run destinations too.
+      #
+      # @return [Hash<String, Hash>] For each configuration name, the test case node with only the results of that configuration.
+      #   Empty when the test plan ran with a single configuration, as there are no such children then.
+      def self.split_configurations(node)
+        devices = Helper.find_json_children(node, 'Device')
+        nodes = (devices.empty? ? [node] : devices).flat_map { |parent| Helper.find_json_children(parent, 'Test Plan Configuration') }
+
+        nodes.group_by { |child| child['name'] }.transform_values do |runs|
+          durations = runs.flat_map { |run| run_durations(run) }
+          node.merge(
+            'result' => merge_results(runs.map { |run| run['result'] }),
+            'durationInSeconds' => durations.sum / durations.count,
+            'children' => runs.map { |run| run.merge('nodeType' => 'Device') }
+          )
+        end
+      end
+      private_class_method :split_configurations
+
+      # A configuration has no duration when the test has arguments or repetitions in it, only each of these runs has one.
+      # The duration that xcresulttool gives for a test case is the average of all its runs.
+      def self.run_durations(node)
+        runs = Helper.find_json_children(node, 'Arguments', 'Repetition', 'Test Case Run')
+        runs.empty? ? [extract_duration(node)] : runs.flat_map { |run| run_durations(run) }
+      end
+      private_class_method :run_durations
 
       def self.extract_classname(node)
         return nil if node['nodeIdentifier'].nil?
@@ -198,15 +239,27 @@ module Trainer
 
       private
 
+      # JUnit consumers take test cases with the same name and classname for the same test,
+      # so the name contains the argument and the configuration if there are any.
+      def xml_name
+        name = if @argument.nil?
+                 @name
+               else
+                 @name.match?(/(\(.*\))/) ? @name.gsub(/(\(.*\))/, "(#{@argument})") : "#{@name} (#{@argument})"
+               end
+        @configuration.nil? ? name : "#{name} [#{@configuration}]"
+      end
+
       # Adds <properties> element to the XML <testcase> element
       #
       # @param testcase [REXML::Element] The XML testcase element to add properties to
       # @param repetition_name [String, nil] Name of the retry attempt, if this is a retry
       #
       # Properties added:
-      # - if argument is present:
-      #   - `testname`: Raw test name (as in such case, <testcase name="…"> would contain a mix of the test name and the argument)
+      # - if argument or configuration is present:
+      #   - `testname`: Raw test name (as in such case, <testcase name="…"> would contain a mix of the test name and these)
       #   - `argument`: Test argument value
+      #   - `configuration`: Name of the test plan configuration, if the test plan ran with more than one
       # - `repetitionN`: Name of the retry attempt if present
       # - `source_referenceN`: Source code references (file/line) for failures
       # - `attachmentN`: Test attachments like screenshots
@@ -216,11 +269,17 @@ module Trainer
       def add_properties_to_xml(testcase, repetition_name: nil)
         properties = Helper.create_xml_element('properties')
 
-        # Add argument as property
-        if @argument
+        # Add argument and configuration as properties
+        if @argument || @configuration
           name_prop = Helper.create_xml_element('property', name: "testname", value: @name)
           properties.add_element(name_prop)
+        end
+        if @argument
           prop = Helper.create_xml_element('property', name: "argument", value: @argument)
+          properties.add_element(prop)
+        end
+        if @configuration
+          prop = Helper.create_xml_element('property', name: "configuration", value: @configuration)
           properties.add_element(prop)
         end
 
