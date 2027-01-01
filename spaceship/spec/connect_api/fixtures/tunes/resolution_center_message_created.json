@@ -1,0 +1,16 @@
+{
+  "data" : {
+    "type" : "resolutionCenterMessages",
+    "id" : "123456789-message",
+    "attributes" : {
+      "messageBody" : "First line<br>Second line",
+      "createdDate" : "2024-01-03T03:04:05Z"
+    },
+    "links" : {
+      "self" : "https://appstoreconnect.apple.com/iris/v1/resolutionCenterMessages/123456789-message"
+    }
+  },
+  "links" : {
+    "self" : "https://appstoreconnect.apple.com/iris/v1/resolutionCenterMessages"
+  }
+}

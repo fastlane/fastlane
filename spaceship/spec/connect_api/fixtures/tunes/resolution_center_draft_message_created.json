@@ -1,0 +1,15 @@
+{
+  "data" : {
+    "type" : "resolutionCenterDraftMessages",
+    "id" : "123456789-draft",
+    "attributes" : {
+      "messageBody" : "First line<br>Second line"
+    },
+    "links" : {
+      "self" : "https://appstoreconnect.apple.com/iris/v1/resolutionCenterDraftMessages/123456789-draft"
+    }
+  },
+  "links" : {
+    "self" : "https://appstoreconnect.apple.com/iris/v1/resolutionCenterDraftMessages"
+  }
+}

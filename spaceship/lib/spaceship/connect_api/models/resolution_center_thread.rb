@@ -57,6 +57,18 @@ module Spaceship
         return resps.flat_map(&:to_models)
       end
 
+      # Replies to App Review with plain text, which is sent as the HTML that Resolution Center messages use.
+      def reply(client: nil, text:)
+        client ||= Spaceship::ConnectAPI
+        text = text.to_s.strip
+        raise ArgumentError, "The reply to App Review can't be empty" if text.empty?
+
+        message_body = text.gsub(/[&<>]/, '&' => '&amp;', '<' => '&lt;', '>' => '&gt;').gsub(/\r?\n/, '<br>')
+        draft = client.post_resolution_center_draft_message(thread_id: id, message_body: message_body).to_models.first
+        resp = client.post_resolution_center_message(draft_message_id: draft.id)
+        return resp.to_models.first
+      end
+
       def fetch_rejection_reasons(client: nil, includes: nil)
         client ||= Spaceship::ConnectAPI
         resp = client.get_review_rejection(filter: { 'resolutionCenterMessage.resolutionCenterThread': id }, includes: includes)

@@ -1,0 +1,17 @@
+{
+  "data" : [ {
+    "type" : "resolutionCenterThreads",
+    "id" : "123456789-thread",
+    "attributes" : {
+      "canDeveloperAddNote" : true,
+      "threadType" : "REJECTION_REVIEW_SUBMISSION",
+      "createdDate" : "2024-01-02T03:04:05Z"
+    },
+    "links" : {
+      "self" : "https://appstoreconnect.apple.com/iris/v1/resolutionCenterThreads/123456789-thread"
+    }
+  } ],
+  "links" : {
+    "self" : "https://appstoreconnect.apple.com/iris/v1/resolutionCenterThreads?filter%5BreviewSubmission%5D=123456789"
+  }
+}

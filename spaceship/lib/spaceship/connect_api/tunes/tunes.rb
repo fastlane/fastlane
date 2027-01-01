@@ -1592,6 +1592,48 @@ module Spaceship
           tunes_request_client.get("#{Version::V1}/resolutionCenterThreads/#{thread_id}/resolutionCenterMessages", params)
         end
 
+        # message_body is HTML. App Review doesn't see a draft until it is sent with post_resolution_center_message
+        def post_resolution_center_draft_message(thread_id:, message_body:)
+          body = {
+            data: {
+              type: "resolutionCenterDraftMessages",
+              attributes: {
+                messageBody: message_body
+              },
+              relationships: {
+                resolutionCenterThread: {
+                  data: {
+                    type: "resolutionCenterThreads",
+                    id: thread_id
+                  }
+                }
+              }
+            }
+          }
+
+          tunes_request_client.post("#{Version::V1}/resolutionCenterDraftMessages", body)
+        end
+
+        # Apple rejects a messageBody or a resolutionCenterThread here, it takes both from the draft
+        def post_resolution_center_message(draft_message_id:)
+          body = {
+            data: {
+              type: "resolutionCenterMessages",
+              relationships: {
+                createFromDraftMessage: {
+                  data: {
+                    type: "resolutionCenterDraftMessages",
+                    id: draft_message_id
+                  }
+                }
+              }
+            }
+          }
+
+          # A message can't be taken back, so a timeout must not send it twice
+          tunes_request_client.post("#{Version::V1}/resolutionCenterMessages", body, tries: 1)
+        end
+
         def get_review_rejection(filter: {}, includes: nil)
           params = tunes_request_client.build_params(filter: filter, includes: includes)
           tunes_request_client.get("#{Version::V1}/reviewRejections", params)
