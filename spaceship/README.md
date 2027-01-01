@@ -106,6 +106,10 @@ fastlane spaceship api DELETE /v1/betaGroups/123 --yes
 
 With `--api_key_path` or the `SPACESHIP_CONNECT_API_*` environment variables it uses the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi); without them it logs in with your Apple ID (`-u`). `--paginate` follows `links.next` and prints all pages as one response. `DELETE` needs `--yes`.
 
+## Apple Developer agreements
+
+`fastlane spaceship accept_agreement` lets the Account Holder of a team read a pending agreement, such as the Apple Developer Program License Agreement, and accept it in the terminal. See [DeveloperPortal.md](docs/DeveloperPortal.md#agreements).
+
 ## Apple Developer Portal API
 
 Open [DeveloperPortal.md](docs/DeveloperPortal.md) for code samples

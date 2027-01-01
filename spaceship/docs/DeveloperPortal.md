@@ -25,6 +25,7 @@
   - [Enterprise](#enterprise)
   - [Multiple Spaceships](#multiple-spaceships)
   - [More cool things you can do](#more-cool-things-you-can-do)
+  - [Agreements](#agreements)
   - [Example Data](#example-data)
 - [License](#license)
 
@@ -457,6 +458,53 @@ app.update_name!('New App Name')
 # This method might fail for various reasons, e.g. app is already in the store
 app.delete!
 ```
+
+### Agreements
+
+The agreements of a team with Apple, such as the Apple Developer Program License Agreement. The agreements of the _Business_ section of App Store Connect, such as the one for paid apps, are not included.
+
+```ruby
+# Pass the team ID each time, the selected team is not used
+agreements = Spaceship::Portal::Agreement.all(team_id: "ABCDE12345")
+pending = Spaceship::Portal::Agreement.pending(team_id: "ABCDE12345")
+
+agreement = pending.first
+agreement.id
+agreement.title
+agreement.version
+agreement.status
+agreement.effective_at # Time when it takes effect, or nil
+agreement.agree_by     # Time until when the team has to accept it, or nil
+
+# The full text. Raises an error if Apple doesn't return the complete PDF file
+File.binwrite("agreement.pdf", agreement.download)
+```
+
+Accepting an agreement is entering into a contract with Apple in the name of the team, and it can't be undone. Only the Account Holder can do it. To read a pending agreement and accept it, run this in a terminal on a Mac:
+
+```sh
+fastlane spaceship accept_agreement AGREEMENT_ID --team_id ABCDE12345
+```
+
+It opens the full text, shows the agreement, the team and the Apple ID, and asks you if you have read the full text and if you agree to it in the name of the team. Then you type the name of the team and the title of the agreement. If you answer no, or if a name is different, nothing is accepted. It deletes its copy of the text when it ends. Without an ID, it only shows the pending agreements. It doesn't run on CI.
+
+A tool that shows the agreement to the Account Holder in its own way can use `accept!`. It accepts one agreement, and nothing has a default:
+
+```ruby
+agreement.accept!(
+  agreement_id: "FGHIJ67890",
+  team_id:      "ABCDE12345",
+  text_sha256:  "..." # Digest::SHA256.hexdigest of the file that the Account Holder has read
+)
+```
+
+- It fetches the agreement and its text again first, and raises `Spaceship::AgreementNotAccepted` without sending anything if something is different, or if Apple doesn't ask for this agreement right now.
+- It sends the request once, also after a timeout or an expired session, and not a second time in the same process. Then it reads the agreements again, whatever the response was.
+- It only returns if Apple shows the agreement as accepted. If Apple refused it and still shows it as pending, it raises `Spaceship::AgreementNotAccepted`.
+- In all other cases it raises `Spaceship::AgreementAcceptanceUnknown`: the agreement may have been accepted, so check on the [website](https://developer.apple.com/account) before you try again. This includes a `Timeout.timeout` around the call. An `Interrupt` is passed on, after a message that says the same.
+- Use `Timeout.timeout(seconds)` without an error class: with `Timeout.timeout(seconds, Timeout::Error)`, the request can still be sent after the time ran out, because _spaceship_ tries again after a `Timeout::Error`.
+
+**Important**: The SHA-256 makes sure that the accepted text is the one that was shown. It can't make sure that somebody has read it, so don't accept an agreement in a script without asking the Account Holder.
 
 ### Example Data
 

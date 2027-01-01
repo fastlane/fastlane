@@ -1161,6 +1161,7 @@ module Spaceship
     def log_response(method, url, response, headers = nil, &block)
       url ||= extract_key_from_block('url', &block)
       body = response.body.kind_of?(String) ? response.body.dup.force_encoding(Encoding::UTF_8) : response.body
+      body = "[PDF file, #{body.bytesize} bytes]" if body.kind_of?(String) && body.start_with?("%PDF-")
       logger.debug("<< #{method.upcase} #{url}: #{response.status} #{body}")
     end
 

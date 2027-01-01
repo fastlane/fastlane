@@ -1,4 +1,5 @@
 require 'spaceship/portal/portal_base'
+require 'spaceship/portal/agreement'
 require 'spaceship/portal/app'
 require 'spaceship/portal/website_push'
 require 'spaceship/portal/app_group'

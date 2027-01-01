@@ -2,6 +2,7 @@ require 'base64'
 
 require_relative '../client'
 
+require_relative 'agreement'
 require_relative 'app'
 require_relative 'app_group'
 require_relative 'cloud_container'
@@ -115,6 +116,93 @@ module Spaceship
 
       return parse_response(r)
     end
+
+    AGREEMENT_HEADERS = {
+      'Accept' => 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type' => 'application/json',
+      'Referer' => 'https://developer.apple.com/account',
+      'X-Requested-With' => 'XMLHttpRequest'
+    }.freeze
+
+    # @return (Array) The agreements that the team accepted, and the ones it was asked to accept
+    def agreement_history(team_id:)
+      return agreements_from(agreements_request("getAgreementHistory", team_id)["agreements"])
+    end
+
+    # @return (Array) The agreements that Apple's website asks the team to accept
+    def outstanding_agreements(team_id:)
+      notifications = agreements_request("getNotifications", team_id)["notifications"]
+      raise UnexpectedResponse, "Apple's response has no notifications" unless notifications.kind_of?(Hash)
+      return agreements_from(notifications.fetch("agreementsOutstanding", []))
+    end
+
+    # @return (String) The PDF file of an agreement. Raises an error unless it is complete
+    def download_agreement(url)
+      raise UnexpectedResponse, "Apple returned no link to the text of this agreement. Read it on https://developer.apple.com/account" if url.to_s.strip.empty?
+      uri = URI.join("https://developer.apple.com/", url)
+      # The request has the session of the user
+      raise UnexpectedResponse, "The text of this agreement is not on https://developer.apple.com" unless uri.kind_of?(URI::HTTPS) && uri.host == "developer.apple.com" && uri.port == 443
+
+      # Not compressed, so that the size can be compared
+      response = request(:get, uri.to_s, nil, { 'Accept' => 'application/pdf, application/octet-stream, */*;q=0.1', 'Accept-Encoding' => 'identity', 'Referer' => AGREEMENT_HEADERS['Referer'] })
+      body = response.body
+      # A PDF ends with %%EOF: Net::HTTP does not raise an error when a response is cut off
+      complete = response.status == 200 && body.kind_of?(String) && body.start_with?("%PDF-") && (body.byteslice(-1024, 1024) || body).b.include?("%%EOF")
+      size = response.headers['Content-Length']
+      unless complete && (size.nil? || size.to_i == body.bytesize)
+        raise UnexpectedResponse, "Apple did not return the complete PDF file of this agreement (status #{response.status})"
+      end
+      return body
+    end
+
+    # The acceptances that this process has sent, or was about to send, with any client
+    SENT_ACCEPTANCES = []
+    SENT_ACCEPTANCES_LOCK = Mutex.new
+    private_constant :SENT_ACCEPTANCES, :SENT_ACCEPTANCES_LOCK
+
+    # Sends the acceptance of one agreement. It is never sent a second time: not by `request`, which sends it again
+    # after a 401 (with a new login), a 403 or a 429, even with `resend: false`, and not by another call.
+    # Use Portal::Agreement#accept!, which makes sure that this is what the user has read.
+    #
+    # @return (Faraday::Response) The response, whatever its status is
+    def send_agreement_acceptance(agreement_id:, team_id:, version:)
+      key = [team_id, agreement_id, version].map(&:to_s)
+      SENT_ACCEPTANCES_LOCK.synchronize do
+        raise AgreementAcceptanceUnknown, "The acceptance of the agreement '#{agreement_id}' was already sent, or was about to be, and it is not sent again until this process ends. Check on https://developer.apple.com/account whether it was accepted" if SENT_ACCEPTANCES.include?(key)
+        SENT_ACCEPTANCES << key
+      end
+
+      url = "account/acceptAgreements"
+      body = { teamId: team_id, agreementIds: [agreement_id] }
+      log_request(:post, url, body)
+      response = @client.post(url, body.to_json, AGREEMENT_HEADERS.merge('User-Agent' => USER_AGENT).merge(csrf_tokens, additional_headers))
+      log_response(:post, url, response)
+      return response
+    end
+
+    def agreements_request(name, team_id)
+      r = request(:post) do |req|
+        req.url("account/#{name}")
+        req.body = { teamId: team_id }.to_json
+        req.headers.merge!(AGREEMENT_HEADERS)
+      end
+
+      body = parse_response(r)
+      # The status is 200 even if the request failed
+      raise UnexpectedResponse, body unless body.kind_of?(Hash) && body["resultCode"] == 0
+      return body
+    end
+    private :agreements_request
+
+    def agreements_from(rows)
+      raise UnexpectedResponse, "Apple's response has no list of agreements" unless rows.kind_of?(Array) && rows.all? { |row| row.kind_of?(Hash) && !row["agreementId"].to_s.empty? }
+      return rows.map do |row|
+        # Compared with what the user passes, and with each other
+        version = row["version"].to_s
+        row.merge("agreementId" => row["agreementId"].to_s, "version" => version.empty? ? nil : version)
+      end
+    end
+    private :agreements_from
 
     #####################################################
     # @!group Apps

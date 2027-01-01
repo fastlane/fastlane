@@ -22,6 +22,20 @@ module Spaceship
     end
   end
 
+  # An agreement was not accepted: spaceship did not send the request, or Apple refused it and still shows it as pending
+  class AgreementNotAccepted < BasicPreferredInfoError
+    def show_github_issues
+      false
+    end
+  end
+
+  # The request to accept an agreement was sent, but Apple does not show the agreement as accepted
+  class AgreementAcceptanceUnknown < BasicPreferredInfoError
+    def show_github_issues
+      false
+    end
+  end
+
   # Apple asks for a 2FA code and nobody can enter one (CI, or stdin not a terminal)
   class TwoFactorInputUnavailable < BasicPreferredInfoError
     def show_github_issues
