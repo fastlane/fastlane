@@ -89,7 +89,6 @@ module Match
         api_key: params[:api_key],
         team_id: params[:team_id],
         team_name: params[:team_name],
-        template_name: params[:template_name],
         fail_on_name_taken: params[:fail_on_name_taken],
         include_all_certificates: params[:include_all_certificates],
         include_mac_in_profiles: params[:include_mac_in_profiles],
@@ -97,6 +96,8 @@ module Match
       }
 
       values[:platform] = params[:platform]
+      # sigh warns about a deprecated option that is passed to it, even when its value is nil
+      values[:template_name] = params[:template_name] if params[:template_name]
 
       # These options are all conflicting so can only set one
       if params[:type] == "developer_id"
