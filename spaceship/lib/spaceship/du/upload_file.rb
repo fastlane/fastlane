@@ -1,3 +1,4 @@
+require 'fastlane_core/command_executor'
 require 'tmpdir'
 require 'fileutils'
 
@@ -37,8 +38,9 @@ module Spaceship
         path = File.join(Dir.mktmpdir("spaceship-upload-"), File.basename(original))
         FileUtils.copy(original, path)
         if mac? # sips is only available on macOS
-          `sips -s format bmp '#{path}' &> /dev/null` # &> /dev/null since there is warning because of the extension
-          `sips -s format png '#{path}'`
+          %w[bmp png].each do |format|
+            FastlaneCore::CommandExecutor.run("sips", "-s", "format", format, path, print_command: false)
+          end
         end
         return path
       end
