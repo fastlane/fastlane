@@ -592,6 +592,44 @@ describe FastlaneCore do
 
         expect(device.state).to eq('Shutdown')
       end
+
+      it "resets the simulator" do
+        device = FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", udid: "1234", os_type: "iOS", os_version: "13.0", is_simulator: true, state: "Shutdown")
+        status = double('status', "success?": true)
+        expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "erase", "1234").and_return(["", status])
+        expect(UI).not_to receive(:important)
+
+        device.reset
+      end
+
+      it "warns when the simulator fails to reset" do
+        device = FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", udid: "1234", os_type: "iOS", os_version: "13.0", is_simulator: true, state: "Shutdown")
+        status = double('status', "success?": false)
+        expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "erase", "1234").and_return(["Invalid device: 1234\n", status])
+
+        expect(UI).to receive(:important).with("Unable to reset iPhone 17: Invalid device: 1234")
+
+        device.reset
+      end
+
+      it "deletes the simulator" do
+        device = FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", udid: "1234", os_type: "iOS", os_version: "13.0", is_simulator: true, state: "Shutdown")
+        status = double('status', "success?": true)
+        expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "delete", "1234").and_return(["", status])
+        expect(UI).not_to receive(:important)
+
+        device.delete
+      end
+
+      it "warns when the simulator fails to delete" do
+        device = FastlaneCore::DeviceManager::Device.new(name: "iPhone 17", udid: "1234", os_type: "iOS", os_version: "13.0", is_simulator: true, state: "Shutdown")
+        status = double('status', "success?": false)
+        expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "delete", "1234").and_return(["Invalid device: 1234\n", status])
+
+        expect(UI).to receive(:important).with("Unable to delete iPhone 17: Invalid device: 1234")
+
+        device.delete
+      end
     end
 
     describe FastlaneCore::Simulator do
@@ -605,18 +643,30 @@ describe FastlaneCore do
         it "boots the simulator headlessly and waits before uninstalling" do
           status = double('status', "success?": true)
           expect(Open3).to receive(:capture2e).with("xcrun simctl bootstatus #{udid} -b").and_return(["Finished", status]).ordered
-          expect(FastlaneCore::Helper).to receive(:backticks).with("xcrun simctl uninstall #{udid} com.example.app &> /dev/null").ordered
+          expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "uninstall", udid, "com.example.app").and_return(["", status]).ordered
           expect(UI).not_to receive(:important)
 
           FastlaneCore::Simulator.uninstall_app("com.example.app", "iPhone 16 Pro", udid)
         end
 
         it "warns when the simulator fails to boot" do
-          status = double('status', "success?": false)
-          expect(Open3).to receive(:capture2e).with("xcrun simctl bootstatus #{udid} -b").and_return(["Invalid device: #{udid}\n", status])
-          expect(FastlaneCore::Helper).to receive(:backticks).with("xcrun simctl uninstall #{udid} com.example.app &> /dev/null")
+          boot_status = double('status', "success?": false)
+          uninstall_status = double('status', "success?": true)
+          expect(Open3).to receive(:capture2e).with("xcrun simctl bootstatus #{udid} -b").and_return(["Invalid device: #{udid}\n", boot_status])
+          expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "uninstall", udid, "com.example.app").and_return(["", uninstall_status])
 
           expect(UI).to receive(:important).with("Unable to boot iPhone 16 Pro: Invalid device: #{udid}")
+
+          FastlaneCore::Simulator.uninstall_app("com.example.app", "iPhone 16 Pro", udid)
+        end
+
+        it "warns when uninstalling the app fails" do
+          boot_status = double('status', "success?": true)
+          uninstall_status = double('status', "success?": false)
+          expect(Open3).to receive(:capture2e).with("xcrun simctl bootstatus #{udid} -b").and_return(["Finished", boot_status])
+          expect(Open3).to receive(:capture2e).with("xcrun", "simctl", "uninstall", udid, "com.example.app").and_return(["Invalid device: #{udid}\n", uninstall_status])
+
+          expect(UI).to receive(:important).with("Unable to uninstall com.example.app from iPhone 16 Pro: Invalid device: #{udid}")
 
           FastlaneCore::Simulator.uninstall_app("com.example.app", "iPhone 16 Pro", udid)
         end

@@ -233,13 +233,15 @@ module FastlaneCore
       def reset
         UI.message("Resetting #{self}")
         shutdown
-        `xcrun simctl erase #{self.udid}`
+        output, status = Open3.capture2e("xcrun", "simctl", "erase", self.udid)
+        UI.important("Unable to reset #{self}: #{output.strip}") unless status.success?
       end
 
       def delete
         UI.message("Deleting #{self}")
         shutdown
-        `xcrun simctl delete #{self.udid}`
+        output, status = Open3.capture2e("xcrun", "simctl", "delete", self.udid)
+        UI.important("Unable to delete #{self}: #{output.strip}") unless status.success?
       end
 
       def disable_slide_to_type
@@ -337,7 +339,8 @@ module FastlaneCore
         UI.important("Unable to boot #{device_type}: #{output.strip}") unless status.success?
 
         UI.message("Uninstall application #{app_identifier}")
-        Helper.backticks("xcrun simctl uninstall #{device_udid} #{app_identifier} &> /dev/null")
+        output, status = Open3.capture2e("xcrun", "simctl", "uninstall", device_udid, app_identifier)
+        UI.important("Unable to uninstall #{app_identifier} from #{device_type}: #{output.strip}") unless status.success?
       end
 
       private

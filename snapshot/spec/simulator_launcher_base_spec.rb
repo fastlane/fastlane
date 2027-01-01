@@ -175,5 +175,32 @@ describe Snapshot do
         launcher.override_status_bar('phone', custom_args)
       end
     end
+
+    describe '#uninstall_app' do
+      let(:launcher_config) do
+        instance_double(
+          Snapshot::SimulatorLauncherConfiguration,
+          app_identifier: "com.example.app"
+        )
+      end
+      let(:launcher) { Snapshot::SimulatorLauncherBase.new(launcher_configuration: launcher_config) }
+
+      it "skips uninstalling when the device has no UDID" do
+        allow(Snapshot::TestCommandGenerator).to receive(:device_udid).with("Mac").and_return(nil)
+
+        expect(Open3).not_to receive(:capture2e)
+        expect(FastlaneCore::Simulator).not_to receive(:uninstall_app)
+
+        launcher.uninstall_app("Mac")
+      end
+
+      it "uninstalls the app when the device has a UDID" do
+        allow(Snapshot::TestCommandGenerator).to receive(:device_udid).with("iPhone 16 Pro").and_return(device_udid)
+
+        expect(FastlaneCore::Simulator).to receive(:uninstall_app).with("com.example.app", "iPhone 16 Pro", device_udid)
+
+        launcher.uninstall_app("iPhone 16 Pro")
+      end
+    end
   end
 end
