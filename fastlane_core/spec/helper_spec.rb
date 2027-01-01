@@ -269,6 +269,100 @@ describe FastlaneCore do
       end
     end
 
+    describe "#resolve_path and #shell_path" do
+      # Under the temporary folder, so it's absolute on Windows too, drive letter included
+      let(:home) { File.join(Dir.tmpdir, "CI Runner's Home") }
+
+      around do |example|
+        FastlaneSpec::Env.with_env_values("HOME" => home) do
+          Dir.mktmpdir do |dir|
+            Dir.chdir(dir) { example.run }
+          end
+        end
+      end
+
+      def resolve(path, **options)
+        FastlaneCore::Helper.resolve_path(path, **options)
+      end
+
+      describe "by default" do
+        it "expands a leading ~ and keeps the rest as written, a/.. included", aggregate_failures: true do
+          expect(resolve("~")).to eq(home)
+          expect(resolve("~/a")).to eq("#{home}/a")
+          expect(resolve("~/Builds/../MyPackage")).to eq("#{home}/Builds/../MyPackage")
+        end
+
+        it "expands ~user to that user's home", unless: FastlaneCore::Helper.windows? do
+          user = Etc.getpwuid
+          expect(resolve("~#{user.name}/MyPackage")).to eq(File.join(user.dir, "MyPackage"))
+        end
+
+        it "keeps a ~user with no such user as written, as a shell does" do
+          expect(resolve("~no-such-fastlane-user/a")).to eq("~no-such-fastlane-user/a")
+        end
+
+        it "keeps paths that don't start with ~ as written", aggregate_failures: true do
+          ["My Build", "./build", "link/../x", "MyPackage~", "Builds/~/MyPackage", "/tmp/MyPackage"].each do |path|
+            expect(resolve(path)).to eq(path)
+          end
+        end
+
+        it "expands ~+ to the current directory and ~- to the previous one, as a shell does", aggregate_failures: true do
+          expect(resolve("~+/MyPackage")).to eq(File.join(Dir.pwd, "MyPackage"))
+          FastlaneSpec::Env.with_env_values("OLDPWD" => "/tmp/Previous") do
+            expect(resolve("~-/MyPackage")).to eq("/tmp/Previous/MyPackage")
+          end
+          FastlaneSpec::Env.with_env_values("OLDPWD" => nil) do
+            expect(resolve("~-/MyPackage")).to eq("~-/MyPackage")
+          end
+        end
+
+        it "uses a relative HOME as it is, as a shell does" do
+          FastlaneSpec::Env.with_env_values("HOME" => "relative home") do
+            expect(resolve("~/MyPackage")).to eq("relative home/MyPackage")
+          end
+        end
+      end
+
+      describe "with absolute: true" do
+        it "makes the path absolute and drops a/..", aggregate_failures: true do
+          expect(resolve("~/a", absolute: true)).to eq("#{home}/a")
+          expect(resolve("My Build", absolute: true)).to eq(File.join(Dir.pwd, "My Build"))
+          expect(resolve("./build", absolute: true)).to eq(File.join(Dir.pwd, "build"))
+          expect(resolve("link/../x", absolute: true)).to eq(File.join(Dir.pwd, "x"))
+        end
+
+        it "keeps a ~user with no such user as written instead of raising" do
+          expect(resolve("~no-such-fastlane-user/a", absolute: true)).to eq("~no-such-fastlane-user/a")
+        end
+
+        it "makes a path under a relative HOME absolute" do
+          FastlaneSpec::Env.with_env_values("HOME" => "relative home") do
+            expect(resolve("~/MyPackage", absolute: true)).to eq(File.join(Dir.pwd, "relative home", "MyPackage"))
+          end
+        end
+
+        it "raises for a path File.expand_path can't take, rather than returning it relative" do
+          expect { resolve("My\0Package", absolute: true) }.to raise_error(ArgumentError)
+        end
+      end
+
+      it "rejects an empty path rather than passing '' or the current directory", aggregate_failures: true do
+        [nil, ""].each do |path|
+          [false, true].each do |absolute|
+            expect { resolve(path, absolute: absolute) }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+            expect { FastlaneCore::Helper.shell_path(path, absolute: absolute) }.to raise_error(FastlaneCore::Interface::FastlaneError, "The path is empty")
+          end
+        end
+      end
+
+      it "escapes the resolved path for a shell", aggregate_failures: true do
+        expect(FastlaneCore::Helper.shell_path("~/My Build")).to eq("#{home}/My Build".shellescape)
+        expect(FastlaneCore::Helper.shell_path("link/../My Build")).to eq("link/../My Build".shellescape)
+        expect(FastlaneCore::Helper.shell_path("My Build", absolute: true)).to eq(File.join(Dir.pwd, "My Build").shellescape)
+      end
+    end
+
     describe "#zip_directory" do
       let(:directory) { File.absolute_path('/tmp/directory') }
       let(:directory_to_zip) { File.absolute_path('/tmp/directory/to_zip') }
