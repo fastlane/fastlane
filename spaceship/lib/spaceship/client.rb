@@ -937,6 +937,52 @@ module Spaceship
       return all_messages
     end
 
+    # Accept an invitation to join an App Store Connect team, as opening the invitation link does
+    #
+    # @param activation_id (String) the `key` of the invitation link (https://appstoreconnect.apple.com/activation_ds?key=...)
+    # @return (Hash) the `data` of the created acceptActivationRequests resource,
+    #   with the team joined in `attributes['associatedTeamId']`
+    def accept_activation(activation_id)
+      activation_id = activation_id.to_s.strip
+      raise ArgumentError, "The activation ID must not be empty" if activation_id.empty?
+
+      # Accepting is not idempotent: send it once, like the App Store Connect API client does for a POST
+      response = request(:post, resend: false) do |req|
+        req.url("https://appstoreconnect.apple.com/olympus/v2/acceptActivationRequests")
+        req.body = {
+          data: {
+            type: "acceptActivationRequests",
+            relationships: {
+              activation: {
+                data: { type: "activations", id: activation_id }
+              }
+            }
+          }
+        }.to_json
+        req.headers['Content-Type'] = 'application/json'
+        # The header App Store Connect's invitation page sends; it is set in the block, like 'olympus-ui' in `team_id=`
+        req.headers['X-Requested-With'] = '@maison/user-invite'
+        req.headers['Origin'] = 'https://appstoreconnect.apple.com'
+        req.headers['Referer'] = "https://appstoreconnect.apple.com/activation_ds?key=#{CGI.escape(activation_id)}"
+      end
+
+      body = response.body
+      if body.kind_of?(String)
+        begin
+          body = JSON.parse(body)
+        rescue JSON::ParserError
+          # An error page: reported as it is below
+        end
+      end
+      data = body["data"] if body.kind_of?(Hash)
+
+      unless response.status.between?(200, 299) && data.kind_of?(Hash) && data["type"] == "acceptActivationRequests"
+        raise UnexpectedResponse, body
+      end
+
+      data
+    end
+
     #####################################################
     # @!group Helpers
     #####################################################
