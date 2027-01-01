@@ -61,7 +61,8 @@ module Fastlane
       end
 
       def self.details
-        "By default, messages will be collected back to the last tag, but the range can be controlled"
+        "By default, messages will be collected back to the last tag, but the range can be controlled.\n\n" \
+          'On the command line, pass the range without square brackets: `fastlane run changelog_from_git_commits between:"v1.0.0,HEAD"`.'
       end
 
       def self.output
@@ -81,6 +82,9 @@ module Fastlane
                                        verify_block: proc do |value|
                                          UI.user_error!(":between must not contain nil values") if value.any?(&:nil?)
                                          UI.user_error!(":between must be an array of size 2") unless (value || []).size == 2
+                                         if value.first.to_s.start_with?("[") && value.last.to_s.end_with?("]")
+                                           UI.user_error!(':between expects two Git revisions. On the command line, use between:"v1.0.0,HEAD" without square brackets.')
+                                         end
                                        end),
           FastlaneCore::ConfigItem.new(key: :commits_count,
                                        env_name: 'FL_CHANGELOG_FROM_GIT_COMMITS_COUNT',

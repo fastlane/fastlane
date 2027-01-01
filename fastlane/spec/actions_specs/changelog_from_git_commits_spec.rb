@@ -67,6 +67,22 @@ describe Fastlane do
         expect(result).to eq(%w(git log --pretty=%B abcd...1234).shelljoin)
       end
 
+      it "Accepts a comma-separated revision range" do
+        result = Fastlane::FastFile.new.parse("lane :test do
+          changelog_from_git_commits(between: 'abcd,HEAD')
+        end").runner.execute(:test)
+
+        expect(result).to eq(%w(git log --pretty=%B abcd...HEAD).shelljoin)
+      end
+
+      it "Shows how to pass a revision range when the input includes brackets" do
+        expect do
+          Fastlane::FastFile.new.parse("lane :test do
+            changelog_from_git_commits(between: '[abcd,HEAD]')
+          end").runner.execute(:test)
+        end.to raise_error(/use between:"v1\.0\.0,HEAD" without square brackets/)
+      end
+
       it "Handles tag names with characters that need shell escaping" do
         tag = 'v1.8.0(30)'
         result = Fastlane::FastFile.new.parse("lane :test do
