@@ -198,6 +198,84 @@ describe Spaceship::TunesClient do
       end
     end
 
+    describe "when a legacy endpoint answers with an error status" do
+      let(:app_url) { "https://appstoreconnect.apple.com/WebObjects/iTunesConnect.woa/ra/apps/898536088" }
+      let(:not_found_page) { "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>" }
+      let(:server_error_page) { "<html><body><h1>Internal Server Error</h1></body></html>" }
+
+      def stub_page(method, url, status, body)
+        stub_request(method, url).to_return(status: status, body: body, headers: { 'Content-Type' => 'text/html' })
+      end
+
+      it "names the request when the build history of an app is gone" do
+        url = "#{app_url}/buildHistory?platform=ios"
+        stub_page(:get, url, 404, not_found_page)
+
+        expect do
+          subject.all_build_trains(app_id: "898536088")
+        end.to raise_error(Spaceship::UnexpectedResponse, "App Store Connect returned 404 for GET #{url}: #{not_found_page}")
+      end
+
+      it "names the request when the build history of a train is gone" do
+        url = "#{app_url}/trains/1.0/buildHistory?platform=ios"
+        stub_page(:get, url, 404, not_found_page)
+
+        expect do
+          subject.all_builds_for_train(app_id: "898536088", train: "1.0")
+        end.to raise_error(Spaceship::UnexpectedResponse, "App Store Connect returned 404 for GET #{url}: #{not_found_page}")
+      end
+
+      it "does not report a failed update as done, and does not send it again" do
+        update = stub_page(:post, "#{app_url}/details", 500, server_error_page)
+
+        expect do
+          subject.update_app_details!("898536088", {})
+        end.to raise_error(Spaceship::UnexpectedResponse, "App Store Connect returned 500 for POST #{app_url}/details: #{server_error_page}")
+        expect(update).to have_been_requested.once
+      end
+
+      it "raises when the error has no body" do
+        url = "#{app_url}/iaps/1194457865"
+        stub_page(:delete, url, 404, "")
+
+        expect do
+          subject.delete_iap!(app_id: "898536088", purchase_id: "1194457865")
+        end.to raise_error(Spaceship::UnexpectedResponse, /returned 404 for DELETE #{Regexp.escape(url)}/)
+      end
+
+      it "still lets #build_trains retry an internal server error, wherever the page says so" do
+        long_page = "<html><head><style>#{' ' * 2000}</style></head><body><h1>Internal Server Error</h1></body></html>"
+        trains = stub_page(:get, "#{app_url}/trains/?testingType=internal", 500, long_page)
+
+        expect do
+          subject.build_trains("898536088", "internal")
+        end.to raise_error(Spaceship::UnexpectedResponse, /\ATemporary App Store Connect error: App Store Connect returned 500 for GET/)
+        expect(trains).to have_been_requested.times(5)
+      end
+
+      it "keeps the message of an error sent as JSON" do
+        error = { "data" => nil, "messages" => { "error" => ["The app name is already in use."] } }
+        stub_request(:post, "#{app_url}/details").to_return(status: 400, body: error.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        expect do
+          subject.update_app_details!("898536088", {})
+        end.to raise_error(Spaceship::TunesClient::ITunesConnectError, "The app name is already in use.")
+      end
+
+      it "leaves the error pages of other services to the caller" do
+        url = "https://appstoreconnect.apple.com/olympus/v1/session"
+        stub_page(:get, url, 404, not_found_page)
+
+        expect(subject.request(:get, url).status).to eq(404)
+      end
+
+      it "still accepts a success without a body" do
+        stub_page(:post, "#{app_url}/details", 200, "")
+
+        expect(subject.update_app_details!("898536088", {})).to eq(nil)
+      end
+    end
+
     describe "associated to multiple teams" do
       let(:user_details_data) do
         {
