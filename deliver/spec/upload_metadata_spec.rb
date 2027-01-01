@@ -538,6 +538,32 @@ describe Deliver::UploadMetadata do
         end
       end
 
+      context "without phased_release" do
+        it 'keeps the phased release defined on App Store Connect' do
+          config = FastlaneCore::Configuration.create(Deliver::Options.available_options, {})
+          options[:platform] = "ios"
+          options[:metadata_path] = metadata_path
+          options[:phased_release] = config[:phased_release]
+          options[:version_check_wait_retry_limit] = 5
+
+          # Get number of version (used for if whats_new should be sent)
+          expect(Spaceship::ConnectAPI).to receive(:get_app_store_versions).and_return(app_store_versions)
+
+          expect(version).to receive(:update).with(attributes: {})
+
+          # Nothing changes the phased release
+          phased_release = double('phased_release')
+          allow(version).to receive(:fetch_app_store_version_phased_release).and_return(phased_release)
+          expect(phased_release).not_to receive(:delete!)
+          expect(version).not_to receive(:create_app_store_version_phased_release)
+
+          # Update app info
+          expect(app_info).to receive(:update_categories).with(category_id_map: {})
+
+          uploader.upload
+        end
+      end
+
       context "with reset_ratings" do
         it 'with select reset_ratings' do
           options[:platform] = "ios"
