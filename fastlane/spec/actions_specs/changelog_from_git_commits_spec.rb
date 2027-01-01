@@ -240,6 +240,24 @@ describe Fastlane do
           end").runner.execute(:test)
         end.to raise_error(":between must be an array of size 2")
       end
+
+      describe "when git log fails" do
+        before { allow(FastlaneCore::Helper).to receive(:sh_enabled?).and_return(true) }
+
+        [{ between: "v1.0.0,HEAD" }, { commits_count: 1 }].each do |values|
+          it "returns nil and prints what git said, with #{values.keys.first}" do
+            expect(FastlaneCore::UI).to receive(:important).with(/\ACould not read the Git log: fatal: not a git repository/)
+
+            Dir.mktmpdir do |dir|
+              options = FastlaneCore::Configuration.create(Fastlane::Actions::ChangelogFromGitCommitsAction.available_options, values.merge(path: dir, quiet: true))
+              # Keeps git from finding a repository in a parent of the temporary directory
+              FastlaneSpec::Env.with_env_values('GIT_CEILING_DIRECTORIES' => File.dirname(File.realpath(dir)), 'LC_ALL' => 'C') do
+                expect(Fastlane::Actions::ChangelogFromGitCommitsAction.run(options)).to be_nil
+              end
+            end
+          end
+        end
+      end
     end
   end
 end

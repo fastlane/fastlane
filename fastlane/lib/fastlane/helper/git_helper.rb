@@ -18,11 +18,7 @@ module Fastlane
       command << "#{from}...#{to}"
       command << git_log_merge_commit_filtering_option(merge_commit_filtering)
       command << app_path if app_path
-      # "*command" syntax expands "command" array into variable arguments, which
-      # will then be individually shell-escaped by Actions.sh.
-      Actions.sh(*command.compact, log: false).chomp
-    rescue
-      nil
+      git_log_output(command)
     end
 
     def self.git_log_last_commits(pretty_format, commit_count, matching_pattern, merge_commit_filtering, date_format = nil, ancestry_path, app_path)
@@ -34,10 +30,19 @@ module Fastlane
       command << '-n' << commit_count.to_s
       command << git_log_merge_commit_filtering_option(merge_commit_filtering)
       command << app_path if app_path
-      Actions.sh(*command.compact, log: false).chomp
-    rescue
+      git_log_output(command)
+    end
+
+    # @return [String, nil] nil if the command fails, after printing why
+    def self.git_log_output(command)
+      # "*command" syntax expands "command" array into variable arguments, which
+      # will then be individually shell-escaped by Actions.sh.
+      Actions.sh(*command.compact, log: false, error_callback: ->(output) { raise output }).chomp
+    rescue => err
+      UI.important("Could not read the Git log: #{err.message.strip}")
       nil
     end
+    private_class_method :git_log_output
 
     def self.last_git_tag_hash(tag_match_pattern = nil)
       tag_pattern_param = tag_match_pattern ? "=#{tag_match_pattern}" : ''
