@@ -223,6 +223,14 @@ module Deliver
                                      description: "Submit the new version for Review after uploading everything",
                                      type: Boolean,
                                      default_value: false),
+        FastlaneCore::ConfigItem.new(key: :wait_processing_timeout_duration,
+                                     env_name: "DELIVER_WAIT_PROCESSING_TIMEOUT_DURATION",
+                                     description: "Timeout duration in seconds to wait for App Store Connect processing when `submit_for_review` selects the build. If set, after exceeding timeout duration, this will `force stop` to wait for App Store Connect processing and exit with exception",
+                                     optional: true,
+                                     type: Integer,
+                                     verify_block: proc do |value|
+                                       UI.user_error!("Please enter a valid positive number of seconds") unless value.to_i > 0
+                                     end),
         FastlaneCore::ConfigItem.new(key: :verify_only,
                                      env_name: "DELIVER_VERIFY_ONLY",
                                      description: "Verifies archive with App Store Connect without uploading",

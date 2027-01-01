@@ -156,6 +156,7 @@ module Deliver
         app_version: app_version,
         build_version: app_build,
         poll_interval: 15,
+        timeout_duration: options[:wait_processing_timeout_duration],
         return_when_build_appears: false,
         return_spaceship_testflight_build: false,
         select_latest: true
