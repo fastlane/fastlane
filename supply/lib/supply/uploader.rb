@@ -96,9 +96,12 @@ module Supply
         version_codes.each do |version_code|
           UI.user_error!("Could not find folder #{metadata_path}") unless File.directory?(metadata_path)
 
-          track, release = fetch_track_and_release!(track_name, version_code)
-          UI.user_error!("Unable to find the requested track '#{track_name}'") unless track
-          UI.user_error!("Could not find release for version code '#{version_code}' in track '#{track_name}' to update changelog") unless release
+          # Only changelogs belong to a release: the store listing can be updated without one
+          unless Supply.config[:skip_upload_changelogs]
+            track, release = fetch_track_and_release!(track_name, version_code)
+            UI.user_error!("Unable to find the requested track '#{track_name}'") unless track
+            UI.user_error!("Could not find release for version code '#{version_code}' in track '#{track_name}' to update changelog") unless release
+          end
 
           release_notes_queue = Queue.new
           upload_worker = create_meta_upload_worker
