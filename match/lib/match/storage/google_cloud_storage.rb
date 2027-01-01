@@ -163,6 +163,9 @@ module Match
         self.working_directory = Dir.mktmpdir
 
         worker = FastlaneCore::QueueWorker.new do |(current_file, download_path)|
+          # Folders created in the Google Cloud console are listed as objects with a trailing slash
+          next if current_file.name.end_with?("/")
+
           FileUtils.mkdir_p(File.expand_path("..", download_path))
           UI.verbose("Downloading file from Google Cloud Storage '#{current_file.name}' on bucket #{self.bucket_name}")
           current_file.download(download_path)
