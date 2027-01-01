@@ -47,11 +47,16 @@ module Match
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_APP_DEVELOPMENT,
           Spaceship::ConnectAPI::Certificate::CertificateType::DEVELOPMENT
         ].join(',')
-      when :distribution, :enterprise
+      when :distribution
         certificate_type = [
           Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION,
           Spaceship::ConnectAPI::Certificate::CertificateType::MAC_APP_DISTRIBUTION,
           Spaceship::ConnectAPI::Certificate::CertificateType::DISTRIBUTION
+        ].join(',')
+      when :enterprise
+        # Enterprise distribution uses IOS_DISTRIBUTION; the Enterprise API rejects MAC_APP_DISTRIBUTION
+        certificate_type = [
+          Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
         ].join(',')
       when :developer_id_application
         certificate_type = [

@@ -49,7 +49,15 @@ describe Match do
       setup_fake_storage(repo_dir, config)
 
       expect(Spaceship::ConnectAPI).to receive(:login)
-      expect(Spaceship::ConnectAPI::Certificate).to receive(:all).and_return([mock_cert])
+      expect(Spaceship::ConnectAPI::Certificate).to receive(:all).with(
+        filter: {
+          certificateType: [
+            Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION,
+            Spaceship::ConnectAPI::Certificate::CertificateType::MAC_APP_DISTRIBUTION,
+            Spaceship::ConnectAPI::Certificate::CertificateType::DISTRIBUTION
+          ].join(',')
+        }
+      ).and_return([mock_cert])
       expect(fake_storage).to receive(:save_changes!).with(
         files_to_commit: [
           File.join(repo_dir, "certs", "distribution", "#{mock_cert.id}.cer"),
@@ -253,6 +261,31 @@ describe Match do
       expect(fake_storage).to receive(:clear_changes)
 
       Match::Importer.new.import_cert(developer_id_config, cert_path: cert_path, p12_path: p12_path)
+    end
+
+    it "filters only IOS_DISTRIBUTION certificates when the type is set to enterprise" do
+      config[:type] = "enterprise"
+
+      Dir.mktmpdir do |repo_dir|
+        setup_fake_storage(repo_dir, config)
+
+        expect(UI).to receive(:input).and_return("")
+        expect(Spaceship::ConnectAPI).to receive(:login)
+        expect(Spaceship::ConnectAPI::Certificate).to receive(:all).with(
+          filter: {
+            certificateType: Spaceship::ConnectAPI::Certificate::CertificateType::IOS_DISTRIBUTION
+          }
+        ).and_return([mock_cert])
+        expect(fake_storage).to receive(:save_changes!).with(
+          files_to_commit: [
+            File.join(repo_dir, "certs", "enterprise", "#{mock_cert.id}.cer"),
+            File.join(repo_dir, "certs", "enterprise", "#{mock_cert.id}.p12")
+          ]
+        )
+        expect(fake_storage).to receive(:clear_changes)
+
+        Match::Importer.new.import_cert(config, cert_path: cert_path, p12_path: p12_path)
+      end
     end
 
     def setup_fake_storage(repo_dir, config)
