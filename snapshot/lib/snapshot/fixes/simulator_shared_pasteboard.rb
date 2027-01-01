@@ -1,3 +1,4 @@
+require 'fastlane_core/command_executor'
 require_relative '../module'
 
 module Snapshot
@@ -9,7 +10,14 @@ module Snapshot
       def self.patch
         UI.verbose("Patching simulator to disable Pasteboard automatic sync")
 
-        Helper.backticks("defaults write com.apple.iphonesimulator PasteboardAutomaticSync -bool false", print: FastlaneCore::Globals.verbose?)
+        FastlaneCore::CommandExecutor.run(
+          "defaults", "write", "com.apple.iphonesimulator", "PasteboardAutomaticSync", "-bool", "false",
+          print_command: FastlaneCore::Globals.verbose?,
+          print_output: FastlaneCore::Globals.verbose?,
+          error: proc do |output|
+            UI.important("Could not disable simulator Pasteboard automatic sync: #{output.to_s.strip}")
+          end
+        )
       end
     end
   end

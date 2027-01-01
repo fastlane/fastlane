@@ -1,3 +1,4 @@
+require 'fastlane_core/command_executor'
 require_relative '../module'
 
 module Snapshot
@@ -15,7 +16,14 @@ module Snapshot
           simulator_name = simulator.name.tr("\s", "-")
           key = "SimulatorWindowLastScale-com.apple.CoreSimulator.SimDeviceType.#{simulator_name}"
 
-          Helper.backticks("defaults write '#{config_path}' '#{key}' '1.0'", print: FastlaneCore::Globals.verbose?)
+          FastlaneCore::CommandExecutor.run(
+            "defaults", "write", config_path, key, "1.0",
+            print_command: FastlaneCore::Globals.verbose?,
+            print_output: FastlaneCore::Globals.verbose?,
+            error: proc do |output|
+              UI.important("Could not set simulator zoom for '#{simulator.name}': #{output.to_s.strip}")
+            end
+          )
         end
       end
 
