@@ -169,7 +169,7 @@ describe Spaceship::ProvisioningProfile do
     it "Invalid profile with active status but expired date" do
       profile = Spaceship::ProvisioningProfile.all.first
       profile.status = 'Active'
-      profile.expires = Time.now.utc
+      profile.expires = Time.now.utc - 1
       expect(profile.valid?).to eq(false)
     end
   end
