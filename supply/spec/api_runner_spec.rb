@@ -140,6 +140,72 @@ describe Supply::ApiRunner do
     end
   end
 
+  it 'returns a rate limit error without retrying' do
+    stub = stub_request(:get, "#{api}/reviews")
+           .to_return(status: 403, body: '{"error":{"message":"Slow down.","errors":[{"reason":"rateLimitExceeded"}]}}', headers: json)
+
+    expect { run(method: 'GET', path: '/androidpublisher/v3/applications/com.example/reviews') }.to raise_error(FastlaneCore::Interface::FastlaneError, "Google Api Error: 403 - Slow down.")
+    expect(stub).to have_been_requested.once
+  end
+
+  describe 'quota project' do
+    let(:path) { '/androidpublisher/v3/applications/com.example/reviews' }
+    let(:credentials) { JSON.parse(File.read(fixture_file("sample-authorized-user.json"))).merge('quota_project_id' => 'credentials-project') }
+
+    before do
+      # authorized_user credentials without a project id run `gcloud config config-helper`, which writes to ~/.config/gcloud.
+      allow(Google::Auth::CredentialsLoader).to receive(:load_gcloud_project_id).and_return(nil)
+      stub_request(:post, "https://oauth2.googleapis.com/token")
+        .to_return(status: 200, body: '{"access_token":"a-token","token_type":"Bearer","expires_in":3600}', headers: json)
+    end
+
+    # The quota project header of the request sent with these credentials.
+    def quota_project_sent(credentials, env: nil, default_credentials: true)
+      sent = nil
+      stub_request(:get, "#{api}/reviews").to_return do |request|
+        sent = request.headers['X-Goog-User-Project']
+        { status: 200, body: '{}', headers: json }
+      end
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, 'credentials.json')
+        File.write(file, credentials.to_json)
+        env_values = { 'GOOGLE_CLOUD_QUOTA_PROJECT' => env, 'GOOGLE_APPLICATION_CREDENTIALS' => default_credentials ? file : nil, 'SUPPLY_JSON_KEY' => nil, 'SUPPLY_JSON_KEY_DATA' => nil }
+        FastlaneSpec::Env.with_env_values(env_values) do
+          Supply::ApiRunner.new(method: 'GET', path: path, json_key: default_credentials ? nil : file).run
+        end
+      end
+      return sent
+    end
+
+    it 'is the one in the Application Default Credentials' do
+      expect(quota_project_sent(credentials)).to eq('credentials-project')
+    end
+
+    it 'is the one in the json_key' do
+      expect(quota_project_sent(credentials, default_credentials: false)).to eq('credentials-project')
+    end
+
+    it 'is GOOGLE_CLOUD_QUOTA_PROJECT when the Application Default Credentials have none' do
+      expect(quota_project_sent(credentials.reject { |key| key == 'quota_project_id' }, env: 'env-project')).to eq('env-project')
+    end
+
+    it 'is GOOGLE_CLOUD_QUOTA_PROJECT over the one in the Application Default Credentials' do
+      expect(quota_project_sent(credentials, env: 'env-project')).to eq('env-project')
+    end
+
+    it 'ignores an empty GOOGLE_CLOUD_QUOTA_PROJECT' do
+      expect(quota_project_sent(credentials, env: '')).to eq('credentials-project')
+    end
+
+    it 'ignores GOOGLE_CLOUD_QUOTA_PROJECT with a json_key' do
+      expect(quota_project_sent(credentials, env: 'env-project', default_credentials: false)).to eq('credentials-project')
+    end
+
+    it 'is not sent when there is none' do
+      expect(quota_project_sent(credentials.reject { |key| key == 'quota_project_id' })).to be_nil
+    end
+  end
+
   it 'rejects invalid input before sending a request' do
     expect { run(method: 'HEAD', path: '/androidpublisher/v3/x') }.to raise_error(FastlaneCore::Interface::FastlaneError, /Unsupported method/)
     expect { run(method: 'GET', path: '/androidpublisher/v3/x', body: '{}') }.to raise_error(FastlaneCore::Interface::FastlaneError, /GET takes no --body/)
