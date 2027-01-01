@@ -1,3 +1,4 @@
+require 'fastimage'
 require 'spaceship'
 require_relative 'module'
 
@@ -6,7 +7,8 @@ module Deliver
     ASSET_CATEGORY = 'CREATIVE_ASSETS'.freeze
     FEATURE_ID = 'APP_STORE_VERSIONS'.freeze
     PLACEMENT_TYPES = %w[PRODUCT_PAGE_HEADER_ASSET APP_STORE_SEARCH_RESULTS_ASSET].freeze
-    REQUIRED_KEYS = %i[locale path placement_type placement_group].freeze
+    REQUIRED_KEYS = %i[locale path placement_type].freeze
+    OPTIONAL_KEYS = %i[placement_group].freeze
     EDITABLE_VERSION_STATES = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED INVALID_BINARY].freeze
 
     def self.validate(entries)
@@ -14,17 +16,25 @@ module Deliver
       entries.each do |entry|
         UI.user_error!('Each creative_assets entry must be a Hash') unless entry.kind_of?(Hash)
         entry = entry.transform_keys(&:to_sym)
-        UI.user_error!("Unknown creative_assets keys: #{entry.keys - REQUIRED_KEYS}") unless (entry.keys - REQUIRED_KEYS).empty?
+        UI.user_error!("Unknown creative_assets keys: #{entry.keys - REQUIRED_KEYS - OPTIONAL_KEYS}") unless (entry.keys - REQUIRED_KEYS - OPTIONAL_KEYS).empty?
         REQUIRED_KEYS.each do |key|
           UI.user_error!("creative_assets requires a nonempty #{key}") unless entry[key].kind_of?(String) && !entry[key].strip.empty?
+        end
+        if entry.key?(:placement_group) && !(entry[:placement_group].kind_of?(String) && !entry[:placement_group].strip.empty?)
+          UI.user_error!('creative_assets requires a nonempty placement_group when one is given')
         end
         UI.user_error!("Unsupported creative asset placement_type: #{entry[:placement_type]}") unless PLACEMENT_TYPES.include?(entry[:placement_type])
         UI.user_error!("Could not find creative asset '#{entry[:path]}'") unless File.file?(entry[:path])
         UI.user_error!('Creative assets currently support PNG or JPEG images') unless %w[.png .jpg .jpeg].include?(File.extname(entry[:path]).downcase)
-        target = entry.values_at(:locale, :placement_type, :placement_group)
-        UI.user_error!("Duplicate creative asset target: #{target.join(' / ')}") if targets.include?(target)
-        targets << target
+        # An entry without a group gets one from its size later; placement_plans checks it then.
+        check_duplicate_target(targets, entry) if entry[:placement_group]
       end
+    end
+
+    def self.check_duplicate_target(targets, entry)
+      target = entry.values_at(:locale, :placement_type, :placement_group)
+      UI.user_error!("Duplicate creative asset target: #{target.join(' / ')}") if targets.include?(target)
+      targets << target
     end
 
     def check(options)
@@ -62,8 +72,11 @@ module Deliver
       UI.user_error!('Apple returned no asset library reference data') unless reference
 
       # Check every target before uploading files or removing existing placements.
+      targets = []
       entries.filter_map do |entry|
         entry = entry.transform_keys(&:to_sym)
+        entry = entry.merge(placement_group: resolve_placement_group(reference, entry)) unless entry[:placement_group]
+        self.class.check_duplicate_target(targets, entry)
         specs = compatible_specs(reference, entry)
         localization = localizations.find { |item| item.locale == entry[:locale] }
         next if allow_missing_localizations && !localization
@@ -75,6 +88,33 @@ module Deliver
         end
         { entry:, localization:, specs:, existing: }
       end
+    end
+
+    # Without a placement_group, use the one group that Apple's reference data allows for the
+    # placement type and that accepts an image of the file's exact size. Anything but exactly one
+    # such group stops before anything is uploaded.
+    def resolve_placement_group(reference, entry)
+      width, height = FastImage.size(entry[:path])
+      UI.user_error!("Cannot read the size of '#{entry[:path]}'; set placement_group explicitly") unless width && height
+
+      feature = Array(reference.features).find { |item| item['featureId'] == FEATURE_ID }
+      policy = Array(feature&.dig('placementPolicies')).find { |item| item['placementType'] == entry[:placement_type] }
+      allowed = Array(policy&.dig('groupLimits')).select { |group| group['maxCount'].to_i > 0 }.flat_map { |group| Array(group['groupIds']) }
+      specs = Array(reference.image_specs).to_h { |spec| [spec['specId'], spec] }
+      type = Array(reference.placement_types).find { |item| item['placementTypeId'] == entry[:placement_type] }
+      mappings = Array(type&.dig('specMappings'))
+
+      fits = lambda do |spec_id|
+        dimensions = specs.dig(spec_id, 'dimensions')
+        dimensions && width.between?(dimensions['minWidth'].to_i, dimensions['maxWidth'].to_i) &&
+          height.between?(dimensions['minHeight'].to_i, dimensions['maxHeight'].to_i)
+      end
+      groups = mappings.select { |item| allowed.include?(item['placementGroupId']) && Array(item['specs']).any?(&fits) }
+                       .map { |item| item['placementGroupId'] }.uniq
+      return groups.first if groups.size == 1
+
+      UI.user_error!("'#{File.basename(entry[:path])}' (#{width}x#{height}) fits #{groups.size} #{entry[:placement_type]} placement groups #{groups.inspect}, not one; set placement_group explicitly. " \
+                     "Groups in Apple's reference data: #{mappings.map { |item| item['placementGroupId'] }.inspect}")
     end
 
     def compatible_specs(reference, entry)

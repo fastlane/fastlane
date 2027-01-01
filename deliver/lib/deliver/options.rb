@@ -143,7 +143,7 @@ module Deliver
 
         # Product page header and organic search result images
         FastlaneCore::ConfigItem.new(key: :creative_assets,
-                                     description: "Creative image placements, each with locale, path, placement_type and placement_group",
+                                     description: "Creative image placements, each with locale, path and placement_type, and optionally placement_group (when omitted, the one group that accepts the image's size according to Apple's reference data)",
                                      type: Array,
                                      optional: true,
                                      conflicting_options: [:edit_live, :use_live_version],
