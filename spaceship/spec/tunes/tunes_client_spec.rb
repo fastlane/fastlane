@@ -30,6 +30,102 @@ describe Spaceship::TunesClient do
     end
   end
 
+  describe 'the password' do
+    let(:user) { 'spaceship@krausefx.com' }
+    let(:session_url) { "https://appstoreconnect.apple.com/olympus/v1/session" }
+    let(:sign_in) { a_request(:post, "https://idmsa.apple.com/appleauth/auth/signin/complete?isRememberMeEnabled=false") }
+
+    around do |example|
+      FastlaneSpec::Env.with_env_values('FASTLANE_PASSWORD' => nil, 'DELIVER_PASSWORD' => nil) { example.run }
+    end
+
+    before do
+      ENV.delete('DELIVER_PASSWORD') # set before every spaceship example
+    end
+
+    [Spaceship::TunesClient, Spaceship::PortalClient].each do |client_class|
+      context "with #{client_class}" do
+        subject { client_class.new }
+
+        [:load_session_from_file, :load_session_from_env].each do |source|
+          it "is not needed with a valid session (#{source})" do
+            allow(subject).to receive(source).and_return(true)
+            allow(subject).to receive(:cookie).and_return("myacinfo=abcdef")
+            expect_any_instance_of(CredentialsManager::AccountManager).not_to receive(:password)
+
+            expect(subject.login(user)).to eq(true)
+            expect(sign_in).not_to have_been_made
+          end
+        end
+
+        it 'is needed without a saved session' do
+          expect_any_instance_of(CredentialsManager::AccountManager).to receive(:password).once.and_return('so_secret')
+          expect(subject).to receive(:perform_login_method).with(user, 'so_secret', nil).and_call_original
+
+          subject.login(user)
+          expect(sign_in).to have_been_made.once
+        end
+
+        it 'is needed when the saved session is not valid anymore' do
+          allow(subject).to receive(:load_session_from_file).and_return(true)
+          stub_request(:get, session_url).to_return({ status: 401 }, { status: 200, body: TunesStubbing.itc_read_fixture_file('olympus_session.json'), headers: { 'Content-Type' => 'application/json' } })
+          expect_any_instance_of(CredentialsManager::AccountManager).to receive(:password).once.and_return('so_secret')
+
+          subject.login(user)
+          expect(sign_in).to have_been_made.once
+        end
+
+        it 'stops the login when it is needed and cannot be asked for' do
+          allow_any_instance_of(CredentialsManager::AccountManager).to receive(:password).and_raise("Missing password")
+
+          expect { subject.login(user) }.to raise_error("Missing password")
+          expect(sign_in).not_to have_been_made
+        end
+      end
+    end
+
+    it 'cannot be blank without a valid session' do
+      expect { subject.login(user, ' ') }.to raise_error(Spaceship::NoUserCredentialsError, "No login data provided")
+      expect(sign_in).not_to have_been_made
+    end
+
+    def end_session
+      olympus_session = { status: 200, body: TunesStubbing.itc_read_fixture_file('olympus_session.json'), headers: { 'Content-Type' => 'application/json' } }
+      stub_request(:get, session_url).to_return({ status: 401 }, olympus_session)
+      stub_request(:get, "https://appstoreconnect.apple.com/ends").to_return({ status: 401 }, { status: 200, body: "ok" })
+      expect(subject.request(:get, "https://appstoreconnect.apple.com/ends").body).to eq("ok")
+    end
+
+    it 'is needed once the valid session it started with ends' do
+      allow(subject).to receive(:load_session_from_file).and_return(true)
+      subject.login(user)
+
+      expect_any_instance_of(CredentialsManager::AccountManager).to receive(:password).once.and_return('so_secret')
+      end_session
+      expect(sign_in).to have_been_made.once
+    end
+
+    it 'is the one the environment had at the login, also with a valid session' do
+      allow(subject).to receive(:load_session_from_file).and_return(true)
+      expect_any_instance_of(CredentialsManager::AccountManager).not_to receive(:password)
+      ENV['FASTLANE_PASSWORD'] = 'at_login'
+      subject.login(user)
+
+      ENV['FASTLANE_PASSWORD'] = 'changed'
+      expect(subject).to receive(:perform_login_method).with(user, 'at_login', nil).and_call_original
+      end_session
+    end
+
+    it 'can be entered again when Apple refuses it' do
+      stub_request(:post, "https://idmsa.apple.com/appleauth/auth/signin/complete?isRememberMeEnabled=false").to_return({ status: 401 }, { status: 200 })
+      allow_any_instance_of(CredentialsManager::AccountManager).to receive(:password).and_return('so_secret')
+      expect_any_instance_of(CredentialsManager::AccountManager).to receive(:invalid_credentials).once.and_return(true)
+
+      subject.login(user)
+      expect(sign_in).to have_been_made.twice
+    end
+  end
+
   describe 'when Apple refuses the sign-in' do
     # signin/complete bodies: the 401 recorded against Apple on 2026-10-01, the 403s reported in #14387 (2019)
     def stub_sign_in(status, body, content_type: 'application/json')

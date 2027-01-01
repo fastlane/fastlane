@@ -388,16 +388,17 @@ module Spaceship
 
         keychain_entry = CredentialsManager::AccountManager.new(user: user, password: password)
         user ||= keychain_entry.user
-        password = keychain_entry.password(ask_if_missing: !Spaceship::Globals.check_session)
+        password ||= keychain_entry.fetch_password_from_env # the Keychain and the prompt wait until the password is needed
       end
 
-      if user.to_s.strip.empty? || password.to_s.strip.empty?
+      if user.to_s.strip.empty?
         exit_with_session_state(user, false) if Spaceship::Globals.check_session
         raise NoUserCredentialsError.new, "No login data provided"
       end
 
       self.user = user
       @password = password
+      @keychain_entry = keychain_entry
       begin
         do_login(user, password) # calls `send_login_request` in sub class (which then will redirect back here to `send_shared_login_request`, below)
       rescue InvalidUserCredentialsError => ex
@@ -581,6 +582,8 @@ module Spaceship
       # If the session is valid no need to attempt to generate a new one.
       return true if has_valid_session
 
+      password = password_for_new_session(password)
+
       begin
         # The below workaround is only needed for 2 step verified machines
         # Due to escaping of cookie values we have a little workaround here
@@ -644,6 +647,14 @@ module Spaceship
       end
     end
     # rubocop:enable Metrics/PerceivedComplexity
+
+    # Only called without a valid session: getting the password can ask for it, or fail on CI
+    def password_for_new_session(password)
+      password = @keychain_entry.password if password.to_s.empty? && @keychain_entry
+      raise NoUserCredentialsError.new, "No login data provided" if password.to_s.strip.empty?
+
+      password
+    end
 
     def perform_login_method(user, password, modified_cookie)
       do_legacy_signin = Spaceship::Globals.env_truthy?('FASTLANE_USE_LEGACY_PRE_SIRP_AUTH')
