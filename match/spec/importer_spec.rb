@@ -145,6 +145,31 @@ describe Match do
       Match::Importer.new.import_cert(config, cert_path: nil, p12_path: nil, profile_path: osx_profile_path)
     end
 
+    # See Match::Runner#fetch_provisioning_profile
+    {
+      "tvos" => "AppStore_tools.fastlane.app_tvos.mobileprovision",
+      "catalyst" => "AppStore_tools.fastlane.app_catalyst.provisionprofile",
+      "macos" => "AppStore_tools.fastlane.app.provisionprofile"
+    }.each do |platform, expected_profile_name|
+      it "imports a #{platform} profile under the name the runner looks for" do
+        config[:platform] = platform
+        profile_path = platform == "tvos" ? ios_profile_path : osx_profile_path
+
+        repo_dir = Dir.mktmpdir
+        setup_fake_storage(repo_dir, config)
+
+        expect(UI).to receive(:input).twice.and_return("")
+        expect(fake_storage).to receive(:save_changes!).with(
+          files_to_commit: [
+            File.join(repo_dir, "profiles", "appstore", expected_profile_name)
+          ]
+        )
+        expect(fake_storage).to receive(:clear_changes)
+
+        Match::Importer.new.import_cert(config, cert_path: nil, p12_path: nil, profile_path: profile_path)
+      end
+    end
+
     context "with the paths given as options" do
       it "imports a .cert, .p12 and .mobileprovision without prompting" do
         config[:import_certificate_file_path] = cert_path

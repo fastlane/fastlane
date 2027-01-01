@@ -132,8 +132,12 @@ module Match
         FileUtils.mkdir_p(output_dir_profiles)
         bundle_id = FastlaneCore::ProvisioningProfile.bundle_id(profile_path)
         profile_extension = FastlaneCore::ProvisioningProfile.profile_extension(profile_path)
-        profile_type_name = Match::Generator.profile_type_name(prov_type)
-        dest_profile_path = File.join(output_dir_profiles, "#{profile_type_name}_#{bundle_id}#{profile_extension}")
+        names = [Match::Generator.profile_type_name(prov_type), bundle_id]
+        # Same name as Match::Runner#fetch_provisioning_profile looks for
+        if params[:platform].to_s == :tvos.to_s || params[:platform].to_s == :catalyst.to_s
+          names.push(params[:platform])
+        end
+        dest_profile_path = File.join(output_dir_profiles, "#{names.join('_')}#{profile_extension}")
         files_to_commit.push(dest_profile_path)
         IO.copy_stream(profile_path, dest_profile_path)
       end
