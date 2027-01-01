@@ -8,6 +8,10 @@ module Fastlane
       def self.run(params)
         UI.message("Getting release on GitHub (#{params[:server_url]}/#{params[:url]}: #{params[:version]})")
 
+        # GitHub doesn't return drafts by their tag, those are only in the list of releases
+        release = find_release_by_tag(params)
+        return release_found(release) if release
+
         GithubApiAction.run(
           server_url: params[:server_url],
           api_token: params[:api_token],
@@ -33,15 +37,36 @@ module Fastlane
           json.each do |current|
             next unless current['tag_name'] == params[:version]
 
-            # Found it
-            Actions.lane_context[SharedValues::GET_GITHUB_RELEASE_INFO] = current
-            UI.message("Version is already live on GitHub.com 🚁")
-            return current
+            return release_found(current)
           end
         end
 
         UI.important("Couldn't find GitHub release #{params[:version]}")
         return nil
+      end
+
+      def self.find_release_by_tag(params)
+        require 'erb'
+
+        GithubApiAction.run(
+          server_url: params[:server_url],
+          api_token: params[:api_token],
+          api_bearer: params[:api_bearer],
+          http_method: 'GET',
+          path: "repos/#{params[:url]}/releases/tags/#{ERB::Util.url_encode(params[:version])}",
+          error_handlers: {
+            # `run` reports the problem if the release isn't in the list either
+            '*' => proc { return nil }
+          }
+        ) do |result|
+          return result[:json]
+        end
+      end
+
+      def self.release_found(release)
+        Actions.lane_context[SharedValues::GET_GITHUB_RELEASE_INFO] = release
+        UI.message("Version is already live on GitHub.com 🚁")
+        return release
       end
 
       #####################################################
