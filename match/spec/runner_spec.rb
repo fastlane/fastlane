@@ -1198,6 +1198,97 @@ describe Match do
       end
     end
 
+    describe '#fetch_provisioning_profile with several certificates in storage' do
+      let(:runner) { Match::Runner.new }
+      let(:dir) { Dir.mktmpdir }
+      let(:profile_path) { File.join(dir, "profiles", "appstore", "AppStore_com.test.app.mobileprovision") }
+      let(:certificates) { ["FIRST11111", "SECOND2222"].to_h { |id| [id, create_certificate(id)] } }
+
+      def create_certificate(name)
+        key = OpenSSL::PKey::RSA.new(2048)
+        certificate = OpenSSL::X509::Certificate.new
+        certificate.subject = certificate.issuer = OpenSSL::X509::Name.parse("/CN=#{name}")
+        certificate.not_before = Time.now
+        certificate.not_after = Time.now + 3600
+        certificate.public_key = key.public_key
+        certificate.sign(key, OpenSSL::Digest.new("SHA256"))
+      end
+
+      def fetch_profile(**options)
+        values = { app_identifier: "com.test.app", type: "appstore", git_url: "https://example.com" }.merge(options)
+        config = FastlaneCore::Configuration.create(Match::Options.available_options, values)
+        runner.send(:fetch_provisioning_profile, params: config, profile_type: nil, certificate_id: "SECOND2222", app_identifier: "com.test.app")
+      end
+
+      def stub_profile_certificates(*ids)
+        allow(FastlaneCore::ProvisioningProfile).to receive(:parse).and_return({
+          "UUID" => "uuid",
+          "Name" => "match AppStore com.test.app",
+          "TeamIdentifier" => ["TEAM"],
+          "DeveloperCertificates" => ids.map { |id| StringIO.new(certificates[id].to_der) }
+        })
+      end
+
+      before do
+        FileUtils.mkdir_p([File.join(dir, "certs", "distribution"), File.dirname(profile_path)])
+        certificates.each { |id, certificate| File.binwrite(File.join(dir, "certs", "distribution", "#{id}.cer"), certificate.to_der) }
+        File.write(profile_path, "profile")
+
+        runner.files_to_commit = []
+        allow(runner).to receive(:prefixed_working_directory).and_return(dir)
+        allow(FastlaneCore::Helper).to receive(:mac?).and_return(false)
+        allow(Match::Utils).to receive(:fill_environment)
+      end
+
+      after { FileUtils.remove_entry(dir) }
+
+      it "recreates a profile that doesn't include the selected certificate" do
+        stub_profile_certificates("FIRST11111")
+        expect(Match::Generator).to receive(:generate_provisioning_profile).with(hash_including(certificate_id: "SECOND2222", force: true)).and_return(profile_path)
+
+        fetch_profile
+        expect(runner.files_to_commit).to eq([profile_path])
+      end
+
+      it "deletes the old profile on the portal before it recreates the profile" do
+        stub_profile_certificates("FIRST11111")
+        portal_profile = instance_double(Spaceship::ConnectAPI::Profile)
+        runner.spaceship = instance_double(Match::SpaceshipEnsure)
+        runner.cache = instance_double(Match::Portal::Cache, portal_profile: portal_profile, forget_portal_profile: nil)
+
+        expect(portal_profile).to receive(:delete!).once.ordered
+        expect(Match::Generator).to receive(:generate_provisioning_profile).ordered.and_return(profile_path)
+
+        fetch_profile
+      end
+
+      it "warns about a profile that doesn't include the selected certificate in readonly mode" do
+        stub_profile_certificates("FIRST11111")
+        expect(Match::Generator).not_to receive(:generate_provisioning_profile)
+        allow(FastlaneCore::UI).to receive(:important)
+        expect(FastlaneCore::UI).to receive(:important).with(/doesn't include the certificate 'SECOND2222'/)
+        expect(FastlaneCore::UI).to receive(:important).with(/Run match without `readonly` to recreate the profile/)
+
+        expect(fetch_profile(readonly: true)).to eq("uuid")
+      end
+
+      it "mentions force_for_new_certificates in readonly mode with include_all_certificates" do
+        stub_profile_certificates("FIRST11111")
+        allow(FastlaneCore::UI).to receive(:important)
+        expect(FastlaneCore::UI).to receive(:important).with(/Run match without `readonly` and with `force_for_new_certificates` to recreate the profile/)
+
+        expect(fetch_profile(readonly: true, include_all_certificates: true)).to eq("uuid")
+      end
+
+      it "keeps a profile that includes the selected certificate" do
+        stub_profile_certificates("FIRST11111", "SECOND2222")
+        expect(Match::Generator).not_to receive(:generate_provisioning_profile)
+
+        expect(fetch_profile).to eq("uuid")
+        expect(runner.files_to_commit).to be_empty
+      end
+    end
+
     describe '#fetch_certificate output_path' do
       let(:runner) { Match::Runner.new }
 

@@ -374,6 +374,20 @@ module Match
         end
       end
 
+      if stored_profile_path && !force && !profile_includes_certificate?(stored_profile_path, prov_type: prov_type, certificate_id: certificate_id, keychain_path: keychain_path)
+        if params[:readonly]
+          UI.important("Provisioning profile '#{File.basename(stored_profile_path)}' doesn't include the certificate '#{certificate_id}', signing with it may fail")
+          # A profile for all certificates is only recreated with this option
+          required_option = " and with `force_for_new_certificates`" if params[:include_all_certificates]
+          UI.important("Run match without `readonly`#{required_option} to recreate the profile, or use `certificate_id` to select the certificate of the profile")
+        else
+          UI.important("Provisioning profile '#{File.basename(stored_profile_path)}' doesn't include the certificate '#{certificate_id}', recreating it")
+          force = true
+          # sigh only deletes a profile that includes the selected certificate: this one would stay, and keep its name
+          portal_profile&.delete!
+        end
+      end
+
       is_new_profile_created = false
       if stored_profile_path.nil? || force
         if params[:readonly]
@@ -465,6 +479,19 @@ module Match
       return uuid
     end
     # rubocop:enable Metrics/PerceivedComplexity
+
+    # @return [Boolean] false if the profile was created for other certificates than the one that was selected
+    def profile_includes_certificate?(profile_path, prov_type:, certificate_id:, keychain_path: nil)
+      # Not set when the profile is meant to include all certificates
+      return true if certificate_id.nil?
+
+      cert_path = File.join(prefixed_working_directory, "certs", Match.cert_type_sym(prov_type).to_s, "#{certificate_id}.cer")
+      return true unless File.exist?(cert_path)
+
+      certificate = OpenSSL::X509::Certificate.new(File.binread(cert_path))
+      profile = FastlaneCore::ProvisioningProfile.parse(profile_path, keychain_path)
+      profile["DeveloperCertificates"].any? { |data| OpenSSL::X509::Certificate.new(data.string).to_der == certificate.to_der }
+    end
   end
   # rubocop:enable Metrics/ClassLength
 end
