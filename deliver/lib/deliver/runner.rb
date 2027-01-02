@@ -59,6 +59,9 @@ module Deliver
         return
       end
 
+      if options[:discover_creative_assets] && !options[:custom_product_page_id]
+        options[:creative_assets] ||= Loader.load_creative_assets(options[:metadata_path], options[:ignore_language_directory_validation])
+      end
       if options[:creative_assets]&.any? && (options[:edit_live] || options[:use_live_version])
         UI.user_error!("'creative_assets' requires an editable version and cannot be used with 'edit_live' or 'use_live_version'.")
       end
