@@ -50,6 +50,70 @@ describe Match do
       end
     end
 
+    describe '#save_changes!' do
+      let(:secure_files_url) { 'https://gitlab.example.com/api/v4/projects/sample%2Fproject/secure_files' }
+      let(:list_url) { "#{secure_files_url}?per_page=100" }
+
+      it 'deletes and re-uploads existing profiles and match_version.txt' do
+        storage = described_class.new(
+          api_v4_url: 'https://gitlab.example.com/api/v4',
+          project_id: 'sample/project',
+          private_token: 'abc123'
+        )
+        profile_rel_path = 'TEAMID/profiles/appstore/AppStore_com.example.app.provisionprofile'
+        events = []
+
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 200, body: [
+            { id: 1, name: profile_rel_path },
+            { id: 2, name: 'match_version.txt' }
+          ].to_json)
+
+        stub_request(:delete, "#{secure_files_url}/1").
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do
+            events << [:delete, 1]
+            { status: 204, body: '' }
+          end
+
+        stub_request(:delete, "#{secure_files_url}/2").
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do
+            events << [:delete, 2]
+            { status: 204, body: '' }
+          end
+
+        next_id = 10
+        stub_request(:post, secure_files_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do |req|
+            uploaded_name = req.body[/name="name"\r\n\r\n([^\r\n]+)/, 1]
+            events << [:post, uploaded_name]
+            next_id += 1
+            { status: 201, body: { id: next_id, name: uploaded_name }.to_json }
+          end
+
+        Dir.mktmpdir do |parent|
+          wd = File.join(parent, 'wd')
+          profile_path = File.join(wd, profile_rel_path)
+          FileUtils.mkdir_p(File.dirname(profile_path))
+          File.write(profile_path, 'new-profile-data')
+          File.write(File.join(wd, 'match_version.txt'), '0.0.1')
+
+          storage.working_directory = wd
+          storage.save_changes!(files_to_commit: [profile_path])
+        end
+
+        expect(events).to eq([
+                               [:delete, 1],
+                               [:post, profile_rel_path],
+                               [:delete, 2],
+                               [:post, 'match_version.txt']
+                             ])
+      end
+    end
+
     describe '#delete_files' do
       let(:file_names) do
         [

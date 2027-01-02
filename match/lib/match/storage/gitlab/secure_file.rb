@@ -55,11 +55,7 @@ module Match
         end
 
         def delete
-          url = URI(file_url)
-
-          request = Net::HTTP::Delete.new(url.request_uri)
-
-          @client.execute_request(url, request)
+          @client.delete_file(self)
         end
       end
     end
