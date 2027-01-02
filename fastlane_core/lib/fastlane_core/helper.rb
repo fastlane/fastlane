@@ -447,6 +447,60 @@ module FastlaneCore
     # files
     #
 
+    # The path for Ruby to use (File.exist?, messages, file access). By default a leading ~ is expanded
+    # as a shell does and the rest is kept as written, for the tool to resolve. absolute: true also uses
+    # File.expand_path, for a command that runs from another directory. An unknown ~user is kept as written
+    def self.resolve_path(path, absolute: false)
+      path = path.to_s
+      UI.user_error!("The path is empty") if path.empty?
+
+      path = expand_tilde(path)
+      # A ~ still there is an unknown ~user, which File.expand_path would raise for
+      return path if !absolute || path.start_with?("~")
+
+      File.expand_path(path)
+    end
+
+    # resolve_path, escaped for a shell command
+    def self.shell_path(path, absolute: false)
+      resolve_path(path, absolute: absolute).shellescape
+    end
+
+    # Only the ~ part is expanded: File.expand_path would also drop a/.. without looking at a, which
+    # changes where a path through a symlink points
+    def self.expand_tilde(path)
+      return path unless path.start_with?("~")
+
+      prefix, rest = path.split("/", 2)
+      home = tilde_directory(prefix)
+      # A shell also leaves the ~ as written when it has nothing to expand it to
+      return path if home.nil?
+
+      rest.nil? ? home : File.join(home, rest)
+    end
+    private_class_method :expand_tilde
+
+    # The directory a shell expands ~, ~+, ~- or ~user to, or nil if there is none
+    def self.tilde_directory(prefix)
+      case prefix
+      when "~"
+        home = ENV["HOME"].to_s
+        # Dir.home refuses a relative $HOME, which a shell uses as it is. Otherwise it's Dir.home, which
+        # also writes a Windows $HOME with / as File.expand_path does
+        home.empty? || File.absolute_path?(home) ? Dir.home : home
+      when "~+"
+        Dir.pwd
+      when "~-"
+        ENV["OLDPWD"] unless ENV["OLDPWD"].to_s.empty?
+      else
+        File.expand_path(prefix)
+      end
+    rescue ArgumentError
+      # No such user, or no home directory
+      nil
+    end
+    private_class_method :tilde_directory
+
     # checks if a given path is an executable file
     def self.executable?(cmd_path)
       if !cmd_path || File.directory?(cmd_path)
