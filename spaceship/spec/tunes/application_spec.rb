@@ -191,6 +191,24 @@ describe Spaceship::Application do
       end
     end
 
+    describe "build trains" do
+      before do
+        connect_builds = ["1.0", "1.1", "1.1"].map { |version| double("Build", app_version: version, to_testflight_build: "build of #{version}") }
+        allow(Spaceship::ConnectAPI::Build).to receive(:all).with(app_id: app.apple_id, sort: "uploadedDate", platform: "IOS").and_return(connect_builds)
+      end
+
+      it "#build_trains returns a hash of versions and builds" do
+        expect(app.build_trains).to be_kind_of(Hash)
+        expect(app.build_trains).to eq({ "1.0" => ["build of 1.0"], "1.1" => ["build of 1.1", "build of 1.1"] })
+      end
+
+      it "#all_build_train_numbers returns the versions without a deprecation warning" do
+        numbers = nil
+        expect { numbers = app.all_build_train_numbers }.not_to output.to_stderr
+        expect(numbers).to eq(["1.0", "1.1"])
+      end
+    end
+
     describe "Access app_versions" do
       describe "#edit_version" do
         it "returns the edit version if there is an edit version" do

@@ -167,6 +167,11 @@ describe Spaceship::TestFlight::Build do
       end.to change(build, :bundle_id).from(nil).to('some-bundle-id')
     end
 
+    it 'serialises to the same JSON on its own and inside a collection' do
+      expect(JSON.parse(build.to_json)).to include('id' => 1, 'bundleId' => 'some-bundle-id')
+      expect([build].to_json).to eq("[#{build.to_json}]")
+    end
+
     context 'submission state' do
       it 'is ready to submit' do
         mock_client_response(:get_build) do
