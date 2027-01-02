@@ -10,6 +10,11 @@ module Spaceship
     # only a person should change.
     class RegulatedMedicalDeviceDeclaredError < StandardError; end
 
+    # Raised by App#declare_no_compliance_requirement when it cannot answer without
+    # guessing: the requirement already has an answer other than "No", or its form is
+    # not the single Yes/No question spaceship knows. Nothing is saved.
+    class ComplianceRequirementError < StandardError; end
+
     class App
       include Spaceship::ConnectAPI::Model
 
@@ -491,6 +496,79 @@ module Spaceship
           "medicalDeviceData" => (data["medicalDeviceData"] || {}).merge("declaration" => "no")
         )
         client.post_compliance_requirement_form(requirement_id: requirement["id"], app_id: id, form: form)
+        return true
+      end
+
+      #
+      # App Compliance requirements (mainland China)
+      # Only available with Apple ID auth
+      #
+
+      # The App Compliance requirements App Store Connect asks for an app available
+      # in mainland China, by the `formName` its service reports. `declaration_field`
+      # is the key, inside the label of the form's field, of the Yes/No question.
+      APP_COMPLIANCE_REQUIREMENTS = {
+        security_assessment: { form_name: "SECURITYASF395E", declaration_field: "doesyourap2852f" },
+        ai_generated_content: { form_name: "AIGENERATEFD1DE", declaration_field: "doesyourap268df2" }
+      }
+      # What the service reports for a requirement nobody has answered yet, and for
+      # one saved as "No".
+      APP_COMPLIANCE_UNANSWERED_STATUS = "PENDING_COLLECT"
+      APP_COMPLIANCE_DECLARED_NO_STATUS = "COLLECTED_VERIFY_NOT_NECESSARY"
+
+      # Every App Compliance requirement of the app, answered or not, as an Array of
+      # Hashes ("id", "formName", "status", "isRequired", "countries", "formId",
+      # "dateSigned", ...). An unanswered one is "PENDING_COLLECT" with no "formId".
+      def compliance_requirements(client: nil)
+        client ||= Spaceship::ConnectAPI
+        resp = client.get_app_compliance_requirements(app_id: id)
+        # The service leaves `data` out for an app with none, which can leave no response body at all
+        return resp&.body&.dig("data") || []
+      end
+
+      # Answers "No" to an App Compliance requirement, `:security_assessment` or
+      # `:ai_generated_content` (or the "formName" Apple reports for them), the way
+      # the web UI does: the answer is sent as a draft until the form asks for
+      # nothing more, then saved. Returns false when there is nothing to do (Apple
+      # does not list the requirement for this app, or it is already "No").
+      #
+      # Only answers a requirement nobody has answered yet. A "Yes" carries evidence
+      # only a person should provide, so any other answer, and a form that asks for
+      # more than the Yes/No question, raises ComplianceRequirementError and saves nothing.
+      def declare_no_compliance_requirement(requirement, client: nil)
+        client ||= Spaceship::ConnectAPI
+        definition = APP_COMPLIANCE_REQUIREMENTS[requirement.to_s.to_sym] || APP_COMPLIANCE_REQUIREMENTS.values.find { |known| known[:form_name] == requirement.to_s }
+        raise ArgumentError, "Unknown App Compliance requirement #{requirement.inspect}; use one of #{APP_COMPLIANCE_REQUIREMENTS.keys.map(&:inspect).join(', ')}" if definition.nil?
+
+        entry = compliance_requirements(client: client).find { |item| item["formName"] == definition[:form_name] }
+        return false if entry.nil? || entry["status"] == APP_COMPLIANCE_DECLARED_NO_STATUS
+        unless entry["status"] == APP_COMPLIANCE_UNANSWERED_STATUS && entry["formId"].to_s.empty?
+          raise ComplianceRequirementError, "App Compliance requirement #{definition[:form_name]} is #{entry['status'].inspect}, not unanswered; change it in App Store Connect"
+        end
+
+        fields = []
+        loop do
+          resp = client.post_app_compliance_requirement_metadata(requirement_id: entry["id"], app_id: id, fields: fields)
+          constraints = resp&.body&.dig("constraints") || {}
+          opened = constraints.reject { |field_id, _| fields.any? { |field| field["id"] == field_id } }
+          break if opened.empty?
+
+          opened.each do |field_id, constraint|
+            key = constraint.dig("presentation", "label").to_s[/\.field\.([^.]+)/, 1]
+            unless fields.empty? && key == definition[:declaration_field]
+              raise ComplianceRequirementError, "App Compliance form #{definition[:form_name]} is not the single Yes/No question spaceship expects (it asks for #{key.inspect}); answer it in App Store Connect"
+            end
+            raise ComplianceRequirementError, "App Compliance form #{definition[:form_name]} does not allow editing its answer" unless constraint.dig("validation", "editable")
+
+            options = (constraint.dig("presentation", "options") || []).map { |option| option["valueId"] }
+            raise ComplianceRequirementError, "App Compliance form #{definition[:form_name]} does not offer \"NO\" (offers #{options.inspect})" unless options.empty? || options.include?("NO")
+
+            fields << { "id" => field_id, "sValue" => "NO" }
+          end
+        end
+        raise ComplianceRequirementError, "App Compliance form #{definition[:form_name]} has no question to answer" if fields.empty?
+
+        client.post_app_compliance_requirement_form(requirement_id: entry["id"], app_id: id, fields: fields)
         return true
       end
 

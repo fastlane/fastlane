@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "id": "aaaaaaaa-1111-2222-3333-444444444444",
+      "formName": "SECURITYASF395E",
+      "status": "PENDING_COLLECT",
+      "isRequired": true,
+      "countries": [
+        "CHN"
+      ]
+    },
+    {
+      "id": "bbbbbbbb-1111-2222-3333-444444444444",
+      "formName": "AIGENERATEFD1DE",
+      "status": "PENDING_COLLECT",
+      "isRequired": true,
+      "countries": [
+        "CHN"
+      ]
+    }
+  ]
+}
