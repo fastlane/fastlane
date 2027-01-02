@@ -343,6 +343,8 @@ Use [_deliver_](https://docs.fastlane.tools/actions/deliver/) to upload iOS scre
 
 You can set `override_status_bar` to `true` in snapshot to set the status bar to Tuesday January 9th at 9:41AM with full battery and reception. If you need more granular customization, to set a Carrier name for example, also set `override_status_bar_arguments` to the specific arguments to be passed to the `xcrun simctl status_bar override` command. Run `xcrun simctl status_bar --help` to see the options available.
 
+When `SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT` is not set, _snapshot_ waits 10 seconds for the simulator to boot before overriding the status bar, for every device and every language. Set `SNAPSHOT_SIMULATOR_WAIT_FOR_BOOT_TIMEOUT` to `0` to skip the wait.
+
 ### Examples
 
 ```ruby
