@@ -40,6 +40,8 @@ module Supply
           promote_track
         elsif !Supply.config[:rollout].nil? && Supply.config[:track].to_s != ""
           update_rollout
+        elsif halt_only?
+          halt_track
         end
       end
 
@@ -183,7 +185,7 @@ module Supply
     end
 
     def verify_config!
-      unless metadata_path || Supply.config[:apk] || Supply.config[:apk_paths] || Supply.config[:aab] || Supply.config[:aab_paths] || (Supply.config[:track] && Supply.config[:track_promote_to]) || (Supply.config[:track] && Supply.config[:rollout])
+      unless metadata_path || Supply.config[:apk] || Supply.config[:apk_paths] || Supply.config[:aab] || Supply.config[:aab_paths] || (Supply.config[:track] && Supply.config[:track_promote_to]) || (Supply.config[:track] && Supply.config[:rollout]) || halt_only?
         UI.user_error!("No local metadata, apks, aab, or track to promote were found, make sure to run `fastlane supply init` to setup supply")
       end
 
@@ -300,6 +302,25 @@ module Supply
         name: version_name,
         version_codes: [version_code]
       )
+    end
+
+    def halt_only?
+      Supply.config[:release_status] == Supply::ReleaseStatus::HALTED && Supply.config[:rollout].nil? && Supply.config[:track].to_s != ""
+    end
+
+    def halt_track
+      track, release = fetch_track_and_release!(Supply.config[:track], Supply.config[:version_code], [Supply::ReleaseStatus::IN_PROGRESS])
+      UI.user_error!("Unable to find the requested track '#{Supply.config[:track]}'") unless track
+      version_code_hint = Supply.config[:version_code] ? " for version code '#{Supply.config[:version_code]}'" : ""
+      UI.user_error!("Unable to find a release with status '#{Supply::ReleaseStatus::IN_PROGRESS}'#{version_code_hint} in track '#{Supply.config[:track]}'") unless release
+
+      UI.message("Halting the rollout of #{release.version_codes.max} in track '#{Supply.config[:track]}'...")
+
+      # user_fraction is left as is: Google Play rejects a halted release that has no fraction
+      release.status = Supply::ReleaseStatus::HALTED
+      track.releases = [release]
+
+      client.update_track(Supply.config[:track], track)
     end
 
     def upload_changelog(language, version_code)
