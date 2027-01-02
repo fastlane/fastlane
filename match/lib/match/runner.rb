@@ -96,18 +96,6 @@ module Match
         end
       end
 
-      # Certificate, one for each Pass Type ID with the 'pass_type_id' type
-      main_cert_ids = (is_pass_type ? app_identifiers : [nil]).map do |pass_type_identifier|
-        fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], pass_type_identifier: pass_type_identifier)
-      end
-      cert_id = main_cert_ids.first
-
-      # Mac Installer Distribution Certificate
-      additional_cert_types = params[:additional_cert_types] || []
-      cert_ids = additional_cert_types.map do |additional_cert_type|
-        fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], specific_cert_type: additional_cert_type)
-      end
-
       unless is_pass_type
         profile_type = Sigh.profile_type_for_distribution_type(
           platform: params[:platform],
@@ -115,8 +103,24 @@ module Match
         )
       end
 
-      cert_ids.concat(main_cert_ids)
-      spaceship.certificates_exists(username: params[:username], certificate_ids: cert_ids, platform: params[:platform], profile_type: profile_type, cached_certificates: self.cache.certificates) if spaceship
+      if params[:skip_certificates]
+        cert_id = params[:certificate_id]
+      else
+        # Certificate, one for each Pass Type ID with the 'pass_type_id' type
+        main_cert_ids = (is_pass_type ? app_identifiers : [nil]).map do |pass_type_identifier|
+          fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], pass_type_identifier: pass_type_identifier)
+        end
+        cert_id = main_cert_ids.first
+
+        # Mac Installer Distribution Certificate
+        additional_cert_types = params[:additional_cert_types] || []
+        cert_ids = additional_cert_types.map do |additional_cert_type|
+          fetch_certificate(params: params, renew_expired_certs: params[:renew_expired_certs], specific_cert_type: additional_cert_type)
+        end
+
+        cert_ids.concat(main_cert_ids)
+        spaceship.certificates_exists(username: params[:username], certificate_ids: cert_ids, platform: params[:platform], profile_type: profile_type, cached_certificates: self.cache.certificates) if spaceship
+      end
 
       # Provisioning Profiles
 
