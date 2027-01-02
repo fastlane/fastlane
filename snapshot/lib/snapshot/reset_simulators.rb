@@ -1,3 +1,4 @@
+require 'fastlane_core/command_executor'
 require 'fastlane_core/device_manager'
 require_relative 'module'
 
@@ -20,7 +21,7 @@ module Snapshot
 
       # Listed before deleting: with nothing listed, nothing would be created again
       all_runtime_type = runtimes
-      all_device_types = `xcrun simctl list devicetypes`.scan(/(.*)\s\((.*)\)/)
+      all_device_types = run_simctl('list', 'devicetypes').scan(/(.*)\s\((.*)\)/)
       UI.user_error!("`xcrun simctl list` returned no runtimes or no device types; no simulator was deleted") if all_runtime_type.empty? || all_device_types.empty?
 
       if ios_versions
@@ -72,9 +73,11 @@ module Snapshot
     def self.create(device_type, os_versions, os_name = 'iOS')
       os_versions.each do |os_version|
         puts("Creating #{device_type[0]} for #{os_name} version #{os_version[0]}")
-        command = "xcrun simctl create '#{device_type[0]}' #{device_type[1]} #{os_version[1]}"
-        UI.command(command) if FastlaneCore::Globals.verbose?
-        `#{command}`
+        # Incompatible device/runtime pairs fail here; warn and keep creating the rest
+        simctl_or_warn(
+          'create', device_type[0], device_type[1], os_version[1],
+          warning: "Failed to create #{device_type[0]} for #{os_name} version #{os_version[0]}"
+        )
       end
     end
 
@@ -83,7 +86,7 @@ module Snapshot
     end
 
     def self.devices
-      all_devices = Helper.backticks('xcrun simctl list devices', print: FastlaneCore::Globals.verbose?)
+      all_devices = run_simctl('list', 'devices')
       # == Devices ==
       # -- iOS 9.0 --
       #   iPhone 4s (32246EBC-33B0-47F9-B7BB-5C23C550DF29) (Shutdown)
@@ -100,7 +103,7 @@ module Snapshot
     end
 
     def self.runtimes
-      Helper.backticks('xcrun simctl list runtimes', print: FastlaneCore::Globals.verbose?).scan(/(.*)\s\(\d.*(com\.apple[^)\s]*)/)
+      run_simctl('list', 'runtimes').scan(/(.*)\s\(\d.*(com\.apple[^)\s]*)/)
     end
 
     def self.make_phone_watch_pair
@@ -114,12 +117,40 @@ module Snapshot
 
       if phones.any? && watches.any?
         puts("Creating device pair of #{phones.last} and #{watches.last}")
-        Helper.backticks("xcrun simctl pair #{watches.last} #{phones.last}", print: FastlaneCore::Globals.verbose?)
+        # Pairing is optional after simulators are recreated; warn on failure instead of aborting
+        simctl_or_warn(
+          'pair', watches.last, phones.last,
+          warning: "Failed to pair #{watches.last} with #{phones.last}"
+        )
       end
     end
 
     def self.device_line_usable?(line)
       !line.include?("unavailable")
     end
+
+    def self.run_simctl(*)
+      FastlaneCore::CommandExecutor.run(
+        'xcrun', 'simctl', *,
+        print_command: FastlaneCore::Globals.verbose?,
+        print_output: FastlaneCore::Globals.verbose?,
+        separate_stderr: true
+      )
+    end
+    private_class_method :run_simctl
+
+    def self.simctl_or_warn(*, warning:)
+      FastlaneCore::CommandExecutor.run(
+        'xcrun', 'simctl', *,
+        print_command: FastlaneCore::Globals.verbose?,
+        print_output: FastlaneCore::Globals.verbose?,
+        error: proc do |output, status|
+          detail = output.strip
+          detail = "exit status #{status.exitstatus}" if detail.empty? && status&.exitstatus
+          UI.important(detail.empty? ? warning : "#{warning}: #{detail}")
+        end
+      )
+    end
+    private_class_method :simctl_or_warn
   end
 end
