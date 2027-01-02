@@ -289,6 +289,90 @@ describe Match do
       end
     end
 
+    describe "certificate files that match none of the listed certificates" do
+      let(:orphan_files) { ["/tmp/certs/distribution/9999999999.cer", "/tmp/certs/distribution/9999999999.p12"] }
+
+      it "are kept out of the files to delete" do
+        nuke = nuke_with_certificates
+        nuke.params = { force: true }
+        nuke.certs = [nuke.certs.first]
+        nuke.files += orphan_files
+
+        nuke.filter_by_cert
+
+        expect(nuke.unmatched_files).to eq(["/tmp/certs/distribution/2222222222.cer", "/tmp/certs/distribution/2222222222.p12"] + orphan_files)
+        expected_files = [
+          "/tmp/certs/distribution/1111111111.cer",
+          "/tmp/certs/distribution/1111111111.p12",
+          "/tmp/profiles/appstore/selected.mobileprovision",
+          "/tmp/profiles/appstore/other.mobileprovision"
+        ]
+        expect(nuke.files).to eq(expected_files)
+      end
+
+      describe "when running nuke" do
+        let(:params) do
+          lambda do |**values|
+            FastlaneCore::Configuration.create(Match::Options.available_options, {
+              type: "appstore",
+              git_url: "https://github.com/fastlane/fastlane",
+              username: "flapple@something.com",
+              force: true
+            }.merge(values))
+          end
+        end
+
+        let(:nuke) do
+          Match::Nuke.new.tap do |nuke|
+            allow(Match::Storage).to receive(:from_params).and_return(double("storage", download: nil, working_directory: "/tmp", clear_changes: nil))
+            allow(Match::Encryption).to receive(:for_storage_mode).and_return(nil)
+            allow(nuke).to receive(:spaceship_login)
+            allow(nuke).to receive(:print_tables)
+            allow(nuke).to receive(:prepare_list) do
+              nuke.certs = [double("cert", id: "1111111111")]
+              nuke.profiles = []
+              nuke.files = ["/tmp/certs/distribution/1111111111.cer"] + orphan_files
+            end
+          end
+        end
+
+        def files_passed_to_nuke_it_now(nuke, config)
+          deleted = nil
+          allow(nuke).to receive(:nuke_it_now!) { deleted = nuke.files.dup }
+          nuke.run(config, type: "distribution")
+          deleted
+        end
+
+        it "keeps them without asking when skip_confirmation is set" do
+          expect(UI).not_to receive(:confirm)
+
+          deleted = files_passed_to_nuke_it_now(nuke, params.call(skip_confirmation: true))
+
+          expect(deleted).to eq(["/tmp/certs/distribution/1111111111.cer"])
+        end
+
+        it "deletes them when the user agrees" do
+          allow(UI).to receive(:error)
+          expect(UI).to receive(:confirm).with("Do you really want to nuke everything listed above?").and_return(true)
+          expect(UI).to receive(:confirm).with(/certificate file\(s\) that match none of the certificates above/).and_return(true)
+
+          deleted = files_passed_to_nuke_it_now(nuke, params.call)
+
+          expect(deleted).to eq(["/tmp/certs/distribution/1111111111.cer"] + orphan_files)
+        end
+
+        it "keeps them when the user only agrees to the nuke" do
+          allow(UI).to receive(:error)
+          expect(UI).to receive(:confirm).with("Do you really want to nuke everything listed above?").and_return(true)
+          expect(UI).to receive(:confirm).with(/certificate file\(s\) that match none of the certificates above/).and_return(false)
+
+          deleted = files_passed_to_nuke_it_now(nuke, params.call)
+
+          expect(deleted).to eq(["/tmp/certs/distribution/1111111111.cer"])
+        end
+      end
+    end
+
     describe "prepare_list with additional_cert_types developer_id_installer" do
       let(:nuke) { Match::Nuke.new }
 

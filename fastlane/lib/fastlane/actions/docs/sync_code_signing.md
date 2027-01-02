@@ -520,6 +520,8 @@ fastlane match nuke enterprise
 
 You'll have to confirm a list of profiles / certificates that will be deleted.
 
+Certificate files in your storage that match none of the listed certificates, for example of a certificate type `match nuke` doesn't revoke, are listed separately. They're only deleted if you also say yes to a second question, and `skip_confirmation` keeps them.
+
 ## Advanced Git Storage features
 
 ### Change Password

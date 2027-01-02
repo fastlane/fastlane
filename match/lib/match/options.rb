@@ -320,7 +320,7 @@ module Match
                                      default_value: 0),
         FastlaneCore::ConfigItem.new(key: :skip_confirmation,
                                      env_name: "MATCH_SKIP_CONFIRMATION",
-                                     description: "Disables confirmation prompts during nuke, answering them with yes",
+                                     description: "Disables confirmation prompts during nuke, answering them with yes. Certificate files that match none of the nuked certificates are kept",
                                      type: Boolean,
                                      default_value: false),
         FastlaneCore::ConfigItem.new(key: :safe_remove_certs,
