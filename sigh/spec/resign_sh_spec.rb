@@ -1,6 +1,7 @@
 require "open3"
 require "tempfile"
 require "openssl"
+require "plist"
 require "shellwords"
 
 describe "resign.sh" do
@@ -577,6 +578,71 @@ describe "resign.sh" do
         expect(stdout + stderr).to include("WARNING: Changing team while resigning")
         security_calls = File.exist?(File.join(dir, "security.log")) ? File.read(File.join(dir, "security.log")) : ""
         expect(security_calls).not_to include("cms")
+      end
+    end
+  end
+
+  describe "--use-app-entitlements with App Groups" do
+    before(:each) do
+      skip("PlistBuddy and codesign required (macOS only)") unless RUBY_PLATFORM.include?("darwin")
+    end
+
+    def prepare_bundle(bundle, profile_path, groups)
+      info = Plist.parse_xml(File.join(bundle, "Info.plist"))
+      old_id = info.fetch("CFBundleIdentifier")
+      new_id = old_id.sub("com.example.test", "com.example.new")
+      team = "ABCDE12345"
+      group_key = "com.apple.security.application-groups"
+      profile = { "application-identifier" => "#{team}.#{new_id}", "com.apple.developer.team-identifier" => team }
+      profile[group_key] = groups if groups
+      File.binwrite(profile_path, signed_profile({ "Entitlements" => profile }.to_plist))
+      File.binwrite(File.join(bundle, "embedded.mobileprovision"), signed_profile({ "TeamIdentifier" => [team] }.to_plist))
+
+      original = { "application-identifier" => "#{team}.#{old_id}", group_key => ["group.legacy"], "keychain-access-groups" => ["#{team}.#{old_id}"] }
+      path = "#{profile_path}.entitlements"
+      File.write(path, original.to_plist)
+      expect(system("codesign", "-f", "-s", "-", "--entitlements", path, File.join(bundle, info.fetch("CFBundleExecutable")))).to be(true)
+    end
+
+    def signed_entitlements(dir, bundle)
+      signed, stderr, status = Open3.capture3("codesign", "-d", "--entitlements", "-", "--xml", File.join(dir, "out", "Payload", bundle))
+      expect(status.success?).to be(true), stderr
+      Plist.parse_xml(signed)
+    end
+
+    it "uses each new profile's exact groups when the app and extension stay on the same team" do
+      Dir.mktmpdir do |dir|
+        widget_profile = File.join(dir, "widget.mobileprovision")
+        # A shared group can still match the old bundle ID after the bundle ID changes.
+        app_groups = ["group.com.example.test", "group.shared"]
+        widget_groups = ["group.shared", "group.widget"]
+        _, stderr, status = resign_ipa(dir, args: ["--use-app-entitlements", "-p", "com.example.test.widget=#{widget_profile}"]) do |app|
+          widget = File.join(app, "PlugIns", "Widget.appex")
+          FileUtils.mkdir_p(widget)
+          File.write(File.join(widget, "Info.plist"), { "CFBundleIdentifier" => "com.example.test.widget", "CFBundleExecutable" => "Widget" }.to_plist)
+          FileUtils.cp("/usr/bin/true", File.join(widget, "Widget"))
+          prepare_bundle(widget, widget_profile, widget_groups)
+          prepare_bundle(app, File.join(dir, "new.mobileprovision"), app_groups)
+        end
+        expect(status.success?).to be(true), stderr
+        expect(system("unzip", "-q", File.join(dir, "resigned.ipa"), "-d", File.join(dir, "out"))).to be(true)
+        app = signed_entitlements(dir, "Test.app")
+        widget = signed_entitlements(dir, "Test.app/PlugIns/Widget.appex")
+        expect(app["com.apple.security.application-groups"]).to eq(app_groups)
+        expect(widget["com.apple.security.application-groups"]).to eq(widget_groups)
+        expect(app["keychain-access-groups"]).to eq(["ABCDE12345.com.example.new"])
+      end
+    end
+
+    it "drops the app's groups when the new profile has no App Groups entitlement" do
+      Dir.mktmpdir do |dir|
+        _, stderr, status = resign_ipa(dir, args: ["--use-app-entitlements"]) do |app|
+          prepare_bundle(app, File.join(dir, "new.mobileprovision"), nil)
+        end
+        expect(status.success?).to be(true), stderr
+        expect(stderr).to include("WARNING: The app uses the App Group 'group.legacy', which is not in the new provisioning profile: the re-signed app will not have it")
+        expect(system("unzip", "-q", File.join(dir, "resigned.ipa"), "-d", File.join(dir, "out"))).to be(true)
+        expect(signed_entitlements(dir, "Test.app")).not_to have_key("com.apple.security.application-groups")
       end
     end
   end

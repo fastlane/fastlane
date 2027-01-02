@@ -800,7 +800,6 @@ function resign {
             warning "WARNING: Resigned app will allow all pass types from the new team, even if old app only allowed a restricted list"
         else
             DENYLISTED_KEYS+=(\
-                "com.apple.security.application-groups" \
                 "com.apple.developer.in-app-payments" \
                 "com.apple.developer.ubiquity-container-identifiers" \
                 "com.apple.developer.icloud-container-identifiers" \
@@ -852,7 +851,6 @@ function resign {
         # If we don't change team while resigning, we should use the following entitlements from the existing App and not from the PP
         if [[ "$OLD_TEAM_ID" == "$NEW_TEAM_ID" ]]; then
             ENTITLEMENTS_TRANSFER_RULES+=(\
-                "com.apple.security.application-groups" \
                 "com.apple.developer.in-app-payments" \
                 "com.apple.developer.ubiquity-container-identifiers" \
                 "com.apple.developer.icloud-container-identifiers" \
@@ -939,6 +937,22 @@ function resign {
         fi
         /usr/bin/sed -i .bak "s!<string>group\.${ESCAPED_OLD_BUNDLE_ID}</string>!<string>group.${NEW_BUNDLE_ID}</string>!g" "$PATCHED_ENTITLEMENTS"
         /usr/bin/sed -i .bak "s!<string>${ESCAPED_OLD_BUNDLE_ID}</string>!<string>${NEW_BUNDLE_ID}</string>!g" "$PATCHED_ENTITLEMENTS"
+
+        # App Groups belong to this bundle's new profile, even on the same team.
+        # Restore them after the substitutions so a shared group named group.<old bundle ID> stays intact.
+        # Warn about groups the app uses that the new profile does not authorize,
+        # so dropping them does not silently cut off a shared container.
+        local PROFILE_GROUPS
+        PROFILE_GROUPS=$(PlistBuddy -c "Print com.apple.security.application-groups" "$PROFILE_ENTITLEMENTS" 2>/dev/null)
+        while read -r GROUP; do
+            grep -qxF "    $GROUP" <<< "$PROFILE_GROUPS" || warning "WARNING: The app uses the App Group '$GROUP', which is not in the new provisioning profile: the re-signed app will not have it"
+        done < <(PlistBuddy -c "Print com.apple.security.application-groups" "$APP_ENTITLEMENTS" 2>/dev/null | /usr/bin/sed -n 's/^    //p')
+        local APP_GROUPS_KEY='com\.apple\.security\.application-groups'
+        local APP_GROUPS
+        if APP_GROUPS=$(plutil -extract "$APP_GROUPS_KEY" xml1 -o - "$PROFILE_ENTITLEMENTS" 2>/dev/null); then
+            plutil -replace "$APP_GROUPS_KEY" -xml "$APP_GROUPS" "$PATCHED_ENTITLEMENTS"
+            checkStatus
+        fi
 
         log "Resigning application using certificate: '$CERTIFICATE'"
         log "and patched entitlements:"
