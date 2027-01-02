@@ -2,6 +2,38 @@ require 'deliver/app_screenshot_iterator'
 require 'spaceship/connect_api/models/app_screenshot_set'
 
 describe Deliver::AppScreenshotIterator do
+  describe 'NUMBER_OF_THREADS' do
+    # The constant is set when the file is loaded, and it is always 1 in the tests
+    def number_of_threads(value)
+      allow(FastlaneCore::Helper).to receive(:test?).and_return(false)
+      stub_const("#{described_class}::NUMBER_OF_THREADS", nil)
+      allow(Warning).to receive(:warn).with(/NUMBER_OF_THREADS/, any_args) # it is already initialized
+
+      FastlaneSpec::Env.with_env_values('DELIVER_NUMBER_OF_THREADS' => value) do
+        load(File.expand_path('../lib/deliver/app_screenshot_iterator.rb', __dir__))
+      end
+      described_class::NUMBER_OF_THREADS
+    end
+
+    it 'uses DELIVER_NUMBER_OF_THREADS up to 10' do
+      expect(FastlaneCore::UI).not_to receive(:important)
+      expect(number_of_threads(nil)).to eq(10)
+      expect(number_of_threads('3')).to eq(3)
+      expect(number_of_threads('20')).to eq(10)
+    end
+
+    ['0', '-1', 'abc', '5 threads'].each do |value|
+      it "ignores #{value.inspect} and still iterates the localizations" do
+        expect(FastlaneCore::UI).to receive(:important).with(/DELIVER_NUMBER_OF_THREADS=#{value.inspect}/)
+        expect(number_of_threads(value)).to eq(10)
+
+        app_screenshot_set = double('Spaceship::ConnectAPI::AppScreenshotSet')
+        localization = double('Spaceship::ConnectAPI::AppStoreVersionLocalization', get_app_screenshot_sets: [app_screenshot_set])
+        expect(described_class.new([localization]).each_app_screenshot_set.to_a).to eq([[localization, app_screenshot_set]])
+      end
+    end
+  end
+
   describe "#each_app_screenshot_set" do
     context 'when screenshot is empty' do
       it 'should iterates nothing' do
