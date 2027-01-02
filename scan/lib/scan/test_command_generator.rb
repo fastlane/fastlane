@@ -18,7 +18,7 @@ module Scan
       prefixes = ["set -o pipefail &&"]
 
       package_path = Scan.config[:package_path]
-      prefixes << "cd #{package_path} &&" if package_path.to_s != ""
+      prefixes << "cd #{Helper.shell_path(package_path)} &&" unless package_path.nil?
 
       prefixes
     end
