@@ -58,21 +58,37 @@ module Match
         end
 
         def find_file_by_name(name)
-          files.select { |secure_file| secure_file.file.name == name }.first
+          files.find { |secure_file| secure_file.file.name == name }
         end
 
         def upload_file(current_file, target_file)
           url = URI.parse(base_url)
 
           File.open(current_file) do |file|
+            if (existing_file = find_file_by_name(target_file))
+              UI.verbose("Deleting existing '#{target_file}' from GitLab Secure Files before uploading...")
+              existing_file.delete
+            end
+
             request = Net::HTTP::Post::Multipart.new(
               url.path,
               "file" => UploadIO.new(file, "application/octet-stream"),
               "name" => target_file
             )
 
-            execute_request(url, request, target_file)
+            response = execute_request(url, request, target_file)
+            update_files_cache_after_upload(response)
+            response
           end
+        end
+
+        def delete_file(secure_file)
+          url = URI(secure_file.file_url)
+          request = Net::HTTP::Delete.new(url.request_uri)
+
+          response = execute_request(url, request)
+          @files&.reject! { |f| f.equal?(secure_file) || (!secure_file.file.id.nil? && f.file.id == secure_file.file.id) }
+          response
         end
 
         def execute_request(url, request, target_file = nil)
@@ -121,6 +137,26 @@ module Match
           unless authentication_key
             @private_token = UI.input("Please supply a GitLab personal or project access token: ")
           end
+        end
+
+        private
+
+        def update_files_cache_after_upload(response)
+          return unless @files
+
+          unless response.kind_of?(Net::HTTPSuccess)
+            @files = nil
+            return
+          end
+
+          parsed = JSON.parse(response.body)
+          if parsed.kind_of?(Hash) && parsed["id"] && parsed["name"]
+            @files << SecureFile.new(client: self, file: parsed)
+          else
+            @files = nil
+          end
+        rescue JSON::ParserError, TypeError
+          @files = nil
         end
       end
     end

@@ -8,6 +8,9 @@ describe Match do
     )
     }
 
+    let(:secure_files_url) { 'https://gitlab.example.com/api/v4/projects/sample%2Fproject/secure_files' }
+    let(:list_url) { "#{secure_files_url}?per_page=100" }
+
     describe '#base_url' do
       it 'returns the expected base_url for the given configuration' do
         expect(subject.base_url).to eq('https://gitlab.example.com/api/v4/projects/sample%2Fproject/secure_files')
@@ -133,6 +136,182 @@ describe Match do
           to_return(status: 200, body: 'foo')
 
         expect { subject.files }.to raise_error(JSON::ParserError)
+      end
+    end
+
+    describe '#upload_file' do
+      it 'uploads a new file without sending a delete request and caches it' do
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 200, body: [{ id: 1, name: 'other.cer' }].to_json)
+
+        stub_request(:post, secure_files_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 201, body: { id: 2, name: 'TEAMID/certs/development/NEW.cer' }.to_json)
+
+        Dir.mktmpdir do |dir|
+          local_path = File.join(dir, 'NEW.cer')
+          File.write(local_path, 'cert-content')
+
+          subject.upload_file(local_path, 'TEAMID/certs/development/NEW.cer')
+        end
+
+        assert_not_requested(:delete, %r{gitlab\.example\.com/api/v4/projects/sample%2Fproject/secure_files/\d+})
+        assert_requested(:post, secure_files_url, times: 1) do |req|
+          req.body.include?('TEAMID/certs/development/NEW.cer') && req.body.include?('cert-content')
+        end
+        expect(subject.find_file_by_name('TEAMID/certs/development/NEW.cer').file.id).to eq(2)
+        assert_requested(:get, list_url, times: 1)
+      end
+
+      it 'deletes an existing remote file before uploading and tracks the new ID across repeated updates' do
+        target_name = 'TEAMID/profiles/appstore/AppStore_com.example.app.provisionprofile'
+        request_order = []
+
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do
+            request_order << :get
+            { status: 200, body: [{ id: 10, name: target_name }].to_json }
+          end
+
+        stub_request(:delete, "#{secure_files_url}/10").
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do
+            request_order << [:delete, 10]
+            { status: 204, body: '' }
+          end
+
+        stub_request(:delete, "#{secure_files_url}/11").
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do
+            request_order << [:delete, 11]
+            { status: 204, body: '' }
+          end
+
+        next_id = 10
+        stub_request(:post, secure_files_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return do
+            request_order << :post
+            next_id += 1
+            { status: 201, body: { id: next_id, name: target_name }.to_json }
+          end
+
+        Dir.mktmpdir do |dir|
+          local_path = File.join(dir, 'profile.provisionprofile')
+          File.write(local_path, 'updated-profile')
+
+          subject.upload_file(local_path, target_name)
+          subject.upload_file(local_path, target_name)
+        end
+
+        expect(request_order).to eq([:get, [:delete, 10], :post, [:delete, 11], :post])
+        expect(subject.find_file_by_name(target_name).file.id).to eq(12)
+        assert_requested(:get, list_url, times: 1)
+      end
+
+      it 'invalidates the cached file list when the upload response has no JSON file payload' do
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(
+            { status: 200, body: [].to_json },
+            { status: 200, body: [{ id: 99, name: 'foo.cer' }].to_json }
+          )
+
+        stub_request(:post, secure_files_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 201, body: '')
+
+        Dir.mktmpdir do |dir|
+          local_path = File.join(dir, 'foo.cer')
+          File.write(local_path, 'cert')
+
+          subject.upload_file(local_path, 'foo.cer')
+        end
+
+        expect(subject.find_file_by_name('foo.cer').file.id).to eq(99)
+        assert_requested(:get, list_url, times: 2)
+      end
+
+      it 'invalidates the cached file list when the upload returns a non-fatal name-taken error' do
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(
+            { status: 200, body: [].to_json },
+            { status: 200, body: [{ id: 77, name: 'raced.cer' }].to_json }
+          )
+
+        stub_request(:post, secure_files_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 400, body: { message: { name: ['has already been taken'] } }.to_json)
+
+        expect(UI).to receive(:error).with(/raced\.cer already exists/)
+
+        Dir.mktmpdir do |dir|
+          local_path = File.join(dir, 'raced.cer')
+          File.write(local_path, 'cert')
+
+          subject.upload_file(local_path, 'raced.cer')
+        end
+
+        expect(subject.find_file_by_name('raced.cer').file.id).to eq(77)
+        assert_requested(:get, list_url, times: 2)
+      end
+
+      it 'does not delete the remote file when the local file cannot be opened' do
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 200, body: [{ id: 42, name: 'existing.cer' }].to_json)
+
+        subject.files
+
+        Dir.mktmpdir do |dir|
+          missing_path = File.join(dir, 'missing.cer')
+
+          expect { subject.upload_file(missing_path, 'existing.cer') }.to raise_error(Errno::ENOENT)
+        end
+
+        assert_not_requested(:delete, "#{secure_files_url}/42")
+        assert_not_requested(:post, secure_files_url)
+      end
+
+      it 'does not upload or evict the cached entry when deleting the existing file fails' do
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 200, body: [{ id: 42, name: 'existing.cer' }].to_json)
+
+        stub_request(:delete, "#{secure_files_url}/42").
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 500, body: 'server error')
+
+        Dir.mktmpdir do |dir|
+          local_path = File.join(dir, 'existing.cer')
+          File.write(local_path, 'cert')
+
+          expect { subject.upload_file(local_path, 'existing.cer') }.to raise_error(FastlaneCore::Interface::FastlaneError, /500: server error/)
+        end
+
+        assert_not_requested(:post, secure_files_url)
+        expect(subject.find_file_by_name('existing.cer').file.id).to eq(42)
+      end
+    end
+
+    describe '#delete_file' do
+      it 'removes the deleted file from the cached files list' do
+        stub_request(:get, list_url).
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 200, body: [{ id: 1, name: 'a.cer' }, { id: 2, name: 'b.cer' }].to_json)
+
+        stub_request(:delete, "#{secure_files_url}/1").
+          with(headers: { 'PRIVATE-TOKEN' => 'abc123' }).
+          to_return(status: 204, body: '')
+
+        subject.find_file_by_name('a.cer').delete
+
+        expect(subject.find_file_by_name('a.cer')).to be_nil
+        expect(subject.find_file_by_name('b.cer').file.id).to eq(2)
+        assert_requested(:get, list_url, times: 1)
       end
     end
 
